@@ -15,22 +15,22 @@ use Tests\TestCase;
 #[Group('foundation')]
 class FoundationApiErrorsTest extends TestCase
 {
-    #[TestWith(['/api/v1/public/listings'])]
-    #[TestWith(['/api/v1/mobile/profile'])]
-    #[TestWith(['/api/v1/admin/staff'])]
-    #[TestWith(['/api/v1/office/listings'])]
-    #[TestWith(['/api/v2/health'])]
-    public function test_returns_404_json_for_unimplemented_routes_even_when_html_is_requested(string $path): void
+    #[TestWith(['/api/v1/public/listings', 404, 'NOT_FOUND'])]
+    #[TestWith(['/api/v1/mobile/profile', 401, 'UNAUTHENTICATED'])]
+    #[TestWith(['/api/v1/admin/staff', 401, 'UNAUTHENTICATED'])]
+    #[TestWith(['/api/v1/office/listings', 404, 'NOT_FOUND'])]
+    #[TestWith(['/api/v2/health', 404, 'NOT_FOUND'])]
+    public function test_returns_the_expected_json_error_for_public_and_protected_routes(string $path, int $status, string $code): void
     {
         $requestId = '6a54a72e-845b-4e90-880a-d9bd4b275441';
 
         $response = $this->get($path, ['Accept' => 'text/html', 'X-Request-ID' => $requestId]);
 
-        $response->assertNotFound()
+        $response->assertStatus($status)
             ->assertHeader('Content-Type', 'application/json')
             ->assertHeader('X-Request-ID', $requestId)
             ->assertJsonPath('success', false)
-            ->assertJsonPath('error.code', 'NOT_FOUND')
+            ->assertJsonPath('error.code', $code)
             ->assertJsonPath('error.request_id', $requestId)
             ->assertExactJsonStructure(['success', 'error' => ['code', 'message', 'details', 'request_id']]);
         $this->assertIsObject(json_decode($response->getContent())->error->details);

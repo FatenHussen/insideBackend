@@ -85,13 +85,17 @@ final class CustomerAuthController extends Controller
         $oldPath = $user->profile_image_path;
         $newPath = $request->hasFile('profile_image') ? $request->file('profile_image')->store('profiles/'.$user->id, 'local') : null;
         try {
-            DB::transaction(function () use ($user, $data, $newPath): void {
-                $user->fill($data);
+            $user = DB::transaction(function () use ($user, $data, $newPath): User {
+                $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                abort_unless($locked->status === 'active', 403);
+                $locked->fill($data);
                 if ($newPath) {
-                    $user->forceFill(['profile_image_path' => $newPath]);
+                    $locked->forceFill(['profile_image_path' => $newPath]);
                 }
-                $user->save();
-                $this->audit->record('customer.profile_updated', $user, 'customer', $user->id, ['changed_fields' => array_keys($data)]);
+                $locked->save();
+                $this->audit->record('customer.profile_updated', $locked, 'customer', $locked->id, ['changed_fields' => array_keys($data)]);
+
+                return $locked;
             });
         } catch (\Throwable $exception) {
             if ($newPath) { Storage::disk('local')->delete($newPath); }
@@ -126,6 +130,7 @@ final class CustomerAuthController extends Controller
         $input = $request->validated();
         $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'phone_change', $user, function (OtpChallenge $challenge) use ($user, $request): array {
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'active', 403);
             if (User::where('phone', $challenge->phone)->whereKeyNot($user->id)->exists()) {
                 throw ValidationException::withMessages(['phone' => 'This phone number cannot be used.']);
             }

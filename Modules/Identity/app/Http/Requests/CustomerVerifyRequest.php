@@ -15,6 +15,7 @@ class CustomerVerifyRequest extends FormRequest
             'display_name' => ['sometimes', 'string', 'min:2', 'max:120'],
             'accepted_privacy_version' => ['sometimes', 'string', 'max:80'],
             'accepted_terms_version' => ['sometimes', 'string', 'max:80'],
+            'confirmation' => ['sometimes', 'accepted'],
         ];
     }
 }

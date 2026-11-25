@@ -7,10 +7,10 @@ return [
      */
     'module_registry' => [
         'Identity' => [
-            'id' => 'M01', 'status' => 'scaffold', 'phases' => ['D1'], 'requires' => [],
+            'id' => 'M01', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => [],
         ],
         'AccessControl' => [
-            'id' => 'M02', 'status' => 'planned', 'phases' => ['D1'], 'requires' => ['Identity'],
+            'id' => 'M02', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity'],
         ],
         'Organizations' => [
             'id' => 'M03', 'status' => 'planned', 'phases' => ['D1', 'D3'], 'requires' => ['Identity'],
@@ -62,10 +62,10 @@ return [
             'id' => 'M16', 'status' => 'planned', 'phases' => ['D1', 'D2', 'D3'], 'requires' => [],
         ],
         'Audit' => [
-            'id' => 'M17', 'status' => 'planned', 'phases' => ['D1'], 'requires' => [],
+            'id' => 'M17', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity'],
         ],
         'Settings' => [
-            'id' => 'M18', 'status' => 'planned', 'phases' => ['D1', 'D2', 'D3'], 'requires' => [],
+            'id' => 'M18', 'status' => 'implemented-core', 'phases' => ['D1', 'D2', 'D3'], 'requires' => ['Identity'],
         ],
     ],
 ];

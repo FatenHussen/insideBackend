@@ -5,6 +5,19 @@ namespace Modules\Identity\Infrastructure\Persistence\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @property string $id
+ * @property string $phone_hash
+ * @property string $phone
+ * @property string $code_hash
+ * @property string $device_hash
+ * @property string $purpose
+ * @property string|null $user_id
+ * @property string $delivery_status
+ * @property \Carbon\CarbonImmutable $expires_at
+ * @property \Carbon\CarbonImmutable|null $consumed_at
+ * @property \Carbon\CarbonImmutable|null $invalidated_at
+ */
 class OtpChallenge extends Model
 {
     use HasUuids;

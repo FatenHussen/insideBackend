@@ -81,11 +81,13 @@ final class CustomerIdentity
     public function revokeDevice(User $user, string $deviceId): void
     {
         DB::transaction(function () use ($user, $deviceId): void {
-            $device = DB::table('user_devices')->where('user_id', $user->id)->where('id', $deviceId)->lockForUpdate()->first();
-            abort_unless($device, 404);
-            $user->tokens()->whereKey($device->token_id)->delete();
+            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_unless($lockedUser->status === 'active', 403);
+            $device = DB::table('user_devices')->where('user_id', $lockedUser->id)->where('id', $deviceId)->lockForUpdate()->first();
+            abort_unless($device !== null, 404);
+            $lockedUser->tokens()->whereKey($device->token_id)->delete();
             DB::table('user_devices')->where('id', $deviceId)->update(['revoked_at' => now(), 'token_id' => null, 'updated_at' => now()]);
-            $this->audit->record('customer.session_revoked', $user, 'customer_device', $deviceId);
+            $this->audit->record('customer.session_revoked', $lockedUser, 'customer_device', $deviceId);
         });
     }
 

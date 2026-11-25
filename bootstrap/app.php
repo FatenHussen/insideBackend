@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend([AssignRequestId::class, StaffSessionStorage::class]);
+        $middleware->redirectGuestsTo(fn (): null => null);
         $middleware->alias([
             'staff.auth' => StaffSessionAuthenticated::class,
             'customer.auth' => CustomerAuthenticated::class,
