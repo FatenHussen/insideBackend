@@ -1,0 +1,175 @@
+<?php
+
+namespace Modules\Identity\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Application\Actions\CustomerIdentity;
+use Modules\Identity\Application\Services\OtpAuthentication;
+use Modules\Identity\Application\Services\PhoneNormalizer;
+use Modules\Identity\Http\Requests\CustomerDeletionRequest;
+use Modules\Identity\Http\Requests\CustomerOtpRequest;
+use Modules\Identity\Http\Requests\CustomerProfileRequest;
+use Modules\Identity\Http\Requests\CustomerVerifyRequest;
+use Modules\Identity\Http\Resources\CustomerResource;
+use Modules\Identity\Infrastructure\Persistence\Models\OtpChallenge;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+final class CustomerAuthController extends Controller
+{
+    public function __construct(private OtpAuthentication $otp, private CustomerIdentity $identity, private AuditRecorder $audit) {}
+
+    public function requestOtp(CustomerOtpRequest $request): JsonResponse
+    {
+        return ApiResponse::success($request, $this->otp->request($request->validated('phone'), $request->validated('device_id'), $request->ip() ?? 'unknown'), 202);
+    }
+
+    public function verify(CustomerVerifyRequest $request): JsonResponse
+    {
+        $input = $request->validated();
+        $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'login', null, fn (OtpChallenge $challenge): array => $this->identity->login($challenge, $input));
+
+        return ApiResponse::success($request, [
+            'token' => $result['token'], 'token_type' => 'Bearer',
+            'user' => (new CustomerResource($result['user']))->resolve($request), 'is_new_user' => $result['is_new_user'],
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        return ApiResponse::success($request, ['user' => (new CustomerResource($this->customer($request)))->resolve($request)]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $user = $this->customer($request);
+        $token = $user->currentAccessToken();
+        abort_unless($token instanceof \Laravel\Sanctum\PersonalAccessToken, 401);
+        $device = DB::table('user_devices')->where('user_id', $user->id)->where('token_id', $token->id)->first();
+        if ($device) {
+            $this->identity->revokeDevice($user, $device->id);
+        } else {
+            $token->delete();
+        }
+
+        return ApiResponse::success($request, ['logged_out' => true]);
+    }
+
+    public function devices(Request $request): JsonResponse
+    {
+        $devices = DB::table('user_devices')->where('user_id', $this->customer($request)->id)
+            ->orderByDesc('last_seen_at')->limit(100)
+            ->get(['id', 'device_identifier', 'name', 'last_seen_at', 'revoked_at']);
+
+        return ApiResponse::success($request, ['devices' => $devices->toArray()]);
+    }
+
+    public function revokeDevice(Request $request, string $id): JsonResponse
+    {
+        $this->identity->revokeDevice($this->customer($request), $id);
+
+        return ApiResponse::success($request, ['revoked' => true]);
+    }
+
+    public function updateProfile(CustomerProfileRequest $request): JsonResponse
+    {
+        $user = $this->customer($request);
+        $data = $request->safe()->except('profile_image');
+        $oldPath = $user->profile_image_path;
+        $newPath = $request->hasFile('profile_image') ? $request->file('profile_image')->store('profiles/'.$user->id, 'local') : null;
+        try {
+            DB::transaction(function () use ($user, $data, $newPath): void {
+                $user->fill($data);
+                if ($newPath) {
+                    $user->forceFill(['profile_image_path' => $newPath]);
+                }
+                $user->save();
+                $this->audit->record('customer.profile_updated', $user, 'customer', $user->id, ['changed_fields' => array_keys($data)]);
+            });
+        } catch (\Throwable $exception) {
+            if ($newPath) { Storage::disk('local')->delete($newPath); }
+            throw $exception;
+        }
+        if ($newPath && $oldPath) { Storage::disk('local')->delete($oldPath); }
+
+        return ApiResponse::success($request, ['user' => (new CustomerResource($user))->resolve($request)]);
+    }
+
+    public function profileImage(Request $request): StreamedResponse
+    {
+        $path = $this->customer($request)->profile_image_path;
+        abort_unless(is_string($path) && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, headers: ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function requestPhoneChange(CustomerOtpRequest $request, PhoneNormalizer $normalizer): JsonResponse
+    {
+        $phone = $normalizer->normalize($request->validated('phone'));
+        if (User::where('phone', $phone)->exists()) {
+            throw ValidationException::withMessages(['phone' => 'This phone number cannot be used.']);
+        }
+
+        return ApiResponse::success($request, $this->otp->request($phone, $request->validated('device_id'), $request->ip() ?? 'unknown', 'phone_change', $this->customer($request)), 202);
+    }
+
+    public function confirmPhoneChange(CustomerVerifyRequest $request): JsonResponse
+    {
+        $user = $this->customer($request);
+        $input = $request->validated();
+        $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'phone_change', $user, function (OtpChallenge $challenge) use ($user, $request): array {
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if (User::where('phone', $challenge->phone)->whereKeyNot($user->id)->exists()) {
+                throw ValidationException::withMessages(['phone' => 'This phone number cannot be used.']);
+            }
+            $locked->forceFill(['phone' => $challenge->phone, 'phone_verified_at' => now()])->save();
+            $this->audit->record('customer.phone_changed', $locked, 'customer', $locked->id);
+
+            return ['user' => (new CustomerResource($locked))->resolve($request)];
+        });
+
+        return ApiResponse::success($request, $result);
+    }
+
+    public function requestDeletion(CustomerDeletionRequest $request): JsonResponse
+    {
+        $user = $this->customer($request);
+
+        return ApiResponse::success($request, $this->otp->request($user->phone, $request->validated('device_id'), $request->ip() ?? 'unknown', 'deletion', $user), 202);
+    }
+
+    public function confirmDeletion(CustomerVerifyRequest $request): JsonResponse
+    {
+        $request->validate(['confirmation' => ['required', 'accepted']]);
+        $user = $this->customer($request);
+        $input = $request->validated();
+        $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'deletion', $user, function () use ($user): array {
+            $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'active', 403);
+
+            return $this->identity->requestDeletion($locked);
+        });
+
+        return ApiResponse::success($request, $result, 202);
+    }
+
+    public function legalDocuments(Request $request): JsonResponse
+    {
+        return ApiResponse::success($request, $this->identity->legalDocuments());
+    }
+
+    private function customer(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        return $user;
+    }
+}

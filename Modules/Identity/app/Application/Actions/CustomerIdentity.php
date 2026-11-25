@@ -1,0 +1,106 @@
+<?php
+
+namespace Modules\Identity\Application\Actions;
+
+use App\Shared\Contracts\AuditRecorder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Infrastructure\Persistence\Models\OtpChallenge;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+final class CustomerIdentity
+{
+    public function __construct(private AuditRecorder $audit) {}
+
+    /** @return array<string, string> */
+    public function legalDocuments(): array
+    {
+        $values = [];
+        foreach (['privacy_policy_version', 'privacy_policy_url', 'terms_version', 'terms_url'] as $key) {
+            $value = config('identity.'.$key);
+            if (! is_string($value) || $value === '') {
+                throw new HttpException(503);
+            }
+            if (str_ends_with($key, '_url') && (! filter_var($value, FILTER_VALIDATE_URL) || ! in_array(parse_url($value, PHP_URL_SCHEME), ['https', 'http'], true))) {
+                throw new HttpException(503);
+            }
+            if (app()->isProduction() && str_ends_with($key, '_url') && parse_url($value, PHP_URL_SCHEME) !== 'https') {
+                throw new HttpException(503);
+            }
+            $values[$key] = $value;
+        }
+
+        return $values;
+    }
+
+    /** @param array<string, mixed> $input
+     * @return array{user: User, token: string, is_new_user: bool}
+     */
+    public function login(OtpChallenge $challenge, array $input): array
+    {
+        $user = User::query()->where('phone', $challenge->phone)->lockForUpdate()->first();
+        $isNew = $user === null;
+        if ($isNew) {
+            $legal = $this->legalDocuments();
+            foreach (['privacy_policy_version' => 'accepted_privacy_version', 'terms_version' => 'accepted_terms_version'] as $key => $field) {
+                if (($input[$field] ?? null) !== $legal[$key]) {
+                    throw ValidationException::withMessages([$field => 'Acceptance of the current published document version is required.']);
+                }
+            }
+            if (! isset($input['display_name'])) {
+                throw ValidationException::withMessages(['display_name' => 'The display name field is required for registration.']);
+            }
+            $user = (new User)->forceFill([
+                'phone' => $challenge->phone, 'display_name' => $input['display_name'],
+                'preferred_language' => 'ar', 'status' => 'active', 'phone_verified_at' => now(),
+                'requested_account_types' => ['individual'], 'marketing_opt_in' => false,
+            ]);
+            $user->save();
+            foreach (['privacy' => $legal['privacy_policy_version'], 'terms' => $legal['terms_version']] as $type => $version) {
+                DB::table('consent_records')->insert(['id' => (string) Str::uuid(), 'user_id' => $user->id, 'document_type' => $type, 'document_version' => $version, 'accepted_at' => now()]);
+            }
+            $this->audit->record('customer.account_created', $user, 'customer', $user->id);
+        }
+        abort_unless($user->status === 'active', 403);
+        $device = DB::table('user_devices')->where('user_id', $user->id)->where('device_identifier', $input['device_id'])->lockForUpdate()->first();
+        if ($device?->token_id) {
+            $user->tokens()->whereKey($device->token_id)->delete();
+        }
+        $token = $user->createToken('mobile-device', ['customer']);
+        DB::table('user_devices')->updateOrInsert(['user_id' => $user->id, 'device_identifier' => $input['device_id']], [
+            'id' => $device?->id ?? (string) Str::uuid(), 'token_id' => $token->accessToken->id,
+            'last_seen_at' => now(), 'revoked_at' => null, 'created_at' => $device?->created_at ?? now(), 'updated_at' => now(),
+        ]);
+        $this->audit->record('customer.login_success', $user, 'customer', $user->id);
+
+        return ['user' => $user, 'token' => $token->plainTextToken, 'is_new_user' => $isNew];
+    }
+
+    public function revokeDevice(User $user, string $deviceId): void
+    {
+        DB::transaction(function () use ($user, $deviceId): void {
+            $device = DB::table('user_devices')->where('user_id', $user->id)->where('id', $deviceId)->lockForUpdate()->first();
+            abort_unless($device, 404);
+            $user->tokens()->whereKey($device->token_id)->delete();
+            DB::table('user_devices')->where('id', $deviceId)->update(['revoked_at' => now(), 'token_id' => null, 'updated_at' => now()]);
+            $this->audit->record('customer.session_revoked', $user, 'customer_device', $deviceId);
+        });
+    }
+
+    /** @return array<string, mixed> */
+    public function requestDeletion(User $user): array
+    {
+        $id = (string) Str::uuid();
+        $pending = ['property_requests.close', 'listings.archive', 'notifications.deregister', 'financial_records.anonymize', 'privacy_policy.retention'];
+        $user->forceFill(['status' => 'deletion_pending'])->save();
+        $user->tokens()->delete();
+        DB::table('user_devices')->where('user_id', $user->id)->update(['revoked_at' => now(), 'token_id' => null, 'updated_at' => now()]);
+        DB::table('account_deletion_requests')->insert(['id' => $id, 'user_id' => $user->id, 'status' => 'awaiting_integrations', 'pending_integrations' => json_encode($pending, JSON_THROW_ON_ERROR), 'confirmed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('identity_outbox_events')->insert(['id' => (string) Str::uuid(), 'event_type' => 'customer.account_deletion_requested.v1', 'aggregate_id' => $user->id, 'payload' => json_encode(['user_id' => $user->id, 'deletion_request_id' => $id], JSON_THROW_ON_ERROR), 'occurred_at' => now()]);
+        $this->audit->record('customer.deletion_requested', $user, 'account_deletion_request', $id);
+
+        return ['deletion_request_id' => $id, 'account_status' => 'deletion_pending', 'integration_status' => 'pending', 'pending_integrations' => $pending];
+    }
+}

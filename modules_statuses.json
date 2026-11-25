@@ -1,0 +1,6 @@
+{
+    "Identity": true,
+    "AccessControl": true,
+    "Audit": true,
+    "Settings": true
+}

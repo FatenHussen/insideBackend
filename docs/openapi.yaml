@@ -1,0 +1,203 @@
+openapi: 3.1.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+info:
+  title: INSIDE Backend API
+  version: 0.1.0
+  description: |
+    Foundation checkpoint. Only versioned liveness is implemented.
+    Business authentication, pagination, search, payments and office APIs are not enabled.
+    Health indicates application liveness, not database/Redis/storage readiness or an SLA.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local development; production requires HTTPS
+tags:
+  - name: Foundation
+    description: Shared API infrastructure
+security: []
+paths:
+  /api/v1/health:
+    get:
+      tags: [Foundation]
+      operationId: api.v1.health
+      summary: Check application liveness
+      description: |
+        Public, bodyless, side-effect-free probe. Does not access database, cache,
+        queue, storage or sessions and does not issue cookies. No filters,
+        sorting, pagination or business state transitions apply. GET is also
+        available as HEAD through Laravel routing. Responses must not be cached.
+      security: []
+      x-requirements: [FND-API, NFR-MNT-02]
+      x-delivery-phase: Foundation
+      x-required-permissions: []
+      x-state-transitions: []
+      x-idempotency: Safe read; no idempotency key is required
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Application is running; no dependency readiness assertion
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              description: Prohibits caching of the liveness response
+              schema:
+                type: string
+                pattern: '(^|,\s*)no-store(\s*,|$)'
+                example: no-store, private
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                success: true
+                data:
+                  status: ok
+                  service: inside-backend
+                  api_version: v1
+                meta:
+                  request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
+        '503':
+          description: Application unavailable, for example during maintenance
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+            Retry-After:
+              description: Retry delay when supplied by the maintenance response
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Service unavailable
+                  details: {}
+                  request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
+        default:
+          $ref: '#/components/responses/ApiError'
+components:
+  parameters:
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      description: |
+        Optional correlation UUID. Valid UUID input is normalized to lowercase.
+        Missing or invalid input is replaced with a generated UUID. This value
+        is not an authentication credential or idempotency key.
+      schema:
+        type: string
+        format: uuid
+      example: 6a54a72e-845b-4e90-880a-d9bd4b275441
+  headers:
+    RequestId:
+      description: Correlation UUID matching meta.request_id or error.request_id
+      schema:
+        type: string
+        format: uuid
+  responses:
+    ApiError:
+      description: |
+        Standard API error. Unimplemented API paths return 404 NOT_FOUND.
+        Unsupported methods return 405 METHOD_NOT_ALLOWED with Allow.
+        The shared formatter supports 400 BAD_REQUEST, 401 UNAUTHENTICATED,
+        403 FORBIDDEN, 419 CSRF_TOKEN_MISMATCH, 422 VALIDATION_ERROR,
+        429 RATE_LIMITED, 503 SERVICE_UNAVAILABLE, other 5xx INTERNAL_ERROR,
+        and HTTP_ERROR for other HTTP failures. This does not imply those
+        business operations are implemented. No traces or internal messages
+        are exposed, including in debug mode.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        Cache-Control:
+          schema:
+            type: string
+            pattern: '(^|,\s*)no-store(\s*,|$)'
+            example: no-store, private
+        Allow:
+          description: Present for method-not-allowed responses
+          schema:
+            type: string
+        Retry-After:
+          description: Preserved when the original error supplies it
+          schema:
+            type: string
+        WWW-Authenticate:
+          description: Preserved when the original authentication error supplies it
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_ERROR
+              message: An internal error occurred
+              details: {}
+              request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: object
+          additionalProperties: false
+          required: [status, service, api_version]
+          properties:
+            status:
+              type: string
+              const: ok
+            service:
+              type: string
+              const: inside-backend
+            api_version:
+              type: string
+              const: v1
+        meta:
+          type: object
+          additionalProperties: false
+          required: [request_id]
+          properties:
+            request_id:
+              type: string
+              format: uuid
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details, request_id]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable code; see API_CONVENTIONS.md
+            message:
+              type: string
+              description: Safe human-readable summary; no exception details
+            details:
+              type: object
+              description: Empty object or field-to-message arrays for validation failures
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+            request_id:
+              type: string
+              format: uuid

@@ -1,0 +1,17 @@
+{
+    "name": "inside/audit",
+    "description": "INSIDE Audit module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Audit\\": "app/",
+            "Modules\\Audit\\Database\\Factories\\": "database/factories/",
+            "Modules\\Audit\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Audit\\Tests\\": "tests/"
+        }
+    }
+}

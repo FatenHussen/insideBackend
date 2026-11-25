@@ -1,0 +1,17 @@
+{
+    "name": "inside/accesscontrol",
+    "description": "INSIDE AccessControl module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\AccessControl\\": "app/",
+            "Modules\\AccessControl\\Database\\Factories\\": "database/factories/",
+            "Modules\\AccessControl\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\AccessControl\\Tests\\": "tests/"
+        }
+    }
+}

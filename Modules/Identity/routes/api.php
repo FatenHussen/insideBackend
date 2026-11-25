@@ -1,0 +1,31 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Identity\Http\Controllers\Api\V1\CustomerAuthController;
+
+Route::controller(CustomerAuthController::class)->group(function (): void {
+    Route::get('public/legal-documents', 'legalDocuments')->name('public.legal-documents');
+    Route::prefix('mobile')->name('mobile.')->group(function (): void {
+        Route::post('auth/otp/request', 'requestOtp')->name('auth.otp.request');
+        Route::post('auth/otp/verify', 'verify')->name('auth.otp.verify');
+        Route::middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
+            Route::get('auth/me', 'me')->name('auth.me');
+            Route::post('auth/logout', 'logout')->name('auth.logout');
+            Route::get('auth/devices', 'devices')->name('auth.devices.index');
+            Route::delete('auth/devices/{id}', 'revokeDevice')->whereUuid('id')->name('auth.devices.destroy');
+            Route::get('profile', 'me')->name('profile.show');
+            Route::patch('profile', 'updateProfile')->name('profile.update');
+            Route::get('profile/image', 'profileImage')->name('profile.image');
+            Route::post('profile/phone/request-change', 'requestPhoneChange')->name('profile.phone.request-change');
+            Route::post('profile/phone/confirm-change', 'confirmPhoneChange')->name('profile.phone.confirm-change');
+            Route::post('account/deletion/request', 'requestDeletion')->name('account.deletion.request');
+            Route::post('account/deletion/confirm', 'confirmDeletion')->name('account.deletion.confirm');
+        });
+    });
+});
+
+/**
+ * Identity API routes are added with their implementing use cases.
+ * Customer routes require auth:sanctum. Administrative routes require the
+ * staff session guard, CSRF, completed MFA, and operation-specific permissions.
+ */

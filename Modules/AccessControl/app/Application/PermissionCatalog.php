@@ -1,0 +1,40 @@
+<?php
+
+namespace Modules\AccessControl\Application;
+
+final class PermissionCatalog
+{
+    /** @return array<string, string> Permission => owning module. */
+    public static function active(): array
+    {
+        return [
+            'staff.view' => 'AccessControl',
+            'staff.create' => 'AccessControl',
+            'staff.update' => 'AccessControl',
+            'staff.suspend' => 'AccessControl',
+            'staff.reactivate' => 'AccessControl',
+            'staff.roles.assign' => 'AccessControl',
+            'staff.sessions.revoke' => 'AccessControl',
+            'staff.mfa.reset' => 'AccessControl',
+            'roles.view' => 'AccessControl',
+            'roles.manage' => 'AccessControl',
+            'permissions.view' => 'AccessControl',
+            'permissions.assign' => 'AccessControl',
+            'audit.view' => 'Audit',
+            'settings.view' => 'Settings',
+            'settings.manage' => 'Settings',
+        ];
+    }
+
+    /** @return list<string> */
+    public static function builtInRoles(): array
+    {
+        return ['admin', 'reviewer', 'follow_up', 'support', 'sales'];
+    }
+
+    /** @return list<string> */
+    public static function criticalAdministrationPermissions(): array
+    {
+        return ['staff.create', 'staff.roles.assign', 'staff.reactivate', 'roles.manage', 'permissions.assign'];
+    }
+}
