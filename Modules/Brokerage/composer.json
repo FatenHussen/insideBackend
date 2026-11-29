@@ -1,0 +1,17 @@
+{
+    "name": "inside/brokerage",
+    "description": "INSIDE Brokerage module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Brokerage\\": "app/",
+            "Modules\\Brokerage\\Database\\Factories\\": "database/factories/",
+            "Modules\\Brokerage\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Brokerage\\Tests\\": "tests/"
+        }
+    }
+}

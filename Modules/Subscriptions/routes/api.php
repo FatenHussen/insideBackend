@@ -1,0 +1,40 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Modules\Subscriptions\Http\Controllers\Api\V1\PackageController;
+use Modules\Subscriptions\Http\Controllers\Api\V1\SpecialDiscountController;
+use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionController;
+
+/**
+ * M10 Subscriptions core, D1 (FR-ADM-05/06/07, FR-OFC-02/03).
+ *
+ * Online checkout, renewal, upgrade/downgrade and social publication are D2
+ * and have no routes here: the price-difference arithmetic they need is still
+ * unresolved under GAP-011. Paid promoted placement is D3.
+ */
+Route::prefix('mobile/subscriptions')->name('mobile.subscriptions.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
+    Route::get('packages', [SubscriptionController::class, 'availablePackages'])->name('packages');
+    Route::get('me', [SubscriptionController::class, 'mine'])->name('mine');
+    Route::post('trial', [SubscriptionController::class, 'claimTrial'])->name('trial.claim');
+    Route::get('discounts', [SpecialDiscountController::class, 'mine'])->name('discounts');
+});
+
+Route::prefix('admin/subscriptions')->name('admin.subscriptions.')->middleware(['web', 'staff.auth'])->group(function (): void {
+    Route::get('', [SubscriptionController::class, 'adminIndex'])->middleware('permission:subscriptions.view,staff')->name('index');
+    Route::post('manual-activation', [SubscriptionController::class, 'activateManually'])->middleware('permission:subscriptions.activate_manually,staff')->name('manual-activation');
+});
+
+Route::prefix('admin/packages')->name('admin.packages.')->middleware(['web', 'staff.auth'])->group(function (): void {
+    Route::get('', [PackageController::class, 'index'])->middleware('permission:packages.view,staff')->name('index');
+    Route::post('', [PackageController::class, 'store'])->middleware('permission:packages.manage,staff')->name('store');
+    Route::patch('{package}', [PackageController::class, 'update'])->whereUuid('package')->middleware('permission:packages.manage,staff')->name('update');
+    Route::post('{package}/versions', [PackageController::class, 'storeVersion'])->whereUuid('package')->middleware('permission:packages.manage,staff')->name('versions.store');
+    Route::patch('versions/{version}', [PackageController::class, 'updateVersion'])->whereUuid('version')->middleware('permission:packages.manage,staff')->name('versions.update');
+    Route::post('versions/{version}/publish', [PackageController::class, 'publishVersion'])->whereUuid('version')->middleware('permission:packages.manage,staff')->name('versions.publish');
+});
+
+Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['web', 'staff.auth'])->group(function (): void {
+    Route::get('', [SpecialDiscountController::class, 'adminIndex'])->middleware('permission:discounts.view,staff')->name('index');
+    Route::post('', [SpecialDiscountController::class, 'store'])->middleware('permission:discounts.create,staff')->name('store');
+    Route::post('{discount}/revoke', [SpecialDiscountController::class, 'revoke'])->whereUuid('discount')->middleware('permission:discounts.create,staff')->name('revoke');
+});

@@ -1,0 +1,136 @@
+<?php
+
+namespace Modules\Subscriptions\Http\Controllers\Api\V1;
+
+use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
+use Modules\Subscriptions\Http\Requests\ManualActivationRequest;
+use Modules\Subscriptions\Http\Requests\TrialClaimRequest;
+use Modules\Subscriptions\Http\Resources\PackageVersionResource;
+use Modules\Subscriptions\Http\Resources\SubscriptionResource;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackage;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
+
+final class SubscriptionController extends Controller
+{
+    public function __construct(private SubscriptionLifecycle $lifecycle, private AuditRecorder $audit) {}
+
+    /**
+     * Packages an office can subscribe to: published versions of active
+     * packages only. A deactivated package disappears from this list without
+     * affecting existing subscriptions (FR-ADM-05 AC-3).
+     */
+    public function availablePackages(Request $request): JsonResponse
+    {
+        $this->customer($request);
+
+        $versions = SubscriptionPackageVersion::query()
+            ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
+            ->whereIn('package_id', SubscriptionPackage::query()->where('is_active', true)->select('id'))
+            ->orderBy('price_amount')
+            ->get();
+
+        return ApiResponse::success($request, ['items' => PackageVersionResource::collection($versions)->resolve($request)]);
+    }
+
+    /** FR-OFC-03: the office's current package, expiry and counters. */
+    public function mine(Request $request): JsonResponse
+    {
+        $organization = $this->ownedOrganization($request);
+
+        $subscription = Subscription::query()
+            ->where('organization_id', $organization->id)
+            ->whereIn('status', [Subscription::STATUS_SCHEDULED, Subscription::STATUS_ACTIVE])
+            ->latest('created_at')
+            ->first()
+            ?? Subscription::query()->where('organization_id', $organization->id)->latest('created_at')->first();
+
+        return ApiResponse::success($request, [
+            'subscription' => $subscription === null ? null : (new SubscriptionResource($subscription))->resolve($request),
+        ]);
+    }
+
+    /** FR-OFC-02: claim the one-time free trial for this commercial registration. */
+    public function claimTrial(TrialClaimRequest $request): JsonResponse
+    {
+        $user = $this->customer($request);
+        $organization = $this->ownedOrganization($request);
+        /** @var string $versionId */
+        $versionId = $request->validated('package_version_id');
+        $version = SubscriptionPackageVersion::query()->findOrFail($versionId);
+
+        $subscription = $this->lifecycle->claimTrial($organization, $version);
+        $this->audit->record('subscription.trial_claimed', $user, 'subscription', (string) $subscription->id, [
+            'organization_id' => $organization->id,
+            'package_version_id' => $version->id,
+            'status' => $subscription->status,
+        ]);
+
+        return ApiResponse::success($request, ['subscription' => (new SubscriptionResource($subscription))->resolve($request)], 201);
+    }
+
+    public function adminIndex(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'organization_id' => ['sometimes', 'uuid'],
+            'status' => ['sometimes', 'string', 'in:scheduled,active,expired,cancelled'],
+        ]);
+
+        $query = Subscription::query()->latest('created_at');
+        foreach ($filters as $column => $value) {
+            $query->where($column, $value);
+        }
+
+        return ApiResponse::success($request, ['items' => SubscriptionResource::collection($query->paginate(25))->toResponse($request)->getData(true)]);
+    }
+
+    /** FR-ADM-07: manual activation recording package, duration and reason. */
+    public function activateManually(ManualActivationRequest $request): JsonResponse
+    {
+        $staff = $this->staff($request);
+        /** @var array{organization_id: string, package_version_id: string, duration_days: int, reason: string} $data */
+        $data = $request->validated();
+
+        $organization = Organization::query()->findOrFail($data['organization_id']);
+        $version = SubscriptionPackageVersion::query()->findOrFail($data['package_version_id']);
+
+        $subscription = $this->lifecycle->activateManually($organization, $version, $data['duration_days'], $data['reason'], $staff);
+        $this->audit->record('subscription.activated_manually', $staff, 'subscription', (string) $subscription->id, [
+            'organization_id' => $organization->id,
+            'package_version_id' => $version->id,
+            'duration_days' => $data['duration_days'],
+            'reason' => $data['reason'],
+        ]);
+
+        return ApiResponse::success($request, ['subscription' => (new SubscriptionResource($subscription))->resolve($request)], 201);
+    }
+
+    private function customer(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->status === 'active', 401);
+
+        return $user;
+    }
+
+    private function ownedOrganization(Request $request): Organization
+    {
+        return Organization::query()->where('owner_user_id', $this->customer($request)->id)->firstOrFail();
+    }
+
+    private function staff(Request $request): StaffUser
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+
+        return $staff;
+    }
+}

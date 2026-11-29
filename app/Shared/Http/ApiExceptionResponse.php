@@ -2,6 +2,7 @@
 
 namespace App\Shared\Http;
 
+use App\Shared\Contracts\BusinessRuleViolation;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,6 +14,15 @@ final class ApiExceptionResponse
     {
         if (! $request->is('api', 'api/*')) {
             return $response;
+        }
+
+        /**
+         * A domain rule violation carries its own documented stable code, safe
+         * message and status, so it is rendered directly instead of collapsing
+         * into a generic 500.
+         */
+        if ($exception instanceof BusinessRuleViolation) {
+            return ApiResponse::error($request, $exception->errorCode(), $exception->safeMessage(), $exception->httpStatus());
         }
 
         $status = $response->getStatusCode();

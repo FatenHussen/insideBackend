@@ -1,0 +1,83 @@
+<?php
+
+namespace Modules\Subscriptions\Domain\Exceptions;
+
+use App\Shared\Contracts\BusinessRuleViolation;
+use RuntimeException;
+
+/**
+ * Subscription lifecycle rule violations. Codes are the stable documented
+ * values in API_CONVENTIONS; messages are safe to return to clients.
+ */
+final class SubscriptionException extends RuntimeException implements BusinessRuleViolation
+{
+    private function __construct(private string $errorCode, private string $safeMessage, private int $httpStatus)
+    {
+        parent::__construct($safeMessage);
+    }
+
+    public function errorCode(): string
+    {
+        return $this->errorCode;
+    }
+
+    public function safeMessage(): string
+    {
+        return $this->safeMessage;
+    }
+
+    public function httpStatus(): int
+    {
+        return $this->httpStatus;
+    }
+
+    public static function trialAlreadyClaimed(): self
+    {
+        return new self('TRIAL_ALREADY_CLAIMED', 'A free trial has already been used for this commercial registration.', 409);
+    }
+
+    public static function trialNotAvailableForPackage(): self
+    {
+        return new self('TRIAL_NOT_AVAILABLE', 'The selected package does not offer a free trial.', 422);
+    }
+
+    public static function activeSubscriptionExists(): self
+    {
+        return new self('ACTIVE_SUBSCRIPTION_EXISTS', 'This organization already has a scheduled or active subscription.', 409);
+    }
+
+    public static function organizationNotVerified(): self
+    {
+        return new self('ORGANIZATION_NOT_VERIFIED', 'The organization must be verified before a subscription can start.', 409);
+    }
+
+    public static function missingCommercialRegistration(): self
+    {
+        return new self('MISSING_COMMERCIAL_REGISTRATION', 'The organization has no canonical commercial registration on record.', 422);
+    }
+
+    public static function packageVersionNotPublished(): self
+    {
+        return new self('PACKAGE_VERSION_NOT_PUBLISHED', 'Only a published package version can be subscribed to.', 422);
+    }
+
+    public static function subscriptionNotActive(): self
+    {
+        return new self('SUBSCRIPTION_NOT_ACTIVE', 'The subscription does not currently grant entitlement.', 409);
+    }
+
+    public static function allowanceExhausted(): self
+    {
+        return new self('ALLOWANCE_EXHAUSTED', 'The remaining allowance for this feature is insufficient.', 409);
+    }
+
+    public static function unknownFeature(): self
+    {
+        return new self('UNKNOWN_FEATURE', 'The requested feature is not part of a package entitlement.', 422);
+    }
+
+    public static function invalidQuantity(): self
+    {
+        return new self('INVALID_QUANTITY', 'The consumed quantity must be at least one.', 422);
+    }
+}

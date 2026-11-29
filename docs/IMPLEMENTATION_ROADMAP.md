@@ -6,7 +6,9 @@ Source baseline: INS-SRS-001 v1.0 Appendix B/D, INS-UCS-002 v1.0, INS-ROL-101–
 
 Scope: inspect existing Laravel and preserve data; install compatible core packages; configure Nwidart, lean stubs/autoload/providers/test discovery; register all 18 modules while scaffolding only Identity; API v1 conventions, correlation/error envelopes, browser CORS configuration and documented GET /api/v1/health; automated checks; architecture, conceptual ERD, traceability and this roadmap.
 
-Phase 02 completed the D1 Catalog and office-organization verification core plus effective-dated exchange rates. Listings, Search, Moderation, PropertyRequests, Subscriptions, Payments and Investments remain gated to their own phases.
+Phase 02 completed the D1 Catalog and office-organization verification core plus effective-dated exchange rates.
+
+Phase 03 completed stage 4: the M09 Brokerage terms slice (immutable numbered versions, owner consent register, deletion refused once accepted) and the M10 Subscriptions D1 core (packages with immutable versions, the once-per-commercial-registration trial with its launch-date start rule, manual activation with reason and duration, office-scoped special discounts, idempotent quota/credit consumption, and idempotent scheduled expiry plus deduplicated 7-day/1-day reminders). The verified badge is now entitlement-driven rather than hardcoded. Listings, Search, Moderation, PropertyRequests, Payments and Investments remain gated to their own phases, and subscription pricing arithmetic stays blocked on GAP-011.
 
 **Stop here for Foundation review before full Identity.** A module registration or provider shell does not complete any business FR. No OTP sender, staff login, RBAC grant seed, business table, listing, subscription or payment endpoint is authorized as part of this checkpoint. Exact completed work/package versions/check results are recorded by the Foundation implementation report.
 
@@ -54,8 +56,8 @@ M14/M16/M17 infrastructure contracts are introduced early when first needed. Bus
 | M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | Planned |
 | M07 Moderation | D1 listing/office review; D3 projects/progress/opportunities | Planned |
 | M08 PropertyRequests | D1 private requests/matching/offers | Planned |
-| M09 Brokerage | D1 versioned terms first, inquiries/deals/commissions later | Planned |
-| M10 Subscriptions | D1 manual/trial/credit rules; D2 online/social; D3 paid placements | Planned |
+| M09 Brokerage | D1 versioned terms first, inquiries/deals/commissions later | Terms slice implemented; inquiries/deals/commissions pending stage 7 |
+| M10 Subscriptions | D1 manual/trial/credit rules; D2 online/social; D3 paid placements | D1 core implemented; D2 online/social and D3 placements pending |
 | M11 Payments | D1 ensure legacy methods absent; D2 official gateways | Planned; gateway routes disabled |
 | M12 Services | D1 service requests and support workflow | Planned |
 | M13 Investments | D3 only; no money collection | Planned; disabled |

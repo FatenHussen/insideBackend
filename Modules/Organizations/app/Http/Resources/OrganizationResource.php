@@ -4,6 +4,7 @@ namespace Modules\Organizations\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 
 final class OrganizationResource extends JsonResource
 {
@@ -18,7 +19,13 @@ final class OrganizationResource extends JsonResource
             'description' => $this->resource->description,
             'verification_status' => $this->resource->verification_status,
             'account_status' => $this->resource->account_status,
-            'verified_badge_eligible' => false,
+            /**
+             * FR-OFC-06: verification alone is not enough — the current package
+             * must include the badge, and it disappears if the office moves to
+             * a package without it or its subscription lapses.
+             */
+            'verified_badge_eligible' => $this->resource->verification_status === 'verified'
+                && app(OrganizationEntitlements::class)->includesVerifiedBadge((string) $this->resource->id),
         ];
     }
 }

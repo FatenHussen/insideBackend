@@ -64,6 +64,29 @@ Success responses use `{success:true,data:{...},meta:{request_id:...}}`. Future 
 
 `details` is an object, including `{}` when empty; validation failures contain field-to-message arrays. Error messages are generic, and the API does not return exception traces, SQL, paths, secrets, or raw internal exception messages, including when local debug is enabled. `Allow`, `Retry-After`, and `WWW-Authenticate` are preserved when provided by the original HTTP response. Future business exceptions require documented stable codes and safe messages before exposure. The Foundation tests invoke exception scenarios through test-only routes; these are absent from production routing.
 
+## Business rule codes
+
+A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`, which carries a stable code, an operator-safe message and its HTTP status. `ApiExceptionResponse` renders it through the same envelope instead of collapsing it into `INTERNAL_ERROR`, so these codes are part of the contract and clients may branch on them.
+
+| Code | Status | Raised when |
+| --- | --- | --- |
+| `TERMS_VERSION_IMMUTABLE` | 409 | Editing a published or retired brokerage terms version (FR-ADM-11) |
+| `TERMS_VERSION_NOT_DRAFT` | 409 | Publishing or deleting a version that is not a draft |
+| `TERMS_VERSION_HAS_CONSENT` | 409 | Deleting a terms version that has been accepted (FR-ADM-11 AC-2) |
+| `TERMS_VERSION_NOT_PUBLISHED` | 409 | Accepting terms when no version is published |
+| `TERMS_VERSION_NUMBER_TAKEN` | 409 | A concurrent draft claimed the allocated version number; retry |
+| `CONSENT_NOT_RECORDED` | 409 | Consent could not be persisted |
+| `TRIAL_ALREADY_CLAIMED` | 409 | A trial was already used for that commercial registration (FR-OFC-02 AC-1) |
+| `TRIAL_NOT_AVAILABLE` | 422 | The chosen package does not offer a trial |
+| `ACTIVE_SUBSCRIPTION_EXISTS` | 409 | The office already has a scheduled or active subscription |
+| `ORGANIZATION_NOT_VERIFIED` | 409 | A subscription was requested before office verification |
+| `MISSING_COMMERCIAL_REGISTRATION` | 422 | The office has no canonical registration on record |
+| `PACKAGE_VERSION_NOT_PUBLISHED` | 422 | Subscribing to a draft or retired package version |
+| `SUBSCRIPTION_NOT_ACTIVE` | 409 | Consuming entitlement outside the active period |
+| `ALLOWANCE_EXHAUSTED` | 409 | Featured credit or social quota is insufficient |
+| `UNKNOWN_FEATURE` | 422 | The requested feature is not a package entitlement |
+| `INVALID_QUANTITY` | 422 | A consumed quantity below one |
+
 ## React Dashboard connection and CORS
 
 `CORS_ALLOWED_ORIGINS` is an explicit comma-separated origin allowlist. Local defaults are `http://localhost:5173,http://127.0.0.1:5173`; set the actual deployed dashboard origin before deployment. CORS applies to `api/*` and `sanctum/csrf-cookie`, allows credentials for the future staff session flow, and exposes `X-Request-ID`. Wildcard credentialed origins are not configured. CORS controls browser access; it is not authorization.

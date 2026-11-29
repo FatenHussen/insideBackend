@@ -2,6 +2,14 @@
 
 return [
     /**
+     * Platform launch date (BR-14). An office that claims its free trial before
+     * this moment has the trial scheduled to start on launch day instead of
+     * immediately. Null or unset means no launch date has been approved yet, in
+     * which case trials start at activation time; no default date is invented.
+     */
+    'launch_at' => env('INSIDE_LAUNCH_AT'),
+
+    /**
      * Design registry only. Runtime activation belongs to modules_statuses.json.
      * "requires" records planned synchronous code dependencies, not event flow.
      */
@@ -35,10 +43,10 @@ return [
             'requires' => ['Identity', 'Catalog', 'Search', 'AccessControl'],
         ],
         'Brokerage' => [
-            'id' => 'M09', 'status' => 'planned', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],
+            'id' => 'M09', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],
         ],
         'Subscriptions' => [
-            'id' => 'M10', 'status' => 'planned', 'phases' => ['D1', 'D2', 'D3'],
+            'id' => 'M10', 'status' => 'implemented-core', 'phases' => ['D1', 'D2', 'D3'],
             'requires' => ['Organizations', 'Settings'],
         ],
         'Payments' => [

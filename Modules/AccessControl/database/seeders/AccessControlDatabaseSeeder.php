@@ -27,6 +27,15 @@ class AccessControlDatabaseSeeder extends Seeder
             'organizations.view', 'organizations.review', 'organizations.approve',
             'organizations.reject', 'organizations.documents.view',
         ]);
+        /**
+         * FR-ADM-06 assigns special discount offers to the sales department.
+         * Sales reads packages and subscriptions to quote an offer, but cannot
+         * create packages or activate a subscription manually: FR-ADM-05 and
+         * FR-ADM-07 reserve those for the administrator.
+         */
+        Role::findByName('sales', 'staff')->syncPermissions([
+            'packages.view', 'subscriptions.view', 'discounts.view', 'discounts.create',
+        ]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

@@ -33,6 +33,15 @@ final class PermissionCatalog
             'organizations.documents.view' => 'Organizations',
             'exchange_rates.view' => 'Settings',
             'exchange_rates.manage' => 'Settings',
+            'brokerage_terms.view' => 'Brokerage',
+            'brokerage_terms.manage' => 'Brokerage',
+            'brokerage_terms.publish' => 'Brokerage',
+            'packages.view' => 'Subscriptions',
+            'packages.manage' => 'Subscriptions',
+            'subscriptions.view' => 'Subscriptions',
+            'subscriptions.activate_manually' => 'Subscriptions',
+            'discounts.view' => 'Subscriptions',
+            'discounts.create' => 'Subscriptions',
         ];
     }
 

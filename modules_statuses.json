@@ -4,5 +4,7 @@
     "Audit": true,
     "Settings": true,
     "Catalog": true,
-    "Organizations": true
+    "Organizations": true,
+    "Brokerage": true,
+    "Subscriptions": true
 }

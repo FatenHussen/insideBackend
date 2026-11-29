@@ -1,0 +1,11 @@
+{
+    "name": "Brokerage",
+    "alias": "brokerage",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Brokerage\\Providers\\BrokerageServiceProvider"
+    ],
+    "files": []
+}
