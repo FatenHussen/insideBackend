@@ -1,6 +1,6 @@
 # حدود الموديولات والتبعيات
 
-المصدر الآلي للحواف المتزامنة المخططة هو `config/inside.php:module_registry.*.requires`. اتجاه `A → B` يعني أن A يستهلك عقد B. لا تعني الحافة ملكية جداول B، ولا تبيح الاستعلام المباشر داخل نماذجه. Phase 01 ينفذ Identity وAccessControl وAudit وSettings فقط.
+المصدر الآلي للحواف المتزامنة المخططة هو `config/inside.php:module_registry.*.requires`. اتجاه `A → B` يعني أن A يستهلك عقد B. لا تعني الحافة ملكية جداول B، ولا تبيح الاستعلام المباشر داخل نماذجه. Phase 02 يفعّل أيضًا Catalog وOrganizations؛ Organizations يعتمد على هوية العميل، بينما Catalog مستقل. تسجيل التدقيق يتم عبر عقد Shared ولا يعكس اتجاه ملكية إلى Audit.
 
 ## Graph للعقود المتزامنة
 

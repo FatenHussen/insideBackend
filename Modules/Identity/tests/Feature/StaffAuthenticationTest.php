@@ -3,7 +3,6 @@
 namespace Modules\Identity\Tests\Feature;
 
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
@@ -245,7 +244,7 @@ class StaffAuthenticationTest extends TestCase
 
     private function code(string $secret): string
     {
-        return TOTP::createFromSecret($secret, new InternalClock())->at(now()->timestamp);
+        return TOTP::createFromSecret($secret, new InternalClock)->at(now()->timestamp);
     }
 
     private function continueSession(): void

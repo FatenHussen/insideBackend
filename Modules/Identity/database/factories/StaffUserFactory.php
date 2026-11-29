@@ -3,14 +3,15 @@
 namespace Modules\Identity\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 
-/** @extends Factory<\Modules\Identity\Infrastructure\Persistence\Models\StaffUser> */
+/** @extends Factory<StaffUser> */
 class StaffUserFactory extends Factory
 {
     /**
      * The name of the factory's corresponding model.
      */
-    protected $model = \Modules\Identity\Infrastructure\Persistence\Models\StaffUser::class;
+    protected $model = StaffUser::class;
 
     /**
      * Define the model's default state.
@@ -26,4 +27,3 @@ class StaffUserFactory extends Factory
         ];
     }
 }
-

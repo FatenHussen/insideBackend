@@ -1,0 +1,170 @@
+<?php
+
+namespace Modules\Catalog\Http\Controllers\Api\V1;
+
+use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\ApiResponse;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
+use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
+use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\Region;
+
+final class CatalogController extends Controller
+{
+    public function __construct(private AuditRecorder $audit) {}
+
+    public function publicIndex(Request $request, string $resource): JsonResponse
+    {
+        $model = $this->model($resource);
+        $query = $model::query()->where('is_active', true)->orderBy('display_order')->orderBy('name_ar');
+        if ($resource === 'neighborhoods' && $request->filled('region_id')) {
+            $query->where('region_id', $request->validate(['region_id' => ['uuid']])['region_id']);
+        }
+
+        return ApiResponse::success($request, ['items' => $query->limit(500)->get()]);
+    }
+
+    public function formSchema(Request $request, PropertyType $propertyType): JsonResponse
+    {
+        abort_unless($propertyType->is_active, 404);
+        $attributes = $propertyType->attributes()->where('catalog_attribute_definitions.is_active', true)
+            ->with(['options' => fn ($query) => $query->where('is_active', true)->orderBy('display_order')])
+            ->orderByPivot('display_order')->get();
+
+        return ApiResponse::success($request, ['property_type' => $propertyType, 'attributes' => $attributes]);
+    }
+
+    public function index(Request $request, string $resource): JsonResponse
+    {
+        $model = $this->model($resource);
+
+        return ApiResponse::success($request, ['items' => $model::query()->orderBy('display_order')->paginate(50)]);
+    }
+
+    public function store(Request $request, string $resource): JsonResponse
+    {
+        $model = $this->model($resource);
+        $record = DB::transaction(function () use ($request, $resource, $model): Model {
+            $record = $model::query()->create($this->validated($request, $resource));
+            $this->audit->record('catalog.created', $request->user('staff'), 'catalog_'.$resource, (string) $record->getKey());
+
+            return $record;
+        });
+
+        return ApiResponse::success($request, ['item' => $record], 201);
+    }
+
+    public function update(Request $request, string $resource, string $id): JsonResponse
+    {
+        $model = $this->model($resource);
+        $record = DB::transaction(function () use ($request, $resource, $id, $model): Model {
+            $record = $model::query()->lockForUpdate()->findOrFail($id);
+            $data = $this->validated($request, $resource, $record);
+            if ($record instanceof AttributeDefinition && isset($data['value_type']) && $data['value_type'] !== $record->value_type
+                && DB::table('catalog_property_type_attributes')->where('attribute_definition_id', $record->id)->exists()) {
+                throw ValidationException::withMessages(['value_type' => 'A mapped attribute value type cannot be changed.']);
+            }
+            $before = $record->toArray();
+            $record->fill($data)->save();
+            $this->audit->record('catalog.updated', $request->user('staff'), 'catalog_'.$resource, (string) $record->getKey(), before: $before, after: $record->toArray());
+
+            return $record;
+        });
+
+        return ApiResponse::success($request, ['item' => $record]);
+    }
+
+    public function mapAttribute(Request $request, PropertyType $propertyType): JsonResponse
+    {
+        $data = $request->validate([
+            'attribute_definition_id' => ['required', 'uuid', 'exists:catalog_attribute_definitions,id'],
+            'is_required' => ['required', 'boolean'], 'is_filterable' => ['required', 'boolean'],
+            'display_order' => ['required', 'integer', 'min:0', 'max:10000'],
+            'validation_overrides' => ['nullable', 'array'],
+        ]);
+        $attribute = AttributeDefinition::findOrFail($data['attribute_definition_id']);
+        $overrides = $data['validation_overrides'] ?? [];
+        $allowedOverrides = match ($attribute->value_type) {
+            'numeric' => ['numeric_min', 'numeric_max'],
+            'text' => ['text_min_length', 'text_max_length'],
+            default => [],
+        };
+        if (array_diff(array_keys($overrides), $allowedOverrides) !== []) {
+            throw ValidationException::withMessages(['validation_overrides' => 'Validation overrides must match the attribute value type.']);
+        }
+        DB::transaction(function () use ($request, $propertyType, $data): void {
+            $key = ['property_type_id' => $propertyType->id, 'attribute_definition_id' => $data['attribute_definition_id']];
+            $values = ['is_required' => $data['is_required'], 'is_filterable' => $data['is_filterable'], 'display_order' => $data['display_order'], 'validation_overrides' => isset($data['validation_overrides']) ? json_encode($data['validation_overrides'], JSON_THROW_ON_ERROR) : null, 'updated_at' => now()];
+            $existing = DB::table('catalog_property_type_attributes')->where($key)->lockForUpdate()->first();
+            if ($existing) {
+                DB::table('catalog_property_type_attributes')->where($key)->update($values);
+            } else {
+                DB::table('catalog_property_type_attributes')->insert($key + $values + ['id' => (string) str()->uuid(), 'created_at' => now()]);
+            }
+            $this->audit->record('catalog.attribute_mapping_changed', $request->user('staff'), 'property_type', (string) $propertyType->id);
+        });
+
+        return $this->formSchema($request, $propertyType->refresh());
+    }
+
+    /** @return class-string<Model> */
+    private function model(string $resource): string
+    {
+        return match ($resource) {
+            'regions' => Region::class, 'neighborhoods' => Neighborhood::class,
+            'property-types' => PropertyType::class, 'property-purposes' => PropertyPurpose::class,
+            'attributes' => AttributeDefinition::class, 'attribute-options' => AttributeOption::class,
+            default => abort(404),
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, string $resource, ?Model $record = null): array
+    {
+        $table = $record?->getTable() ?? (new ($this->model($resource)))->getTable();
+        $id = $record?->getKey();
+        $presence = $record ? 'sometimes' : 'required';
+        $common = ['code' => [$presence, 'string', 'max:80', 'regex:/^[a-z0-9][a-z0-9_-]*$/', Rule::unique($table, 'code')->ignore($id)], 'display_order' => ['sometimes', 'integer', 'min:0', 'max:10000'], 'is_active' => ['sometimes', 'boolean']];
+        $rules = match ($resource) {
+            'regions' => $common + ['parent_id' => ['nullable', 'uuid', 'exists:catalog_regions,id'], 'name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160'], 'kind' => [$presence, Rule::in(['region', 'city', 'district'])]],
+            'neighborhoods' => $common + ['region_id' => [$presence, 'uuid', 'exists:catalog_regions,id'], 'name_ar' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_ar')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)], 'name_en' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_en')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)]],
+            'property-types' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:3000'], 'icon_key' => ['nullable', 'string', 'max:120']],
+            'property-purposes' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160']],
+            'attributes' => $common + ['label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160'], 'value_type' => [$presence, Rule::in(['numeric', 'text', 'select', 'boolean'])], 'unit' => ['nullable', 'string', 'max:40'], 'numeric_min' => ['nullable', 'numeric'], 'numeric_max' => ['nullable', 'numeric', 'gte:numeric_min'], 'text_min_length' => ['nullable', 'integer', 'min:0'], 'text_max_length' => ['nullable', 'integer', 'gte:text_min_length', 'max:10000']],
+            'attribute-options' => $common + ['attribute_definition_id' => [$presence, 'uuid', 'exists:catalog_attribute_definitions,id'], 'label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160']],
+            default => [],
+        };
+
+        $data = $request->validate($rules);
+        if ($resource === 'attributes') {
+            $valueType = $data['value_type'] ?? $record?->getAttribute('value_type');
+            $typedFields = [
+                'numeric' => ['unit', 'numeric_min', 'numeric_max'],
+                'text' => ['text_min_length', 'text_max_length'],
+                'select' => [], 'boolean' => [],
+            ];
+            $suppliedTypedFields = array_intersect(array_keys($data), ['unit', 'numeric_min', 'numeric_max', 'text_min_length', 'text_max_length']);
+            if (array_diff($suppliedTypedFields, $typedFields[$valueType] ?? []) !== []) {
+                throw ValidationException::withMessages(['value_type' => 'Validation fields must match the attribute value type.']);
+            }
+        }
+        if ($resource === 'attribute-options') {
+            $definitionId = $data['attribute_definition_id'] ?? $record?->getAttribute('attribute_definition_id');
+            $definition = AttributeDefinition::findOrFail($definitionId);
+            if ($definition->value_type !== 'select') {
+                throw ValidationException::withMessages(['attribute_definition_id' => 'Options are allowed only for select attributes.']);
+            }
+        }
+
+        return $data;
+    }
+}

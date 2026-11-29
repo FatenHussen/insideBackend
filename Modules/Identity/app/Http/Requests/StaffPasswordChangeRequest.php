@@ -9,6 +9,7 @@ class StaffPasswordChangeRequest extends FormRequest
 {
     /**
      * Get the validation rules that apply to the request.
+     *
      * @return array<string, array<int, string|Password>>
      */
     public function rules(): array

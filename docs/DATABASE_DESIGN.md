@@ -1,6 +1,16 @@
 # Database design baseline
 
-**Baseline and Phase 01:** the ERDs below were prepared at Foundation before business migrations. The full future domain model remains conceptual. Phase 01 now implements only Identity, AccessControl, Audit Core and Authentication Settings through additive migrations; legacy users/sessions and the SQLite source are preserved. See PHASE01_MIGRATION_STRATEGY for the current migration/environment plan and the Phase 01 report for execution results.
+**Baseline through Phase 02:** Phase 01 IAM remains additive. Phase 02 physically implements Catalog, D1 office Organizations verification/private documents, and historical exchange rates; the remaining full-domain ERD stays conceptual.
+
+## Implemented Phase 02 slice
+
+Catalog definitions/options map many-to-many to property types with required,
+filterable, order and validation overrides on the mapping. Organizations belong
+to one customer identity and own capability, versioned private-document and
+versioned verification records. A decision is unique per request and checks the
+profile snapshot under row locks. Exchange-rate records are immutable through
+the API and effective-dated. See `DYNAMIC_ATTRIBUTES_DESIGN.md` and
+`ORGANIZATION_VERIFICATION_FLOW.md`.
 
 Sources: INS-SRS-001 v1.0 §3.6 logical entities, BR/FR acceptance rules, INS-UCS-002 and the engineering specification. The specification adds engineering entities such as immutable versions, decisions, locks and delivery records where the SRS logical model is intentionally compact. Names and physical column layouts become binding only with the owning module's migration review and tests.
 

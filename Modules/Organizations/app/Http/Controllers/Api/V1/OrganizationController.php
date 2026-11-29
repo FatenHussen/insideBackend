@@ -1,0 +1,245 @@
+<?php
+
+namespace Modules\Organizations\Http\Controllers\Api\V1;
+
+use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\ApiResponse;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Modules\Identity\Application\Services\PhoneNormalizer;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Http\Resources\OrganizationResource;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
+use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+final class OrganizationController extends Controller
+{
+    public function __construct(private AuditRecorder $audit, private PhoneNormalizer $phoneNormalizer) {}
+
+    public function store(Request $request): JsonResponse
+    {
+        $user = $this->customer($request);
+        $data = $this->profileData($request, true);
+        $registrationHash = hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']));
+        if (Organization::where('commercial_registration_hash', $registrationHash)->exists()) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
+        }
+        try {
+            $organization = DB::transaction(function () use ($user, $data, $registrationHash): Organization {
+                abort_if(Organization::where('owner_user_id', $user->id)->exists(), 409);
+                $registration = $data['commercial_registration_number'];
+                unset($data['commercial_registration_number'], $data['logo']);
+                $organization = (new Organization)->forceFill($data + [
+                    'owner_user_id' => $user->id, 'slug' => Str::slug($data['commercial_name']).'-'.Str::lower(Str::random(8)),
+                    'commercial_registration_number' => $registration,
+                    'commercial_registration_hash' => $registrationHash,
+                    'verification_status' => 'draft', 'account_status' => 'active',
+                ]);
+                $organization->save();
+                DB::table('organization_capabilities')->insert(['id' => (string) Str::uuid(), 'organization_id' => $organization->id, 'type' => 'real_estate_office', 'status' => 'inactive', 'created_at' => now(), 'updated_at' => now()]);
+                $this->audit->record('organization.registered', $user, 'organization', (string) $organization->id);
+
+                return $organization;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'The organization or commercial registration is already in use.']);
+        }
+        $this->storeLogo($request, $organization);
+
+        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization->refresh()))->resolve($request)], 201);
+    }
+
+    public function mine(Request $request): JsonResponse
+    {
+        $organization = Organization::where('owner_user_id', $this->customer($request)->id)->firstOrFail();
+
+        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization))->resolve($request)]);
+    }
+
+    public function update(Request $request, Organization $organization): JsonResponse
+    {
+        $user = $this->customer($request);
+        abort_unless($organization->owner_user_id === $user->id, 404);
+        abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+        $data = $this->profileData($request, false);
+        DB::transaction(function () use ($user, $organization, $data): void {
+            $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->owner_user_id === $user->id, 404);
+            unset($data['logo']);
+            $locked->fill($data);
+            $locked->profile_version++;
+            $locked->save();
+            $this->audit->record('organization.profile_updated', $user, 'organization', (string) $locked->id);
+        });
+        $this->storeLogo($request, $organization);
+
+        return $this->mine($request);
+    }
+
+    public function uploadDocument(Request $request, Organization $organization): JsonResponse
+    {
+        $user = $this->customer($request);
+        abort_unless($organization->owner_user_id === $user->id, 404);
+        abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+        $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
+        $file = $request->file('document');
+        $path = $file->store('organization-documents/'.$organization->id, 'local');
+        try {
+            $document = DB::transaction(function () use ($user, $organization, $data, $file, $path): OrganizationDocument {
+                $current = OrganizationDocument::where('organization_id', $organization->id)->where('document_type', $data['document_type'])->whereNull('replaced_at')->lockForUpdate()->first();
+                $version = $current === null ? 1 : $current->version + 1;
+                $document = OrganizationDocument::create(['organization_id' => $organization->id, 'document_type' => $data['document_type'], 'disk' => 'local', 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType() ?? 'application/octet-stream', 'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()), 'version' => $version, 'replaces_document_id' => $current === null ? null : $current->id]);
+                $current?->forceFill(['replaced_at' => now()])->save();
+                $this->audit->record($current ? 'organization.document_replaced' : 'organization.document_uploaded', $user, 'organization_document', (string) $document->id, ['document_type' => $data['document_type'], 'version' => $version]);
+
+                return $document;
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($path);
+            throw $exception;
+        }
+
+        return ApiResponse::success($request, ['document' => $document], 201);
+    }
+
+    public function submit(Request $request, Organization $organization): JsonResponse
+    {
+        $user = $this->customer($request);
+        abort_unless($organization->owner_user_id === $user->id, 404);
+        $verification = DB::transaction(function () use ($user, $organization): VerificationRequest {
+            $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+            $documents = OrganizationDocument::where('organization_id', $locked->id)->whereNull('replaced_at')->get();
+            if ($documents->where('document_type', 'commercial_registration')->isEmpty()) {
+                throw ValidationException::withMessages(['documents' => 'A current commercial registration or license document is required.']);
+            }
+            $version = ((int) VerificationRequest::where('organization_id', $locked->id)->max('submission_version')) + 1;
+            $documentVersions = [];
+            foreach ($documents as $document) {
+                $documentVersions[$document->id] = $document->version;
+            }
+            $verification = VerificationRequest::create(['organization_id' => $locked->id, 'submission_version' => $version, 'profile_version' => $locked->profile_version, 'document_versions' => $documentVersions, 'status' => 'pending', 'submitted_at' => now()]);
+            $locked->forceFill(['verification_status' => 'pending'])->save();
+            $this->audit->record('organization.verification_submitted', $user, 'organization_verification_request', (string) $verification->id, ['submission_version' => $version]);
+
+            return $verification;
+        });
+
+        return ApiResponse::success($request, ['verification' => $verification], 202);
+    }
+
+    public function verification(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
+
+        return ApiResponse::success($request, ['verification' => VerificationRequest::where('organization_id', $organization->id)->latest('submission_version')->first()]);
+    }
+
+    public function publicShow(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified', 404);
+
+        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization))->resolve($request)]);
+    }
+
+    public function logo(Organization $organization): StreamedResponse
+    {
+        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified' && $organization->logo_path, 404);
+
+        return Storage::disk('public')->response($organization->logo_path, headers: ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function adminIndex(Request $request): JsonResponse
+    {
+        return ApiResponse::success($request, ['items' => Organization::query()->latest()->paginate(50)]);
+    }
+
+    public function adminVerifications(Request $request): JsonResponse
+    {
+        return ApiResponse::success($request, ['items' => VerificationRequest::query()->where('status', 'pending')->oldest('submitted_at')->paginate(50)]);
+    }
+
+    public function document(Request $request, OrganizationDocument $document): StreamedResponse
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+        DB::table('sensitive_access_logs')->insert(['id' => (string) Str::uuid(), 'actor_type' => $staff->getMorphClass(), 'actor_id' => $staff->id, 'target_type' => 'organization_document', 'target_id' => $document->id, 'field' => 'file', 'purpose' => 'organization verification review', 'request_id' => ApiResponse::requestId($request), 'metadata' => '{}', 'occurred_at' => now()]);
+        $this->audit->record('organization.document_accessed', $staff, 'organization_document', $document->id);
+
+        return Storage::disk($document->disk)->response($document->path, $document->original_name, ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function decide(Request $request, VerificationRequest $verification): JsonResponse
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+        $data = $request->validate(['decision' => ['required', Rule::in(['approved', 'rejected', 'changes_requested'])], 'reason' => [Rule::requiredIf($request->input('decision') !== 'approved'), 'nullable', 'string', 'min:3', 'max:2000']]);
+        $permission = $data['decision'] === 'approved' ? 'organizations.approve' : 'organizations.reject';
+        abort_unless($staff->can($permission), 403);
+        $result = DB::transaction(function () use ($staff, $verification, $data): VerificationRequest {
+            $locked = VerificationRequest::whereKey($verification->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'pending', 409);
+            $organization = Organization::whereKey($locked->organization_id)->lockForUpdate()->firstOrFail();
+            abort_unless($organization->profile_version === $locked->profile_version, 409);
+            $locked->forceFill(['status' => $data['decision'], 'locked_by' => $staff->id, 'locked_at' => now(), 'decided_at' => now()])->save();
+            DB::table('organization_verification_decisions')->insert(['id' => (string) Str::uuid(), 'verification_request_id' => $locked->id, 'reviewer_id' => $staff->id, 'decision' => $data['decision'], 'reason' => $data['reason'] ?? null, 'submission_version' => $locked->submission_version, 'created_at' => now(), 'updated_at' => now()]);
+            $status = $data['decision'] === 'approved' ? 'verified' : $data['decision'];
+            $organization->forceFill(['verification_status' => $status, 'verified_at' => $status === 'verified' ? now() : null])->save();
+            DB::table('organization_capabilities')->where('organization_id', $organization->id)->where('type', 'real_estate_office')->update(['status' => $status === 'verified' ? 'active' : 'inactive', 'updated_at' => now()]);
+            $this->audit->record('organization.verification_decided', $staff, 'organization_verification_request', $locked->id, ['decision' => $data['decision'], 'submission_version' => $locked->submission_version]);
+
+            return $locked;
+        }, 3);
+
+        return ApiResponse::success($request, ['verification' => $result]);
+    }
+
+    /** @return array<string, mixed> */
+    private function profileData(Request $request, bool $creating): array
+    {
+        $data = $request->validate([
+            'commercial_name' => [$creating ? 'required' : 'sometimes', 'string', 'min:2', 'max:200'],
+            'commercial_registration_number' => [$creating ? 'required' : 'prohibited', 'string', 'min:2', 'max:200'],
+            'address' => [$creating ? 'required' : 'sometimes', 'string', 'max:1000'],
+            'contact_numbers' => [$creating ? 'required' : 'sometimes', 'array', 'min:1', 'max:5'], 'contact_numbers.*' => ['string', 'max:40'],
+            'description' => ['nullable', 'string', 'max:5000'], 'logo' => ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
+        ]);
+        if (isset($data['contact_numbers'])) {
+            $data['contact_numbers'] = array_map(fn (string $phone): string => $this->phoneNormalizer->normalize($phone), $data['contact_numbers']);
+        }
+
+        return $data;
+    }
+
+    private function normalizeRegistration(string $value): string
+    {
+        return mb_strtoupper((string) preg_replace('/\s+/u', ' ', trim($value)));
+    }
+
+    private function storeLogo(Request $request, Organization $organization): void
+    {
+        if ($request->hasFile('logo')) {
+            $path = $request->file('logo')->store('organization-logos/'.$organization->id, 'public');
+            $organization->forceFill(['logo_path' => $path])->save();
+        }
+    }
+
+    private function customer(Request $request): User
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->status === 'active', 401);
+
+        return $user;
+    }
+}

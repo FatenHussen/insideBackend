@@ -6,6 +6,8 @@ Source baseline: INS-SRS-001 v1.0 Appendix B/D, INS-UCS-002 v1.0, INS-ROL-101–
 
 Scope: inspect existing Laravel and preserve data; install compatible core packages; configure Nwidart, lean stubs/autoload/providers/test discovery; register all 18 modules while scaffolding only Identity; API v1 conventions, correlation/error envelopes, browser CORS configuration and documented GET /api/v1/health; automated checks; architecture, conceptual ERD, traceability and this roadmap.
 
+Phase 02 completed the D1 Catalog and office-organization verification core plus effective-dated exchange rates. Listings, Search, Moderation, PropertyRequests, Subscriptions, Payments and Investments remain gated to their own phases.
+
 **Stop here for Foundation review before full Identity.** A module registration or provider shell does not complete any business FR. No OTP sender, staff login, RBAC grant seed, business table, listing, subscription or payment endpoint is authorized as part of this checkpoint. Exact completed work/package versions/check results are recorded by the Foundation implementation report.
 
 Review acceptance: application boots; Identity provider/autoload/module test is discovered; module generator has no unintended business/UI scaffolding; health contract matches actual response; errors carry request IDs; SQLite tests are isolated from current data; formatter/static analysis/tests pass; source-backed gaps/phases and next steps are reviewable. Redis and production SLA must not be claimed validated when unmeasured.

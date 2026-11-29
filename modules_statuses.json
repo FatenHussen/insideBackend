@@ -2,5 +2,7 @@
     "Identity": true,
     "AccessControl": true,
     "Audit": true,
-    "Settings": true
+    "Settings": true,
+    "Catalog": true,
+    "Organizations": true
 }

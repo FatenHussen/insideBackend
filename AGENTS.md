@@ -1,15 +1,15 @@
 # INSIDE backend conventions
 
-- Current approved implementation scope: Phase 01 Identity, AccessControl, Audit core, and Settings authentication core, as authorized by the Phase01 request. Stop at its review checkpoint before other business workflows.
+- Current approved implementation scope: Phase 02 Catalog and Organizations, plus the required Settings exchange-rate, AccessControl permission, and Audit extensions. Preserve the completed Phase 01 baseline. Do not implement Listings, Search, full Moderation, PropertyRequests, Subscriptions, Payments, or Investments.
 - The implementation specification defines engineering scope; `Inside_01_SRS.docx` and `Inside_02_UseCase_Specification.docx` define business requirements. Record conflicts in `docs/REQUIREMENTS_GAPS.md`; do not resolve material business conflicts silently.
 - Use a Laravel 13 modular monolith with Nwidart 13. Domains belong inside `Modules/<Name>/app`, never `app/Domain`.
 - `config/inside.php` is the 18-module planning registry; `modules_statuses.json` lists only modules that actually exist. Planned does not mean implemented.
 - Use module-specific Composer PSR-4 maps through `wikimedia/composer-merge-plugin`, then `composer dump-autoload`. Do not add a broad root `Modules\\` mapping.
 - Generate backend modules with the configured `module:make` stubs. Add Domain/Application/Infrastructure/Http directories only when they contain meaningful code.
 - Keep Shared limited to reusable infrastructure. Use application contracts/events across modules; keep the synchronous dependency graph acyclic.
-- API namespace: `/api/v1`; health and implemented Phase01 authentication/administration routes only. Follow `docs/API_CONVENTIONS.md` and `docs/openapi.yaml`.
+- API namespace: `/api/v1`; expose only implemented Foundation, Phase 01, and approved Phase 02 Catalog/Organizations/exchange-rate routes. Follow `docs/API_CONVENTIONS.md` and `docs/openapi.yaml`.
 - Customers will use Sanctum bearer tokens; staff will use a separate session guard plus mandatory MFA and CSRF. Never add admin routes protected only by customer tokens.
-- No business migrations until the ERD and UUID transition from existing bigint users have been reviewed. Never delete current data or run `migrate:fresh` / `db:wipe` without explicit authorization.
+- Phase 02 business migrations must follow the reviewed UUID strategy and module ownership. Never delete current data or run `migrate:fresh` / `db:wipe` outside the isolated `inside_db_test` database.
 - D1/D2/D3 boundaries follow SRS; future features must not be exposed early. Do not add fake payment, SMS, or investment endpoints.
 - Run `composer test`, `composer analyse`, `composer validate --strict`, and Pint for changed PHP. SQLite checks do not prove MySQL 8.4 concurrency correctness.
 - Do not push or deploy automatically. No frontend application work belongs in this repository.

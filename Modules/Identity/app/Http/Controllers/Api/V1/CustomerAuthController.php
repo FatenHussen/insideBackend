@@ -51,7 +51,6 @@ final class CustomerAuthController extends Controller
     {
         $user = $this->customer($request);
         $token = $user->currentAccessToken();
-        abort_unless($token instanceof \Laravel\Sanctum\PersonalAccessToken, 401);
         $device = DB::table('user_devices')->where('user_id', $user->id)->where('token_id', $token->id)->first();
         if ($device) {
             $this->identity->revokeDevice($user, $device->id);
@@ -98,10 +97,14 @@ final class CustomerAuthController extends Controller
                 return $locked;
             });
         } catch (\Throwable $exception) {
-            if ($newPath) { Storage::disk('local')->delete($newPath); }
+            if ($newPath) {
+                Storage::disk('local')->delete($newPath);
+            }
             throw $exception;
         }
-        if ($newPath && $oldPath) { Storage::disk('local')->delete($oldPath); }
+        if ($newPath && $oldPath) {
+            Storage::disk('local')->delete($oldPath);
+        }
 
         return ApiResponse::success($request, ['user' => (new CustomerResource($user))->resolve($request)]);
     }

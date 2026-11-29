@@ -65,13 +65,15 @@ final class CustomerIdentity
         }
         abort_unless($user->status === 'active', 403);
         $device = DB::table('user_devices')->where('user_id', $user->id)->where('device_identifier', $input['device_id'])->lockForUpdate()->first();
+        $storedDeviceId = $device === null ? (string) Str::uuid() : (string) $device->id;
+        $deviceCreatedAt = $device === null ? now() : $device->created_at;
         if ($device?->token_id) {
             $user->tokens()->whereKey($device->token_id)->delete();
         }
         $token = $user->createToken('mobile-device', ['customer']);
         DB::table('user_devices')->updateOrInsert(['user_id' => $user->id, 'device_identifier' => $input['device_id']], [
-            'id' => $device?->id ?? (string) Str::uuid(), 'token_id' => $token->accessToken->id,
-            'last_seen_at' => now(), 'revoked_at' => null, 'created_at' => $device?->created_at ?? now(), 'updated_at' => now(),
+            'id' => $storedDeviceId, 'token_id' => $token->accessToken->id,
+            'last_seen_at' => now(), 'revoked_at' => null, 'created_at' => $deviceCreatedAt, 'updated_at' => now(),
         ]);
         $this->audit->record('customer.login_success', $user, 'customer', $user->id);
 

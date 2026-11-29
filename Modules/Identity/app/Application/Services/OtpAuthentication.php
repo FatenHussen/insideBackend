@@ -39,7 +39,7 @@ final class OtpAuthentication
         $settings = $this->settings->all();
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $challengeId = (string) Str::uuid();
-        $result = DB::transaction(function () use ($phone, $phoneHash, $deviceHash, $ipHash, $purpose, $owner, $settings, $code, $challengeId): array {
+        $result = $this->transaction(function () use ($phone, $phoneHash, $deviceHash, $ipHash, $purpose, $owner, $settings, $code, $challengeId): array {
             $keys = [$phoneHash, $deviceHash, $ipHash];
             sort($keys);
             foreach ($keys as $key) {
@@ -79,7 +79,7 @@ final class OtpAuthentication
             DB::table('otp_phone_states')->where('phone_hash', $phoneHash)->update(['last_sent_at' => now(), 'updated_at' => now()]);
 
             return [];
-        }, 3);
+        });
         if (isset($result['retry'])) {
             $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry']]);
             throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
@@ -97,13 +97,13 @@ final class OtpAuthentication
     }
 
     /**
-     * @param Closure(OtpChallenge): array<string, mixed> $onVerified
+     * @param  Closure(OtpChallenge): array<string, mixed>  $onVerified
      * @return array<string, mixed>
      */
     public function verify(string $challengeId, string $code, string $device, string $purpose, ?User $owner, Closure $onVerified): array
     {
         $settings = $this->settings->all();
-        $result = DB::transaction(function () use ($challengeId, $code, $device, $purpose, $owner, $onVerified, $settings): array {
+        $result = $this->transaction(function () use ($challengeId, $code, $device, $purpose, $owner, $onVerified, $settings): array {
             $lookup = OtpChallenge::find($challengeId);
             if (! $lookup) {
                 return ['invalid' => true];
@@ -134,7 +134,7 @@ final class OtpAuthentication
             DB::table('otp_phone_states')->where('phone_hash', $challenge->phone_hash)->update(['failed_attempts' => 0, 'locked_until' => null, 'updated_at' => now()]);
 
             return ['payload' => $payload];
-        }, 3);
+        });
         if (isset($result['retry'])) {
             $this->audit->record('otp.verification_locked', $owner);
             throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
@@ -144,5 +144,14 @@ final class OtpAuthentication
         }
 
         return $result['payload'];
+    }
+
+    /**
+     * @param  Closure(): array<string, mixed>  $callback
+     * @return array<string, mixed>
+     */
+    private function transaction(Closure $callback): array
+    {
+        return DB::connection()->transaction($callback, 3);
     }
 }

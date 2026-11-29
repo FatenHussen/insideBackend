@@ -2,10 +2,10 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: INSIDE Backend API
-  version: 0.1.0
+  version: 1.0.0
   description: |
-    Foundation checkpoint. Only versioned liveness is implemented.
-    Business authentication, pagination, search, payments and office APIs are not enabled.
+    Phase 02 API. Phase 01 Identity/staff MFA/RBAC remains enabled, with dynamic
+    Catalog, D1 office verification/private documents, and exchange-rate history.
     Health indicates application liveness, not database/Redis/storage readiness or an SLA.
 servers:
   - url: http://127.0.0.1:8000
@@ -79,8 +79,172 @@ paths:
                   request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/public/catalog/{resource}:
+    get:
+      summary: List active regions, neighborhoods, property types, or purposes
+      security: []
+      parameters:
+        - name: resource
+          in: path
+          required: true
+          schema: {type: string, enum: [regions, neighborhoods, property-types, property-purposes]}
+        - name: region_id
+          in: query
+          schema: {type: string, format: uuid}
+      responses: {'200': {description: Active ordered catalog}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/catalog/property-types/{propertyType}/attributes:
+    get:
+      summary: Get active dynamic form and filter schema
+      security: []
+      parameters:
+        - {name: propertyType, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Type with typed attributes/options/mapping metadata}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/catalog/{resource}:
+    get:
+      summary: List catalog records
+      security: [{StaffSession: []}]
+      x-required-permissions: [catalog.view]
+      parameters:
+        - {$ref: '#/components/parameters/CatalogResource'}
+      responses: {'200': {description: Paginated records}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      summary: Create a validated catalog record
+      security: [{StaffSession: []}]
+      x-required-permissions: [catalog.manage]
+      parameters:
+        - {$ref: '#/components/parameters/CatalogResource'}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogWrite'}}}}
+      responses: {'201': {description: Created and audited}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/catalog/{resource}/{id}:
+    patch:
+      summary: Update or deactivate a catalog record
+      security: [{StaffSession: []}]
+      x-required-permissions: [catalog.manage]
+      parameters:
+        - {$ref: '#/components/parameters/CatalogResource'}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogWrite'}}}}
+      responses: {'200': {description: Updated and audited}, '422': {description: Invalid or unsafe type mutation}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/catalog/property-types/{propertyType}/attributes:
+    put:
+      summary: Create or replace property-type attribute mapping
+      security: [{StaffSession: []}]
+      x-required-permissions: [catalog.manage]
+      parameters:
+        - {name: propertyType, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttributeMapping'}}}}
+      responses: {'200': {description: Updated dynamic schema}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations:
+    post:
+      summary: Convert authenticated customer to a draft real-estate office
+      security: [{CustomerBearer: []}]
+      requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/OrganizationWrite'}}}}
+      responses: {'201': {description: Draft organization; no office publication authority}, '422': {description: Duplicate/invalid registration}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/me:
+    get:
+      summary: Get owned organization profile
+      security: [{CustomerBearer: []}]
+      responses: {'200': {description: Owned safe profile}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}:
+    patch:
+      summary: Update owned editable organization
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/OrganizationId'}
+      requestBody: {required: true, content: {multipart/form-data: {schema: {$ref: '#/components/schemas/OrganizationWrite'}}}}
+      responses: {'200': {description: Updated profile/version}, '409': {description: State is not editable}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/documents:
+    post:
+      summary: Upload or replace owned private verification document
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/OrganizationId'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document_type, document]
+              properties: {document_type: {type: string}, document: {type: string, format: binary}}
+      responses: {'201': {description: Private versioned document metadata}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/submit-verification:
+    post:
+      summary: Submit current profile/document snapshot
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/OrganizationId'}
+      responses: {'202': {description: Pending versioned verification}, '409': {description: Invalid state}, '422': {description: Required evidence missing}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/verification:
+    get:
+      summary: Get latest owned verification status
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {$ref: '#/components/parameters/OrganizationId'}
+      responses: {'200': {description: Latest submission/status}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/organizations/{organization}:
+    get:
+      summary: Get verified active public organization profile
+      security: []
+      parameters:
+        - {$ref: '#/components/parameters/OrganizationId'}
+      responses: {'200': {description: Safe public profile without evidence/registration}, '404': {description: Not publicly eligible}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations:
+    get:
+      summary: List organizations
+      security: [{StaffSession: []}]
+      x-required-permissions: [organizations.view]
+      responses: {'200': {description: Paginated safe organizations}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/verifications:
+    get:
+      summary: List pending verification requests
+      security: [{StaffSession: []}]
+      x-required-permissions: [organizations.review]
+      responses: {'200': {description: Oldest pending first}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/verifications/{verification}/decision:
+    post:
+      summary: Commit one version-checked verification decision
+      security: [{StaffSession: []}]
+      x-required-permissions: [organizations.review, organizations.approve, organizations.reject]
+      parameters:
+        - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VerificationDecision'}}}}
+      responses: {'200': {description: Decision committed and audited}, '409': {description: Already decided or stale version}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/documents/{document}:
+    get:
+      summary: Authorized private evidence download with BR-34 access log
+      security: [{StaffSession: []}]
+      x-required-permissions: [organizations.documents.view]
+      parameters:
+        - {name: document, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Private no-store file stream}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/settings/exchange-rates:
+    get:
+      summary: List historical effective-dated rates
+      security: [{StaffSession: []}]
+      x-required-permissions: [exchange_rates.view]
+      responses: {'200': {description: Paginated history}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      summary: Append an exchange rate
+      security: [{StaffSession: []}]
+      x-required-permissions: [exchange_rates.manage]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExchangeRateWrite'}}}}
+      responses: {'201': {description: Historical rate appended}, '422': {description: Invalid pair/rate/effective date}, default: {$ref: '#/components/responses/ApiError'}}
 components:
+  securitySchemes:
+    CustomerBearer: {type: http, scheme: bearer}
+    StaffSession: {type: apiKey, in: cookie, name: inside_staff_session, description: Requires CSRF and completed MFA}
   parameters:
+    OrganizationId:
+      name: organization
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    CatalogResource:
+      name: resource
+      in: path
+      required: true
+      schema: {type: string, enum: [regions, neighborhoods, property-types, property-purposes, attributes, attribute-options]}
     RequestId:
       name: X-Request-ID
       in: header
@@ -142,6 +306,43 @@ components:
               details: {}
               request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
   schemas:
+    CatalogWrite:
+      type: object
+      description: Resource-specific validated fields; stable lowercase code, bilingual labels, order and active status. See CATALOG_ARCHITECTURE.md.
+      additionalProperties: true
+    AttributeMapping:
+      type: object
+      required: [attribute_definition_id, is_required, is_filterable, display_order]
+      properties:
+        attribute_definition_id: {type: string, format: uuid}
+        is_required: {type: boolean}
+        is_filterable: {type: boolean}
+        display_order: {type: integer, minimum: 0}
+        validation_overrides: {type: [object, 'null']}
+    OrganizationWrite:
+      type: object
+      properties:
+        commercial_name: {type: string, maxLength: 200}
+        commercial_registration_number: {type: string, writeOnly: true, maxLength: 200}
+        address: {type: string, maxLength: 1000}
+        contact_numbers: {type: array, minItems: 1, maxItems: 5, items: {type: string}}
+        description: {type: [string, 'null'], maxLength: 5000}
+        logo: {type: string, format: binary}
+    VerificationDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [approved, rejected, changes_requested]}
+        reason: {type: [string, 'null'], minLength: 3, maxLength: 2000}
+    ExchangeRateWrite:
+      type: object
+      required: [base_currency, quote_currency, rate, effective_at, reason]
+      properties:
+        base_currency: {type: string, pattern: '^[A-Za-z]{3}$'}
+        quote_currency: {type: string, pattern: '^[A-Za-z]{3}$'}
+        rate: {type: string, pattern: '^\\d+(\\.\\d{1,10})?$'}
+        effective_at: {type: string, format: date-time}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     HealthResponse:
       type: object
       additionalProperties: false

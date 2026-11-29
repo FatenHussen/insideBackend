@@ -1,6 +1,6 @@
 # INSIDE Backend
 
-Laravel 13 API backend for the INSIDE real estate platform. Current delivery: **Foundation review checkpoint**, with one enabled Identity scaffold and no business workflows or new business tables.
+Laravel 13 API backend for the INSIDE real estate platform. Current delivery: **Phase 02 review checkpoint**, adding dynamic Catalog, office Organizations verification/private documents, and historical exchange rates to the Phase 01 IAM baseline.
 
 ```powershell
 composer install

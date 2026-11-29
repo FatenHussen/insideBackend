@@ -99,7 +99,7 @@ final class StaffAuthentication
             if ($staff->mfa_confirmed_at !== null) {
                 throw new HttpException(403);
             }
-            $totp = TOTP::generate(new InternalClock(), 32);
+            $totp = TOTP::generate(new InternalClock, 32);
             $totp->setLabel($staff->username);
             $totp->setIssuer('INSIDE');
             $staff->forceFill(['mfa_secret' => $totp->getSecret(), 'last_totp_step' => null, 'recovery_codes' => null])->save();
@@ -237,7 +237,7 @@ final class StaffAuthentication
 
     private function matchingStep(StaffUser $staff, string $code): ?int
     {
-        $totp = TOTP::createFromSecret($staff->mfa_secret, new InternalClock());
+        $totp = TOTP::createFromSecret($staff->mfa_secret, new InternalClock);
         $currentStep = intdiv(now()->timestamp, 30);
         for ($step = $currentStep + 1; $step >= $currentStep - 1; $step--) {
             if (($staff->last_totp_step === null || $step > $staff->last_totp_step) && hash_equals($totp->at($step * 30), $code)) {

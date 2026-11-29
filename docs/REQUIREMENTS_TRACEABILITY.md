@@ -2,7 +2,7 @@
 
 Reviewed source baseline: INS-SRS-001 v1.0, INS-UCS-002 v1.0 and INS-ROL-101–107 v1.0 (November 2026), plus the engineering specification §21. See [REQUIREMENTS_GAPS.md](REQUIREMENTS_GAPS.md) for source paths, approval status and remaining issues.
 
-**Implementation state:** Foundation only. Identity is a discoverable shell. Every business endpoint/entity/permission/test below is planned. Official TS identifiers are acceptance scenarios from SRS §4.2 and role documents, not executed PHPUnit tests. Exact implemented health routes and Foundation test evidence are in OpenAPI and the Foundation report.
+**Implementation state:** Phase 02. Phase 01 IAM plus Catalog, D1 office Organizations verification/private evidence, and effective-dated exchange rates are implemented. Unrelated business rows remain planned. Executable evidence is in `CatalogManagementTest`, `OrganizationVerificationTest`, and `ExchangeRateTest`.
 
 Module/entity/API/permission assignments are engineering mappings. FR→UC→phase is transcribed from SRS Appendix D. BR links are the union of the referenced UCs' explicit BR mappings in the UCS trace matrix; a dash means that source mapping supplies no BR. These links must be refined to acceptance-clause/test-method granularity during implementation.
 

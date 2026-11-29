@@ -23,6 +23,10 @@ class AccessControlDatabaseSeeder extends Seeder
         }
 
         Role::findByName('admin', 'staff')->syncPermissions(array_keys(PermissionCatalog::active()));
+        Role::findByName('reviewer', 'staff')->syncPermissions([
+            'organizations.view', 'organizations.review', 'organizations.approve',
+            'organizations.reject', 'organizations.documents.view',
+        ]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

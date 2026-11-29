@@ -1,8 +1,8 @@
 <?php
 
-use Spatie\Permission\DefaultTeamResolver;
 use Modules\AccessControl\Infrastructure\Persistence\Models\Permission;
 use Modules\AccessControl\Infrastructure\Persistence\Models\Role;
+use Spatie\Permission\DefaultTeamResolver;
 
 return [
 

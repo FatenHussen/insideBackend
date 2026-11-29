@@ -23,6 +23,16 @@ final class PermissionCatalog
             'audit.view' => 'Audit',
             'settings.view' => 'Settings',
             'settings.manage' => 'Settings',
+            'catalog.view' => 'Catalog',
+            'catalog.manage' => 'Catalog',
+            'organizations.view' => 'Organizations',
+            'organizations.manage' => 'Organizations',
+            'organizations.review' => 'Organizations',
+            'organizations.approve' => 'Organizations',
+            'organizations.reject' => 'Organizations',
+            'organizations.documents.view' => 'Organizations',
+            'exchange_rates.view' => 'Settings',
+            'exchange_rates.manage' => 'Settings',
         ];
     }
 

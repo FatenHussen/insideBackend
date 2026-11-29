@@ -9,6 +9,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 /** @mixin User */
 class CustomerResource extends JsonResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

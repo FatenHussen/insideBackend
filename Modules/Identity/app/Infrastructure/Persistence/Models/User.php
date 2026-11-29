@@ -2,6 +2,7 @@
 
 namespace Modules\Identity\Infrastructure\Persistence\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -18,13 +19,17 @@ use Modules\Identity\Database\Factories\UserFactory;
  * @property string $status
  * @property array<int, string> $requested_account_types
  * @property bool $marketing_opt_in
- * @property \Carbon\CarbonImmutable|null $phone_verified_at
+ * @property CarbonImmutable|null $phone_verified_at
+ * @property CarbonImmutable|null $created_at
  */
 class User extends Authenticatable
 {
+    /** @use HasApiTokens<PersonalAccessToken> */
     use HasApiTokens;
+
     /** @use HasFactory<UserFactory> */
     use HasFactory;
+
     use HasUuids;
 
     protected $table = 'identity_users';

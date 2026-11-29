@@ -1,6 +1,19 @@
 # Data dictionary
 
-Status: the full-domain tables below are the **conceptual baseline**; the Phase 01 physical delta specifies currently implemented Identity/AccessControl/Audit/Settings tables. Sources are INS-SRS-001 §3.6, INS-UCS-002 and the engineering specifications. Future modules retain their migration review gates; installed package defaults are not assumed UUID-compatible.
+Status: the full-domain tables below are the **conceptual baseline**; Phase 01 and Phase 02 physical deltas specify implemented tables. Sources are INS-SRS-001 §3.6, INS-UCS-002 and the engineering specifications.
+
+## Phase 02 physical delta
+
+| Physical table(s) | Key/fields | Integrity and scope |
+| --- | --- | --- |
+| catalog_regions; catalog_neighborhoods | UUID, stable code, bilingual names, hierarchy/region FK, order, active | Restricted deletion; unique neighborhood names within region |
+| catalog_property_types; catalog_property_purposes | UUID, unique stable code, bilingual labels, order, active | Dynamic records; no invented final seed list |
+| catalog_attribute_definitions; catalog_attribute_options | UUID, code/labels, typed bounds/unit/value type; definition-scoped options | numeric/text/select/boolean; type cannot change after mapping |
+| catalog_property_type_attributes | UUID, type/definition unique pair, required/filterable/order/overrides | Reuses definitions and drives dynamic forms/filters |
+| organizations; organization_capabilities | UUID owner FK, encrypted official registration + unique normalized hash, public profile, versions/states; capability type/state | One customer identity; D1 office active only after verification; D3 capability-ready |
+| organization_documents; organization_document_requirements | Private path/disk, MIME/size/SHA-256, replacement/version metadata; configurable requirements | No public evidence URL; restrictive references and authorized access log |
+| organization_verification_requests; organization_verification_decisions | Submission/profile/document snapshot, lock/status/times; one versioned reviewer decision | SQL locking and unique decision prevent conflicting review |
+| exchange_rates | ISO pair, decimal(20,10), effective_at, actor/reason | Append-only API and unique pair/effective timestamp; no float/default fake rate |
 
 ## Phase 01 physical delta
 

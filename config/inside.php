@@ -13,10 +13,10 @@ return [
             'id' => 'M02', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity'],
         ],
         'Organizations' => [
-            'id' => 'M03', 'status' => 'planned', 'phases' => ['D1', 'D3'], 'requires' => ['Identity'],
+            'id' => 'M03', 'status' => 'implemented-core', 'phases' => ['D1', 'D3'], 'requires' => ['Identity'],
         ],
         'Catalog' => [
-            'id' => 'M04', 'status' => 'planned', 'phases' => ['D1'], 'requires' => [],
+            'id' => 'M04', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => [],
         ],
         'Listings' => [
             'id' => 'M05', 'status' => 'planned', 'phases' => ['D1', 'D2'],

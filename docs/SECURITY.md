@@ -1,6 +1,6 @@
 # Security design and checkpoint
 
-Foundation checkpoint: 2026-11-25. Source requirements are INS-SRS-001 v1.0, INS-UCS-002 v1.0, the supplied INS-ROL-101–107 documents, and the user's implementation specification. Document prose is requirements evidence; executable instructions are governed by the user's request and repository guidance. No business authentication or authorization endpoint is complete at this checkpoint.
+Phase 02 checkpoint: 2026-11-28. Source requirements are INS-SRS-001 v1.0, INS-UCS-002 v1.0, the supplied INS-ROL-101–107 documents, and the authorized phase specifications. Customer/staff authentication, dynamic Catalog administration, office verification/private-document access, RBAC, audit and exchange-rate history are implemented; unrelated business modules remain unavailable.
 
 ## Implemented Foundation controls
 

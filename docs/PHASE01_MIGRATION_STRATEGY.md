@@ -1,6 +1,6 @@
 # Phase 01 migration strategy
 
-Preflight 2026-11-25: active SQLite database/database.sqlite has the three default migrations applied. users and sessions contain zero rows; cache contains one row. Legacy users/sessions use bigint user IDs. TCP3306 and6379 are unavailable; XAMPP MariaDB10.4.32 client exists. No MySQL migration is assumed.
+Preflight 2026-11-25: the legacy SQLite database had the three default migrations applied; legacy users/sessions use bigint IDs. XAMPP MariaDB 10.4.32 was discovered on TCP 3308 (not 3306), and Redis on 6379 was unavailable. Dedicated `inside_db` and destructive-test-only `inside_db_test` schemas/accounts were configured. Phase 01 migrations were validated against MariaDB and applied to the main schema without importing or rewriting SQLite.
 
 Preserve existing users/password_reset_tokens/sessions tables and App Models User. Create UUID customer `identity_users`, independent UUID `staff_users` and `staff_sessions.user_id`. A future import from legacy accounts needs verified phone association; never infer a phone from an email. This additive parallel-table strategy preserves any legacy rows and applied migrations.
 

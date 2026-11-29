@@ -1,6 +1,6 @@
 # API conventions
 
-Foundation checkpoint, 2026-11-25. The only implemented business-facing API operation is `GET /api/v1/health`. Its machine-readable contract is [openapi.yaml](openapi.yaml). `/up` remains Laravel's framework health route; it is outside this versioned API contract.
+Phase 01 IAM checkpoint, 2026-11-25. Versioned customer identity and staff administration operations are listed in [PHASE01_API_CONTRACT.md](PHASE01_API_CONTRACT.md); the shared response schemas remain machine-readable in [openapi.yaml](openapi.yaml). `/up` is Laravel's framework health route and remains outside the versioned API contract.
 
 ## Routes and authentication boundaries
 

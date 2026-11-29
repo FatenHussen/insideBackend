@@ -9,7 +9,7 @@ Foundation implements no business state machine. Sources reviewed: INS-SRS-001 v
 | OTP | Issued challenge becomes consumed once, expired by time, or temporarily locked after failures | Cryptographic randomness; protected storage; transaction/atomic consume; never return code; 5-minute expiry, 60-second resend, 5 failures/15-minute lock, hourly/daily/IP/device controls |
 | Staff login | Password success does not grant administrative access before MFA | Pending-auth session cannot satisfy administrative policy; rotate session after authentication; CSRF and session revocation |
 | Account suspension/deletion | User source labels: active/suspended/deleted; deletion is irreversible (FR-AUTH-07) | Deletion requires explicit confirmation + OTP; close open requests, archive listings, unregister push device; erase PII within policy period and anonymize financial records; no account restoration |
-| Organization verification | Pending verification → activated or rejected with reason; rejected applicants may correct and resubmit (FR-OFC-01, UC-36) | Private evidence; authorized access logging; immutable decision actor/time/reason; office source labels: pending verification/activated/rejected; each organization capability is verified without duplicating personal identity |
+| Organization verification | draft/rejected/changes_requested → pending → verified/rejected/changes_requested; corrections create a higher submission version | Private evidence; profile/document snapshot; SQL row lock and one-decision constraint; actor/time/reason; office capability activates only on verified; no duplicate personal identity |
 
 ## Listings: three independent dimensions
 

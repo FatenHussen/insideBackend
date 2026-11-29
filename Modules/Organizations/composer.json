@@ -1,0 +1,17 @@
+{
+    "name": "inside/organizations",
+    "description": "INSIDE Organizations module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Organizations\\": "app/",
+            "Modules\\Organizations\\Database\\Factories\\": "database/factories/",
+            "Modules\\Organizations\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Organizations\\Tests\\": "tests/"
+        }
+    }
+}

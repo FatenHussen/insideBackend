@@ -2,6 +2,7 @@
 
 namespace Modules\Identity\Infrastructure\Persistence\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -14,9 +15,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $purpose
  * @property string|null $user_id
  * @property string $delivery_status
- * @property \Carbon\CarbonImmutable $expires_at
- * @property \Carbon\CarbonImmutable|null $consumed_at
- * @property \Carbon\CarbonImmutable|null $invalidated_at
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $consumed_at
+ * @property CarbonImmutable|null $invalidated_at
  */
 class OtpChallenge extends Model
 {

@@ -2,10 +2,14 @@
 
 namespace Modules\Identity\Infrastructure\Persistence\Models;
 
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Carbon;
 use Modules\Identity\Database\Factories\StaffUserFactory;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -17,21 +21,22 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $status
  * @property string|null $mfa_secret
  * @property array<int, string>|null $recovery_codes
- * @property \Carbon\CarbonImmutable|null $mfa_confirmed_at
- * @property \Carbon\CarbonImmutable|null $mfa_locked_until
- * @property \Carbon\CarbonImmutable|null $last_login_at
- * @property \Carbon\CarbonImmutable|null $password_changed_at
+ * @property CarbonImmutable|null $mfa_confirmed_at
+ * @property CarbonImmutable|null $mfa_locked_until
+ * @property CarbonImmutable|null $last_login_at
+ * @property CarbonImmutable|null $password_changed_at
  * @property int|null $last_totp_step
  * @property int $mfa_failed_attempts
  * @property int $auth_version
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
- * @property-read \Illuminate\Database\Eloquent\Collection<int, \Spatie\Permission\Models\Role> $roles
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read Collection<int, Role> $roles
  */
 class StaffUser extends Authenticatable
 {
     /** @use HasFactory<StaffUserFactory> */
     use HasFactory;
+
     use HasRoles;
     use HasUuids;
 

@@ -2,7 +2,7 @@
 
 Source baseline: INS-SRS-001 v1.0 §3.9, FR-ADM-12, NFR-SEC-02/05, BR-34, INS-ROL-106/107 and INS-UCS-002, plus Phase 01 specification §§13–14. The Phase 01 catalog below is implemented. Unrelated business grants remain planned.
 
-## Active Phase 01 permissions
+## Active permissions through Phase 02
 
 The executable allow-list is `Modules/AccessControl/app/Application/PermissionCatalog.php`. Only these permissions are seeded, with guard `staff` and UUID Role/Permission/model pivots. The idempotent seeder creates the five source roles and grants the active catalog to `admin`. The other four roles receive no IAM permissions by default; their business grants activate when the owning module and resource policies exist.
 
@@ -21,6 +21,11 @@ The executable allow-list is `Modules/AccessControl/app/Application/PermissionCa
 | permissions.assign | Assign active permissions to an eligible role; also requires roles.manage | admin |
 | audit.view | Read-only sanitized audit log | admin |
 | settings.view / settings.manage | Read/update validated authentication settings | admin |
+| catalog.view / catalog.manage | Read/manage dynamic geography, types, purposes and attributes | admin |
+| organizations.view / organizations.review | Read office records and verification queue | admin, reviewer for review |
+| organizations.approve / organizations.reject | Commit version-checked verification decisions | admin, reviewer |
+| organizations.documents.view | Read private evidence with immutable access log | admin, reviewer |
+| exchange_rates.view / exchange_rates.manage | Read/append effective-dated rates | admin |
 
 There is no role-name bypass in Gate. Spatie permissions and resource policies authorize operations. Only the protected recovery-anchor invariant refers to the admin role. Planned `customers.*`, `dashboard.*`, `audit.export` and `sensitive_data.reveal` grants are not seeded.
 
