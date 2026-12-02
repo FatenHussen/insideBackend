@@ -1,0 +1,170 @@
+<?php
+
+namespace Modules\Organizations\Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Tests\TestCase;
+
+/**
+ * Staff office list/page/verification detail, and office account suspension
+ * under organizations.manage.
+ */
+class StaffOrganizationAdministrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Storage::fake('public');
+        $this->seed(AccessControlDatabaseSeeder::class);
+    }
+
+    public function test_office_list_is_filtered_and_never_exposes_the_registration_number(): void
+    {
+        $this->office('Alpha Realty', 'verified');
+        $this->office('Beta Homes', 'pending');
+        $this->signInAs('support');
+
+        $response = $this->getJson('/api/v1/admin/organizations?verification_status=verified')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.commercial_name', 'Alpha Realty');
+        $this->getJson('/api/v1/admin/organizations?search=Beta')->assertOk()->assertJsonPath('data.pagination.total', 1);
+
+        $this->assertStringNotContainsString('CR-', (string) $response->getContent());
+        $response->assertJsonMissingPath('data.items.0.commercial_registration_number')
+            ->assertJsonMissingPath('data.items.0.commercial_registration_hash');
+    }
+
+    public function test_office_page_shows_evidence_metadata_and_verification_history_without_file_paths(): void
+    {
+        [$owner, $organizationId] = $this->submittedOffice();
+        $this->signInAs('reviewer');
+        $verificationId = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()->json('data.items.0.id');
+        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'rejected', 'reason' => 'Unreadable scan'])->assertOk();
+
+        $response = $this->getJson('/api/v1/admin/organizations/'.$organizationId)->assertOk()
+            ->assertJsonPath('data.organization.id', $organizationId)
+            ->assertJsonPath('data.documents.0.document_type', 'commercial_registration')
+            ->assertJsonPath('data.documents.0.is_current', true)
+            ->assertJsonPath('data.verifications.0.status', 'rejected')
+            ->assertJsonPath('data.verifications.0.decision.reason', 'Unreadable scan');
+
+        $response->assertJsonMissingPath('data.documents.0.path')->assertJsonMissingPath('data.documents.0.disk');
+        $this->assertSame($owner->id, $response->json('data.organization.owner_user_id'));
+    }
+
+    public function test_verification_detail_lists_exactly_the_submitted_document_versions(): void
+    {
+        [, $organizationId] = $this->submittedOffice();
+        $this->signInAs('reviewer');
+
+        $queue = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()
+            ->assertJsonPath('data.items.0.organization.id', $organizationId);
+        $verificationId = $queue->json('data.items.0.id');
+
+        $this->getJson('/api/v1/admin/organizations/verifications/'.$verificationId)->assertOk()
+            ->assertJsonPath('data.verification.status', 'pending')
+            ->assertJsonPath('data.verification.decision', null)
+            ->assertJsonPath('data.organization.id', $organizationId)
+            ->assertJsonCount(1, 'data.documents');
+    }
+
+    public function test_sales_reads_offices_but_cannot_open_the_verification_queue_or_suspend(): void
+    {
+        $organization = $this->office('Alpha Realty', 'verified');
+        $this->signInAs('sales');
+
+        $this->getJson('/api/v1/admin/organizations')->assertOk();
+        $this->getJson('/api/v1/admin/organizations/verifications')->assertForbidden();
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'No authority'])->assertForbidden();
+    }
+
+    public function test_suspension_hides_the_office_publicly_and_blocks_its_edits_until_reactivated(): void
+    {
+        $organization = $this->office('Alpha Realty', 'verified');
+        $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk();
+        $this->signInAs('admin');
+
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Misleading listings'])
+            ->assertOk()->assertJsonPath('data.organization.account_status', 'suspended');
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Again'])->assertConflict();
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.suspended', 'target_id' => $organization->id]);
+
+        $this->flushSession();
+        $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertNotFound();
+        $this->office('Draft Office', 'draft', $suspendedDraft = User::factory()->create());
+        $draft = Organization::query()->where('owner_user_id', $suspendedDraft->id)->firstOrFail();
+        $draft->forceFill(['account_status' => 'suspended'])->save();
+        Sanctum::actingAs($suspendedDraft, ['customer']);
+        $this->patchJson('/api/v1/mobile/organizations/'.$draft->id, ['description' => 'Changed'])->assertForbidden();
+
+        $this->signInAs('admin');
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Issue resolved'])
+            ->assertOk()->assertJsonPath('data.organization.account_status', 'active');
+        $this->flushSession();
+        $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk();
+    }
+
+    public function test_suspension_requires_a_reason(): void
+    {
+        $organization = $this->office('Alpha Realty', 'verified');
+        $this->signInAs('admin');
+
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', [])
+            ->assertUnprocessable()->assertJsonValidationErrors(['reason'], 'error.details');
+    }
+
+    private function office(string $name, string $verificationStatus, ?User $owner = null): Organization
+    {
+        $owner ??= User::factory()->create();
+        $registration = 'CR-'.bin2hex(random_bytes(4));
+        $organization = new Organization;
+        $organization->forceFill([
+            'owner_user_id' => $owner->id, 'slug' => 'office-'.bin2hex(random_bytes(4)),
+            'commercial_name' => $name, 'commercial_registration_number' => $registration,
+            'commercial_registration_hash' => hash('sha256', $registration), 'address' => 'Damascus',
+            'contact_numbers' => ['+963944123456'], 'verification_status' => $verificationStatus,
+            'account_status' => 'active', 'verified_at' => $verificationStatus === 'verified' ? now() : null,
+        ])->save();
+
+        return $organization;
+    }
+
+    /** @return array{0: User, 1: string} */
+    private function submittedOffice(): array
+    {
+        $owner = User::factory()->create();
+        $organization = $this->office('Submitted Office', 'draft', $owner);
+        Sanctum::actingAs($owner, ['customer']);
+        $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [
+            'document_type' => 'commercial_registration',
+            'document' => UploadedFile::fake()->create('registration.pdf', 100, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organization->id.'/submit-verification')->assertAccepted();
+
+        return [$owner, $organization->id];
+    }
+
+    private function signInAs(string $role): StaffUser
+    {
+        $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $staff->assignRole($role);
+        $this->flushSession();
+        $this->actingAs($staff, 'staff')->withSession([
+            'staff.mfa_verified' => true,
+            'staff.auth_version' => $staff->auth_version,
+            'staff.last_activity' => now()->timestamp,
+        ]);
+
+        return $staff;
+    }
+}

@@ -1,0 +1,129 @@
+<?php
+
+namespace Modules\AccessControl\Application;
+
+/**
+ * Declarative map from dashboard sections to the permissions that unlock them.
+ *
+ * The staff dashboard is a single application for every role. Navigation is not
+ * derived from a role name: each section lists the permissions that reveal it
+ * and the permissions that enable each action inside it. A role created by an
+ * administrator with an arbitrary permission subset therefore produces a
+ * correct menu with no further code change.
+ */
+final class DashboardCatalog
+{
+    /**
+     * @return array<string, array{label: string, module: string, view: list<string>, actions: array<string, list<string>>}>
+     */
+    public static function sections(): array
+    {
+        return [
+            'staff' => [
+                'label' => 'Staff accounts',
+                'module' => 'AccessControl',
+                'view' => ['staff.view'],
+                'actions' => [
+                    'create' => ['staff.create'],
+                    'update' => ['staff.update'],
+                    'suspend' => ['staff.suspend'],
+                    'reactivate' => ['staff.reactivate'],
+                    'assign_roles' => ['staff.roles.assign'],
+                    'revoke_sessions' => ['staff.sessions.revoke'],
+                    'reset_mfa' => ['staff.mfa.reset'],
+                ],
+            ],
+            'roles' => [
+                'label' => 'Roles and permissions',
+                'module' => 'AccessControl',
+                'view' => ['roles.view', 'permissions.view'],
+                'actions' => [
+                    'create' => ['roles.manage'],
+                    'update' => ['roles.manage'],
+                    'delete' => ['roles.manage'],
+                    'assign_permissions' => ['roles.manage', 'permissions.assign'],
+                ],
+            ],
+            'customers' => [
+                'label' => 'Customers',
+                'module' => 'Identity',
+                'view' => ['customers.view'],
+                'actions' => [
+                    'suspend' => ['customers.suspend'],
+                    'reactivate' => ['customers.reactivate'],
+                    'reveal_phone' => ['customers.view', 'sensitive_data.reveal'],
+                ],
+            ],
+            'organizations' => [
+                'label' => 'Offices and verification',
+                'module' => 'Organizations',
+                'view' => ['organizations.view'],
+                'actions' => [
+                    'review' => ['organizations.review'],
+                    'approve' => ['organizations.approve'],
+                    'reject' => ['organizations.reject'],
+                    'view_documents' => ['organizations.documents.view'],
+                    'suspend' => ['organizations.manage'],
+                    'reactivate' => ['organizations.manage'],
+                ],
+            ],
+            'catalog' => [
+                'label' => 'Catalog and geography',
+                'module' => 'Catalog',
+                'view' => ['catalog.view'],
+                'actions' => ['manage' => ['catalog.manage']],
+            ],
+            'packages' => [
+                'label' => 'Packages and subscriptions',
+                'module' => 'Subscriptions',
+                'view' => ['packages.view', 'subscriptions.view'],
+                'actions' => [
+                    'manage_packages' => ['packages.manage'],
+                    'activate_manually' => ['subscriptions.activate_manually'],
+                ],
+            ],
+            'discounts' => [
+                'label' => 'Special discounts',
+                'module' => 'Subscriptions',
+                'view' => ['discounts.view'],
+                'actions' => ['create' => ['discounts.create']],
+            ],
+            'promotions' => [
+                'label' => 'Manual promotion',
+                'module' => 'Subscriptions',
+                'view' => ['promotions.view'],
+                'actions' => [
+                    'activate' => ['promotions.activate_manually'],
+                    'cancel' => ['promotions.activate_manually'],
+                ],
+            ],
+            'brokerage_terms' => [
+                'label' => 'Brokerage terms',
+                'module' => 'Brokerage',
+                'view' => ['brokerage_terms.view'],
+                'actions' => [
+                    'manage' => ['brokerage_terms.manage'],
+                    'publish' => ['brokerage_terms.publish'],
+                ],
+            ],
+            'exchange_rates' => [
+                'label' => 'Exchange rates',
+                'module' => 'Settings',
+                'view' => ['exchange_rates.view'],
+                'actions' => ['manage' => ['exchange_rates.manage']],
+            ],
+            'settings' => [
+                'label' => 'Operational settings',
+                'module' => 'Settings',
+                'view' => ['settings.view'],
+                'actions' => ['manage' => ['settings.manage']],
+            ],
+            'audit' => [
+                'label' => 'Action and access log',
+                'module' => 'Audit',
+                'view' => ['audit.view'],
+                'actions' => ['export' => ['audit.export']],
+            ],
+        ];
+    }
+}

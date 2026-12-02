@@ -1,0 +1,17 @@
+{
+    "name": "inside/content",
+    "description": "INSIDE Content module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Content\\": "app/",
+            "Modules\\Content\\Database\\Factories\\": "database/factories/",
+            "Modules\\Content\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Content\\Tests\\": "tests/"
+        }
+    }
+}

@@ -23,7 +23,7 @@ final class RoleController extends Controller
     {
         Gate::forUser($this->actor($request))->authorize('viewAny', Role::class);
         $input = $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $page = Role::query()->where('guard_name', 'staff')->with('permissions')
+        $page = Role::query()->where('guard_name', 'staff')->with('permissions')->withCount('users')
             ->orderBy('name')->paginate((int) ($input['per_page'] ?? 20));
 
         return ApiResponse::success($request, [
@@ -35,7 +35,8 @@ final class RoleController extends Controller
 
     public function store(StoreRoleRequest $request): JsonResponse
     {
-        $role = $this->administration->create($this->actor($request), $request->string('name')->toString());
+        $role = $this->administration->create($this->actor($request), $request->string('name')->toString(),
+            $request->validated('permission_ids', []));
 
         return ApiResponse::success($request, ['role' => (new RoleResource($role))->resolve($request)], 201);
     }
@@ -44,7 +45,7 @@ final class RoleController extends Controller
     {
         Gate::forUser($this->actor($request))->authorize('view', $role);
 
-        return ApiResponse::success($request, ['role' => (new RoleResource($role->load('permissions')))->resolve($request)]);
+        return ApiResponse::success($request, ['role' => (new RoleResource($role->load('permissions')->loadCount('users')))->resolve($request)]);
     }
 
     public function update(StoreRoleRequest $request, Role $role): JsonResponse

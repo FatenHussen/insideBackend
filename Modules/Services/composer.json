@@ -1,0 +1,17 @@
+{
+    "name": "inside/services",
+    "description": "INSIDE Services module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Services\\": "app/",
+            "Modules\\Services\\Database\\Factories\\": "database/factories/",
+            "Modules\\Services\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Services\\Tests\\": "tests/"
+        }
+    }
+}

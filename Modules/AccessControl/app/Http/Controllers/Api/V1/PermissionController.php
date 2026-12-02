@@ -19,9 +19,20 @@ final class PermissionController extends Controller
         $permissions = Permission::query()->where('guard_name', 'staff')->whereIn('name', array_keys(PermissionCatalog::active()))
             ->orderBy('name')->get();
 
-        return ApiResponse::success($request, ['items' => $permissions->map(fn (Permission $permission): array => [
+        $catalog = PermissionCatalog::active();
+        $items = $permissions->map(fn (Permission $permission): array => [
             'id' => $permission->id, 'name' => $permission->name, 'guard_name' => $permission->guard_name,
-            'module' => PermissionCatalog::active()[$permission->name],
-        ])->all()]);
+            'module' => $catalog[$permission->name],
+        ])->all();
+
+        /**
+         * The role editor presents permissions grouped by owning module, so the
+         * grouping ships with the catalog instead of being rebuilt client-side.
+         */
+        $modules = collect($items)->groupBy('module')->map(
+            fn ($group): array => $group->pluck('id')->all()
+        )->sortKeys()->all();
+
+        return ApiResponse::success($request, ['items' => $items, 'modules' => $modules]);
     }
 }

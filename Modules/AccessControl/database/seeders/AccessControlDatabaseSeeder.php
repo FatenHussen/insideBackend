@@ -34,8 +34,24 @@ class AccessControlDatabaseSeeder extends Seeder
          * FR-ADM-07 reserve those for the administrator.
          */
         Role::findByName('sales', 'staff')->syncPermissions([
-            'packages.view', 'subscriptions.view', 'discounts.view', 'discounts.create',
+            'organizations.view', 'packages.view', 'subscriptions.view', 'discounts.view', 'discounts.create',
         ]);
+        /**
+         * INS-ROL-106 §2.3: support handles customer support, suspension and
+         * reactivation (UC-52), may reveal a seeker or owner number with an
+         * access record, and reads offices and their packages.
+         */
+        Role::findByName('support', 'staff')->syncPermissions([
+            'customers.view', 'customers.suspend', 'customers.reactivate', 'sensitive_data.reveal',
+            'organizations.view', 'packages.view', 'subscriptions.view',
+        ]);
+        /**
+         * Follow-up may reveal numbers, but only on records assigned to them
+         * (UC-38/39). The customer reveal path also requires customers.view,
+         * which follow-up does not hold, so the grant is inert until assigned
+         * request and inquiry records exist.
+         */
+        Role::findByName('follow_up', 'staff')->syncPermissions(['sensitive_data.reveal']);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

@@ -1,0 +1,17 @@
+{
+    "name": "inside/notifications",
+    "description": "INSIDE Notifications module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Notifications\\": "app/",
+            "Modules\\Notifications\\Database\\Factories\\": "database/factories/",
+            "Modules\\Notifications\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Notifications\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,9 +1,13 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\AccessControl\Http\Controllers\Api\V1\DashboardController;
 use Modules\AccessControl\Http\Controllers\Api\V1\PermissionController;
 use Modules\AccessControl\Http\Controllers\Api\V1\RoleController;
 use Modules\AccessControl\Http\Controllers\Api\V1\StaffController;
+
+Route::get('dashboard/capabilities', [DashboardController::class, 'capabilities'])->name('dashboard.capabilities');
+Route::get('dashboard/overview', [DashboardController::class, 'overview'])->name('dashboard.overview');
 
 Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
 Route::post('staff', [StaffController::class, 'store'])->name('staff.store');

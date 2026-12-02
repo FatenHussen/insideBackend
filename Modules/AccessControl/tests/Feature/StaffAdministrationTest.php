@@ -311,8 +311,14 @@ class StaffAdministrationTest extends TestCase
         $this->assertNotNull($pivot);
         $this->assertTrue(Str::isUuid($pivot->role_id));
         $this->signIn($actor);
+        /**
+         * Only permissions backed by implemented routes are activated.
+         * sensitive_data.reveal is now implemented (FR-ADM-12 phone reveal),
+         * while listings.approve stays absent until M05 Listings exists.
+         */
         $this->getJson('/api/v1/admin/permissions')->assertOk()
-            ->assertJsonMissing(['name' => 'listings.approve'])->assertJsonMissing(['name' => 'sensitive_data.reveal']);
+            ->assertJsonMissing(['name' => 'listings.approve'])
+            ->assertJsonFragment(['name' => 'sensitive_data.reveal']);
     }
 
     public function test_bootstrap_command_rejects_noninteractive_execution_without_creating_credentials(): void

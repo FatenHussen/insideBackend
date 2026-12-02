@@ -70,6 +70,7 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
+        abort_unless($organization->account_status === 'active', 403);
         abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
         $data = $this->profileData($request, false);
         DB::transaction(function () use ($user, $organization, $data): void {
@@ -90,6 +91,7 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
+        abort_unless($organization->account_status === 'active', 403);
         abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
         $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
         $file = $request->file('document');
@@ -118,6 +120,7 @@ final class OrganizationController extends Controller
         abort_unless($organization->owner_user_id === $user->id, 404);
         $verification = DB::transaction(function () use ($user, $organization): VerificationRequest {
             $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->account_status === 'active', 403);
             abort_unless(in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
             $documents = OrganizationDocument::where('organization_id', $locked->id)->whereNull('replaced_at')->get();
             if ($documents->where('document_type', 'commercial_registration')->isEmpty()) {
@@ -157,16 +160,6 @@ final class OrganizationController extends Controller
         abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified' && $organization->logo_path, 404);
 
         return Storage::disk('public')->response($organization->logo_path, headers: ['X-Content-Type-Options' => 'nosniff']);
-    }
-
-    public function adminIndex(Request $request): JsonResponse
-    {
-        return ApiResponse::success($request, ['items' => Organization::query()->latest()->paginate(50)]);
-    }
-
-    public function adminVerifications(Request $request): JsonResponse
-    {
-        return ApiResponse::success($request, ['items' => VerificationRequest::query()->where('status', 'pending')->oldest('submitted_at')->paginate(50)]);
     }
 
     public function document(Request $request, OrganizationDocument $document): StreamedResponse

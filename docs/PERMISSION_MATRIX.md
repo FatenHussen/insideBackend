@@ -2,9 +2,9 @@
 
 Source baseline: INS-SRS-001 v1.0 §3.9, FR-ADM-12, NFR-SEC-02/05, BR-34, INS-ROL-106/107 and INS-UCS-002, plus Phase 01 specification §§13–14. The Phase 01 catalog below is implemented. Unrelated business grants remain planned.
 
-## Active permissions through Phase 02
+## Active permissions
 
-The executable allow-list is `Modules/AccessControl/app/Application/PermissionCatalog.php`. Only these permissions are seeded, with guard `staff` and UUID Role/Permission/model pivots. The idempotent seeder creates the five source roles and grants the active catalog to `admin`. The other four roles receive no IAM permissions by default; their business grants activate when the owning module and resource policies exist.
+The executable allow-list is `Modules/AccessControl/app/Application/PermissionCatalog.php`. Only these permissions are seeded, with guard `staff` and UUID Role/Permission/model pivots. The idempotent seeder creates the five source roles, grants the whole active catalog to `admin`, and grants the other four roles the subset INS-ROL-106 §2.3 assigns them where the owning endpoint exists.
 
 | Permission | Operation | Default role |
 | --- | --- | --- |
@@ -18,17 +18,27 @@ The executable allow-list is `Modules/AccessControl/app/Application/PermissionCa
 | roles.view | Role list/detail | admin |
 | roles.manage | Create/rename/delete eligible custom roles | admin |
 | permissions.view | List active catalog and UUID identifiers | admin |
-| permissions.assign | Assign active permissions to an eligible role; also requires roles.manage | admin |
-| audit.view | Read-only sanitized audit log | admin |
+| permissions.assign | Assign active permissions to an eligible role, including at role creation; also requires roles.manage | admin |
+| customers.view | Customer list/search/detail with masked phone (FR-ADM-15 AC-2) | admin, support |
+| customers.suspend / customers.reactivate | Suspend (ends every mobile session) / reactivate with reason; a deletion is never reactivated | admin, support |
+| sensitive_data.reveal | Reveal a seeker/owner phone, logged before release; the customer path also requires customers.view | admin, support, follow_up (assigned records only; inert until M08/M09) |
+| audit.view | Read-only sanitized action log and access log | admin |
+| audit.export | CSV export of the action/access log; each export is itself audited | admin |
 | settings.view / settings.manage | Read/update validated authentication settings | admin |
 | catalog.view / catalog.manage | Read/manage dynamic geography, types, purposes and attributes | admin |
-| organizations.view / organizations.review | Read office records and verification queue | admin, reviewer for review |
+| organizations.view | Office list/page with evidence metadata and verification history | admin, reviewer, support, sales |
+| organizations.review | Verification queue and request detail | admin, reviewer |
 | organizations.approve / organizations.reject | Commit version-checked verification decisions | admin, reviewer |
 | organizations.documents.view | Read private evidence with immutable access log | admin, reviewer |
+| organizations.manage | Suspend/reactivate an office account with reason | admin |
 | exchange_rates.view / exchange_rates.manage | Read/append effective-dated rates | admin |
+| brokerage_terms.view / .manage / .publish | Read, draft and publish brokerage terms versions | admin |
+| packages.view / packages.manage | Read / create and version packages | admin; view also support, sales |
+| subscriptions.view / subscriptions.activate_manually | Read subscriptions / manual activation with package, duration and reason | admin; view also support, sales |
+| discounts.view / discounts.create | Read / create and revoke office-specific discounts | admin, sales |
+| promotions.view / promotions.activate_manually | Read / create and cancel manual office promotions (FR-ADM-07 AC-2) | admin |
 
-There is no role-name bypass in Gate. Spatie permissions and resource policies authorize operations. Only the protected recovery-anchor invariant refers to the admin role. Planned `customers.*`, `dashboard.*`, `audit.export` and `sensitive_data.reveal` grants are not seeded.
-
+There is no role-name bypass in Gate. Spatie permissions and resource policies authorize operations. Only the protected recovery-anchor invariant refers to the admin role. Planned `listings.*`, `requests.*`, `inquiries.*`, `analytics.*`, `campaigns.*`, `content.*`, `payments.*` and `investments.*` grants are not seeded because their modules do not exist yet.
 ### Engineering protections
 
 - Every staff/role authority mutation writes the persistent `access_control_security_locks` mutex row inside a transaction. This serializes final authority and last-admin checks using freshly loaded identities.
@@ -40,6 +50,46 @@ There is no role-name bypass in Gate. Spatie permissions and resource policies a
 - Role deletion requires zero staff assignments. Permission keys form a reviewed catalog; the API does not create arbitrary strings. Assignments require reasons and invalidate permission caches.
 
 These are security engineering decisions for least privilege/recoverability. SQLite alone does not certify concurrent SQL locking.
+
+## Single dashboard, permission-driven navigation
+
+Every staff member signs in to the same dashboard. There is no per-role
+dashboard and no role-name branching in the client: an administrator creates a
+role, grants it any subset of the active catalog, and the dashboard that role
+sees follows from those grants alone.
+
+`Modules/AccessControl/app/Application/DashboardCatalog.php` is the declarative
+map from dashboard section to the permissions that unlock it. Each section
+declares the permissions that reveal it and, per action, the permissions that
+enable it. `GET /api/v1/admin/dashboard/capabilities` projects that map through
+the signed-in staff member's effective permissions and returns the sections to
+render, each action's enabled flag, and the actor's roles and permissions. A
+section appears when the actor holds at least one of its view permissions; an
+action is enabled only when the actor holds every permission it requires, so
+`roles.manage` alone exposes role creation while permission assignment stays
+disabled until `permissions.assign` is granted too.
+
+`GET /api/v1/admin/dashboard/overview` returns overview counters. Each counter
+is gated by the permission governing reads of the underlying records and is
+omitted entirely when that grant is missing, so an absent counter is never
+confused with a real zero and no count discloses the size of a collection the
+actor may not read. Both endpoints require an authenticated, MFA-complete staff
+session and send `Cache-Control: no-store`.
+
+The capability response is a rendering contract, not an authorization decision.
+Every endpoint still enforces its own permission and resource policy, so a
+client that ignores the contract gains nothing.
+
+Role administration supports the create-role-with-permissions flow directly:
+`POST /api/v1/admin/roles` accepts an optional `permission_ids`, requires both
+`roles.manage` and `permissions.assign` when it is present, restricts the set to
+the active catalog, refuses any permission the actor does not itself hold, and
+writes both `role.created` and `role.permissions_changed` audit records. A
+rename prohibits `permission_ids` so an authority change can never be smuggled
+through an edit. `GET /api/v1/admin/permissions` additionally returns the
+catalog grouped by owning module for the role editor's permission picker, and
+the role list reports `is_built_in` and `staff_count` so the client can disable
+rename/delete on built-in roles and on roles that still have assignments.
 
 ## Source role matrix
 
@@ -106,21 +156,21 @@ Phase 01 tests in `Modules/AccessControl/tests/Feature/StaffAdministrationTest.p
 
 | Module | Catalog identifiers | Activation |
 | --- | --- | --- |
-| M01 Identity | customers.view/suspend/reactivate; customer self-service uses ownership | Staff customer grants planned |
+| M01 Identity | customers.view/suspend/reactivate, sensitive_data.reveal; customer self-service uses ownership | Active: staff customer administration and logged phone reveal |
 | M02 AccessControl | Explicit staff.*, roles.*, permissions.* above | Active Phase 01 |
-| M03 Organizations | organizations.view/verify, verification_documents.view | Planned D1/D3 |
-| M04 Catalog | catalog.manage | Planned D1 |
+| M03 Organizations | organizations.view/review/approve/reject/documents.view/manage | Active D1 office kind; developer/company kinds D3 |
+| M04 Catalog | catalog.view/manage | Active D1 |
 | M05 Listings | listings.view/review/approve/reject | Planned D1 |
 | M06 Search | Public read; customer favorites use ownership | Planned D1/D3 |
 | M07 Moderation | listings.review/approve/reject, organizations.verify, investments.review | Planned D1/D3 |
 | M08 PropertyRequests | requests.view/accept/reject/merge/assign, offers.send | Planned D1, assigned records |
-| M09 Brokerage | inquiries.update/assign, deals.create, commissions.record/collect, brokerage_terms.manage | Planned D1 |
-| M10 Subscriptions | subscriptions.view/activate_manually, packages.manage, trials.manage, discounts.create, promotions.activate_manually, social_publications.manage | Planned D1/D2/D3 |
+| M09 Brokerage | brokerage_terms.view/manage/publish active; inquiries.update/assign, deals.create, commissions.record/collect planned | Terms active D1; inquiry/deal workflows planned |
+| M10 Subscriptions | packages.view/manage, subscriptions.view/activate_manually, discounts.view/create, promotions.view/activate_manually active; social_publications.manage planned | Active D1 core and manual office promotion; listing promotion waits for M05; D2 social |
 | M11 Payments | payments.view/reconcile/export | Planned D2 |
 | M12 Services | service_requests.view/assign/update | Planned D1, assigned records |
 | M13 Investments | investments.review/publish_inside, investment_interests.export | Planned D3 |
 | M14 Notifications | campaigns.manage/send | Planned D1 |
 | M15 Content | content.manage | Planned; legacy evidence unavailable |
 | M16 Analytics | analytics.view/export | Planned D1 |
-| M17 Audit | audit.view active; audit.export planned | Active core Phase 01 |
+| M17 Audit | audit.view (action and access logs), audit.export | Active |
 | M18 Settings | settings.view/manage | Active typed authentication subset |

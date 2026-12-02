@@ -1,0 +1,205 @@
+<?php
+
+namespace Modules\Organizations\Http\Controllers\Api\V1;
+
+use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\ApiResponse;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Organizations\Http\Resources\StaffOrganizationResource;
+use Modules\Organizations\Http\Resources\VerificationRequestResource;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
+use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
+
+/**
+ * Staff office administration: the filtered office list and office page that
+ * admin, support and sales read, the verification queue and request detail
+ * reviewers work from, and office account suspension under organizations.manage.
+ */
+final class StaffOrganizationController extends Controller
+{
+    private const VERIFICATION_STATUSES = ['draft', 'pending', 'verified', 'rejected', 'changes_requested'];
+
+    public function __construct(private AuditRecorder $audit) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'search' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'verification_status' => ['sometimes', Rule::in(self::VERIFICATION_STATUSES)],
+            'account_status' => ['sometimes', Rule::in(['active', 'suspended'])],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $query = Organization::query()->latest('created_at')->orderByDesc('id');
+
+        foreach (['verification_status', 'account_status'] as $column) {
+            if (isset($filters[$column])) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+
+        if (isset($filters['search'])) {
+            $query->where('commercial_name', 'like', '%'.addcslashes($filters['search'], '%_\\').'%');
+        }
+
+        $page = $query->paginate((int) ($filters['per_page'] ?? 20));
+
+        return ApiResponse::success($request, [
+            'items' => StaffOrganizationResource::collection($page->items())->resolve($request),
+            'pagination' => $this->pagination($page),
+        ]);
+    }
+
+    /**
+     * Office page: profile, evidence metadata and the full verification
+     * history. Evidence files themselves stay behind the logged document route.
+     */
+    public function show(Request $request, Organization $organization): JsonResponse
+    {
+        $verifications = VerificationRequest::query()->where('organization_id', $organization->id)
+            ->orderByDesc('submission_version')->get();
+        $decisions = DB::table('organization_verification_decisions')
+            ->whereIn('verification_request_id', $verifications->pluck('id'))->get()->keyBy('verification_request_id');
+
+        return ApiResponse::success($request, [
+            'organization' => (new StaffOrganizationResource($organization))->resolve($request),
+            'capabilities' => DB::table('organization_capabilities')->where('organization_id', $organization->id)
+                ->orderBy('type')->get(['type', 'status'])->all(),
+            'documents' => $this->documents(OrganizationDocument::query()->where('organization_id', $organization->id)
+                ->orderBy('document_type')->orderByDesc('version')->get()),
+            'verifications' => $verifications->map(fn (VerificationRequest $verification): array => [
+                ...(new VerificationRequestResource($verification))->resolve($request),
+                'decision' => $this->decision($decisions->get($verification->id)),
+            ])->all(),
+        ]);
+    }
+
+    public function verifications(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'status' => ['sometimes', Rule::in(['pending', 'approved', 'rejected', 'changes_requested'])],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $page = VerificationRequest::query()->where('status', $filters['status'] ?? 'pending')
+            ->oldest('submitted_at')->orderBy('id')->paginate((int) ($filters['per_page'] ?? 20));
+        $organizations = Organization::query()->whereIn('id', collect($page->items())->pluck('organization_id'))->get()->keyBy('id');
+
+        return ApiResponse::success($request, [
+            'items' => collect($page->items())->map(fn (VerificationRequest $verification): array => [
+                ...(new VerificationRequestResource($verification))->resolve($request),
+                'organization' => [
+                    'id' => $verification->organization_id,
+                    'commercial_name' => $organizations->get($verification->organization_id)?->commercial_name,
+                ],
+            ])->all(),
+            'pagination' => $this->pagination($page),
+        ]);
+    }
+
+    /**
+     * The review screen: the submission together with exactly the document
+     * versions it was submitted with, so a reviewer decides on what was sent.
+     */
+    public function verification(Request $request, VerificationRequest $verification): JsonResponse
+    {
+        $organization = Organization::query()->findOrFail($verification->organization_id);
+        /** @var array<string, int> $versions */
+        $versions = $verification->getAttribute('document_versions') ?? [];
+        $decision = DB::table('organization_verification_decisions')->where('verification_request_id', $verification->id)->first();
+
+        return ApiResponse::success($request, [
+            'verification' => [
+                ...(new VerificationRequestResource($verification))->resolve($request),
+                'decision' => $this->decision($decision),
+            ],
+            'organization' => (new StaffOrganizationResource($organization))->resolve($request),
+            'documents' => $this->documents(OrganizationDocument::query()->whereIn('id', array_keys($versions))
+                ->orderBy('document_type')->get()),
+        ]);
+    }
+
+    public function suspend(Request $request, Organization $organization): JsonResponse
+    {
+        return $this->changeAccountStatus($request, $organization, 'active', 'suspended', 'organization.suspended');
+    }
+
+    public function reactivate(Request $request, Organization $organization): JsonResponse
+    {
+        return $this->changeAccountStatus($request, $organization, 'suspended', 'active', 'organization.reactivated');
+    }
+
+    /**
+     * A suspended office disappears from public pages and promotions and can
+     * no longer change its profile or evidence; verification is kept as is.
+     */
+    private function changeAccountStatus(Request $request, Organization $organization, string $from, string $to, string $event): JsonResponse
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000'], 'account_status' => ['prohibited']]);
+
+        $updated = DB::transaction(function () use ($staff, $organization, $from, $to, $event, $data): Organization {
+            $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->account_status === $from, 409);
+            $locked->forceFill(['account_status' => $to])->save();
+            $this->audit->record($event, $staff, 'organization', $locked->id,
+                ['reason' => $data['reason']], ['account_status' => $from], ['account_status' => $to]);
+
+            return $locked;
+        });
+
+        return ApiResponse::success($request, ['organization' => (new StaffOrganizationResource($updated))->resolve($request)]);
+    }
+
+    /**
+     * @param  Collection<int, OrganizationDocument>  $documents
+     * @return list<array<string, mixed>>
+     */
+    private function documents(Collection $documents): array
+    {
+        return $documents->map(fn (OrganizationDocument $document): array => [
+            'id' => $document->id,
+            'document_type' => $document->document_type,
+            'original_name' => $document->original_name,
+            'mime_type' => $document->getAttribute('mime_type'),
+            'size_bytes' => $document->getAttribute('size_bytes'),
+            'version' => $document->version,
+            'is_current' => $document->getAttribute('replaced_at') === null,
+            'uploaded_at' => $document->getAttribute('created_at')?->toISOString(),
+        ])->values()->all();
+    }
+
+    /** @return array<string, mixed>|null */
+    private function decision(?object $decision): ?array
+    {
+        if ($decision === null) {
+            return null;
+        }
+
+        return [
+            'decision' => $decision->decision ?? null,
+            'reason' => $decision->reason ?? null,
+            'reviewer_id' => $decision->reviewer_id ?? null,
+            'decided_at' => $decision->created_at ?? null,
+        ];
+    }
+
+    /**
+     * @param  LengthAwarePaginator<int, mixed>  $page
+     * @return array{current_page: int, per_page: int, total: int, last_page: int}
+     */
+    private function pagination(LengthAwarePaginator $page): array
+    {
+        return ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
+            'total' => $page->total(), 'last_page' => $page->lastPage()];
+    }
+}

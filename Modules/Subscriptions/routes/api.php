@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Subscriptions\Http\Controllers\Api\V1\PackageController;
+use Modules\Subscriptions\Http\Controllers\Api\V1\PromotionController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SpecialDiscountController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionController;
 
@@ -10,7 +11,8 @@ use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionController;
  *
  * Online checkout, renewal, upgrade/downgrade and social publication are D2
  * and have no routes here: the price-difference arithmetic they need is still
- * unresolved under GAP-011. Paid promoted placement is D3.
+ * unresolved under GAP-011. Self-service paid promoted placement is D3;
+ * manual promotion (FR-ADM-07) is staff-only below.
  */
 Route::prefix('mobile/subscriptions')->name('mobile.subscriptions.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
     Route::get('packages', [SubscriptionController::class, 'availablePackages'])->name('packages');
@@ -37,4 +39,13 @@ Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['web', '
     Route::get('', [SpecialDiscountController::class, 'adminIndex'])->middleware('permission:discounts.view,staff')->name('index');
     Route::post('', [SpecialDiscountController::class, 'store'])->middleware('permission:discounts.create,staff')->name('store');
     Route::post('{discount}/revoke', [SpecialDiscountController::class, 'revoke'])->whereUuid('discount')->middleware('permission:discounts.create,staff')->name('revoke');
+});
+
+/** FR-ADM-07 AC-2 / UC-43 A1: manual office promotion and its public read. */
+Route::get('public/promotions', [PromotionController::class, 'publicIndex'])->name('public.promotions.index');
+
+Route::prefix('admin/promotions')->name('admin.promotions.')->middleware(['web', 'staff.auth'])->group(function (): void {
+    Route::get('', [PromotionController::class, 'adminIndex'])->middleware('permission:promotions.view,staff')->name('index');
+    Route::post('', [PromotionController::class, 'store'])->middleware('permission:promotions.activate_manually,staff')->name('store');
+    Route::post('{promotion}/cancel', [PromotionController::class, 'cancel'])->whereUuid('promotion')->middleware('permission:promotions.activate_manually,staff')->name('cancel');
 });

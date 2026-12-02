@@ -315,6 +315,22 @@
       "value": "",
       "type": "string",
       "description": "Last response correlation UUID for support/debugging."
+    },
+    {
+      "key": "customer_admin_id",
+      "value": ""
+    },
+    {
+      "key": "organization_id",
+      "value": ""
+    },
+    {
+      "key": "verification_id",
+      "value": ""
+    },
+    {
+      "key": "promotion_id",
+      "value": ""
     }
   ],
   "item": [
@@ -8753,10 +8769,10 @@
                     "roles"
                   ]
                 },
-                "description": "Permission: roles.manage. Role name 3–100 characters, regex ^[a-z][a-z0-9_]*$, unique in the staff guard. Creates a custom empty role and captures role_id. Built-in names admin/reviewer/follow_up/support/sales are protected. Use the permissions-assignment endpoint after creation; guard_name/permissions/permission_ids are prohibited here.",
+                "description": "Permission: roles.manage. Role name 3–100 characters, regex ^[a-z][a-z0-9_]*$, unique in the staff guard. Optional permission_ids (active catalog UUIDs) creates the role with its permissions in one audited request; sending a non-empty list also requires permissions.assign, and every permission must be one the caller holds. Built-in names admin/reviewer/follow_up/support/sales are protected. guard_name/permissions are prohibited; a rename prohibits permission_ids.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"postman_{{run_suffix}}\"\n}",
+                  "raw": "{\n  \"name\": \"postman_{{run_suffix}}\",\n  \"permission_ids\": []\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16571,7 +16587,1357 @@
       ]
     },
     {
-      "name": "07 · Staff password & logout",
+      "name": "07 · Admin dashboard & operations",
+      "description": "Shared staff dashboard contract plus customer, office, log and promotion administration. Every request needs a completed staff MFA session; each operation states its permission. Sections appear in the dashboard only when the signed-in staff member holds the listed permissions.",
+      "item": [
+        {
+          "name": "01 · Dashboard",
+          "item": [
+            {
+              "name": "Get dashboard capabilities",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/dashboard/capabilities",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "dashboard",
+                    "capabilities"
+                  ]
+                },
+                "description": "No extra permission: returns the signed-in staff member's own dashboard sections, enabled actions, roles and permissions. A section appears when any of its view permissions is held; an action is enabled only when all of its permissions are held. This is a rendering contract; every endpoint still enforces its own permission."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.sections).to.be.an('array');",
+                      "pm.expect(data.permissions).to.be.an('array');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get dashboard overview",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/dashboard/overview",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "dashboard",
+                    "overview"
+                  ]
+                },
+                "description": "Counters gated per permission. A counter the actor may not read is omitted, never returned as zero. organization_verifications_pending follows organizations.review."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.metrics).to.be.an('object');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "02 · Customers",
+          "item": [
+            {
+              "name": "List customers",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/customers?page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "customers"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Page number, minimum 1."
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "Results per page, 1–100."
+                    },
+                    {
+                      "key": "search",
+                      "value": "Rami",
+                      "description": "Name/email substring, or an exact phone number. A partial number never matches.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "active, suspended or deletion_pending.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: customers.view (admin, support). Phones are always masked; use the reveal request for a full number. Captures customer_admin_id from the first active customer."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.items).to.be.an('array');",
+                      "pm.expect(data.pagination.total).to.be.a('number');",
+                      "});",
+                      "const active = data.items.find((item) => item.status === 'active') || data.items[0];",
+                      "if (active) { scope.set('customer_admin_id', active.id); }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get customer",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/customers/{{customer_admin_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "customers",
+                    "{{customer_admin_id}}"
+                  ]
+                },
+                "description": "Permission: customers.view. Includes active_devices; the full phone is never included."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.customer.phone_masked).to.be.a('string');",
+                      "pm.expect(data.customer).to.not.have.property('phone');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reveal customer phone (logged)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/customers/{{customer_admin_id}}/phone/reveal",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "customers",
+                    "{{customer_admin_id}}",
+                    "phone",
+                    "reveal"
+                  ]
+                },
+                "description": "Permissions: customers.view AND sensitive_data.reveal (admin, support). purpose 3–500 characters is required. The access record is written before the number is released and appears in the access log. Reviewer and sales are denied.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"purpose\": \"Return call on support ticket\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.phone).to.be.a('string');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Suspend customer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/customers/{{customer_admin_id}}/suspend",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "customers",
+                    "{{customer_admin_id}}",
+                    "suspend"
+                  ]
+                },
+                "description": "Permission: customers.suspend. reason 3–1000 required. Ends every mobile token and device session at once. 409 when the customer is not active.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Reported fraudulent listings\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 or 409', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.customer.status).to.eql('suspended');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reactivate customer",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/customers/{{customer_admin_id}}/reactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "customers",
+                    "{{customer_admin_id}}",
+                    "reactivate"
+                  ]
+                },
+                "description": "Permission: customers.reactivate. reason required. Only a suspended customer can be reactivated; an account in deletion is never restored (409).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Identity confirmed by support\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 or 409', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.customer.status).to.eql('active');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "03 · Offices",
+          "item": [
+            {
+              "name": "List offices",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations?page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Page number, minimum 1."
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "Results per page, 1–100."
+                    },
+                    {
+                      "key": "search",
+                      "value": "Realty",
+                      "description": "Commercial name substring.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "verification_status",
+                      "value": "verified",
+                      "description": "draft, pending, verified, rejected or changes_requested.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "account_status",
+                      "value": "active",
+                      "description": "active or suspended.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: organizations.view (admin, reviewer, support, sales). The commercial registration number is never returned. Captures organization_id, preferring a verified office."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.items).to.be.an('array');",
+                      "});",
+                      "const office = data.items.find((item) => item.verification_status === 'verified') || data.items[0];",
+                      "if (office) { scope.set('organization_id', office.id); }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get office",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "{{organization_id}}"
+                  ]
+                },
+                "description": "Permission: organizations.view. Profile, capabilities, evidence metadata (no file paths) and verification history with decisions. Open a document file through the logged document endpoint."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.documents).to.be.an('array');",
+                      "pm.expect(data.verifications).to.be.an('array');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List verification queue",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/verifications?page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "verifications"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Page number, minimum 1."
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "Results per page, 1–100."
+                    },
+                    {
+                      "key": "status",
+                      "value": "pending",
+                      "description": "pending (default), approved, rejected or changes_requested.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: organizations.review (admin, reviewer). Oldest submission first. Captures verification_id."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.items).to.be.an('array');",
+                      "});",
+                      "if (data.items[0]) { scope.set('verification_id', data.items[0].id); }",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Get verification request",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/verifications/{{verification_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "verifications",
+                    "{{verification_id}}"
+                  ]
+                },
+                "description": "Permission: organizations.review. The submission with exactly the document versions it was submitted with, and its decision once made."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.verification.id).to.be.a('string');",
+                      "pm.expect(data.documents).to.be.an('array');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Suspend office",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}/suspend",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "{{organization_id}}",
+                    "suspend"
+                  ]
+                },
+                "description": "Permission: organizations.manage (admin). reason required. Hides the office publicly and from promotions and blocks its profile/evidence edits; verification is kept. 409 when already suspended.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Misleading listings under review\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 or 409', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.organization.account_status).to.eql('suspended');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reactivate office",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}/reactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "{{organization_id}}",
+                    "reactivate"
+                  ]
+                },
+                "description": "Permission: organizations.manage. reason required. 409 when the office is not suspended.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Review completed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 or 409', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.organization.account_status).to.eql('active');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "04 · Access log & exports",
+          "item": [
+            {
+              "name": "List access log",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/sensitive-access-logs?page=1&per_page=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "sensitive-access-logs"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Page number."
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "25",
+                      "description": "1–100."
+                    },
+                    {
+                      "key": "actor_id",
+                      "value": "{{audit_actor_id}}",
+                      "description": "Staff UUID who accessed.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "target_type",
+                      "value": "customer",
+                      "description": "customer or organization_document.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "target_id",
+                      "value": "{{audit_target_id}}",
+                      "description": "Accessed record UUID.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "field",
+                      "value": "phone",
+                      "description": "Accessed field.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "from",
+                      "value": "{{audit_from}}",
+                      "description": "Inclusive UTC date YYYY-MM-DD.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "{{audit_to}}",
+                      "description": "Inclusive UTC date, not before from.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: audit.view. Who looked at which number or document, why and when (UC-48 step 4). Read-only; data is an array with meta.pagination."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data).to.be.an('array');",
+                      "pm.expect(payload.meta.pagination.current_page).to.be.a('number');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Export action log (CSV)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/audit-logs/export",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "audit-logs",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "event_type",
+                      "value": "customer.suspended",
+                      "description": "Same filters as List audit logs, plus target_type.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "from",
+                      "value": "{{audit_from}}",
+                      "description": "Inclusive UTC date.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "to",
+                      "value": "{{audit_to}}",
+                      "description": "Inclusive UTC date.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permissions: audit.view AND audit.export (admin). UTF-8 CSV with BOM, at most 10000 rows (see X-Export-Row-Count and X-Export-Truncated). Formula-like cells are prefixed with an apostrophe. The export itself is recorded as audit.exported."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Export access log (CSV)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/sensitive-access-logs/export",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "sensitive-access-logs",
+                    "export"
+                  ],
+                  "query": [
+                    {
+                      "key": "target_type",
+                      "value": "customer",
+                      "description": "Same filters as List access log.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permissions: audit.view AND audit.export. Same CSV rules as the action log export; recorded as audit.exported."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "05 · Manual promotion",
+          "item": [
+            {
+              "name": "Create manual promotion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/promotions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "promotions"
+                  ]
+                },
+                "description": "Permission: promotions.activate_manually (admin). FR-ADM-07 AC-2: target, placement (home or search), duration_days 1–365 and reason are required; optional starts_at (today or later) schedules it. ends_at is computed and prohibited. Only a verified, active office can be promoted, and overlapping promotions of one office in one placement are rejected (422). Captures promotion_id.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"target_type\": \"organization\",\n  \"target_id\": \"{{organization_id}}\",\n  \"placement\": \"home\",\n  \"duration_days\": 14,\n  \"reason\": \"Launch partner agreement\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201 or 422', () => pm.expect(pm.response.code).to.be.oneOf([201, 422]));",
+                      "if (pm.response.code === 201 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.promotion.source).to.eql('manual');",
+                      "});",
+                      "scope.set('promotion_id', data.promotion.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List promotions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/promotions?page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "promotions"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "Page number, minimum 1."
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "Results per page, 1–100."
+                    },
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "scheduled, active, ended or cancelled.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "placement",
+                      "value": "home",
+                      "description": "home or search.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "target_id",
+                      "value": "{{organization_id}}",
+                      "description": "Office UUID.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Permission: promotions.view (admin)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.items).to.be.an('array');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List public promotions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/public/promotions?placement=home",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "public",
+                    "promotions"
+                  ],
+                  "query": [
+                    {
+                      "key": "placement",
+                      "value": "home",
+                      "description": "Required: home or search."
+                    }
+                  ]
+                },
+                "description": "Public. Currently promoted verified, active offices with promoted: true for the \"promoted\" marker. Suspended or unverified offices drop out automatically."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.items).to.be.an('array');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Cancel promotion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/promotions/{{promotion_id}}/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "promotions",
+                    "{{promotion_id}}",
+                    "cancel"
+                  ]
+                },
+                "description": "Permission: promotions.activate_manually. reason required. The row is kept with the cancelling staff member and reason. 409 when already ended or cancelled.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Agreement ended early\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 or 409', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));",
+                      "if (pm.response.code === 200 && (pm.response.headers.get('Content-Type') || '').includes('json')) {",
+                      "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "const payload = pm.response.json();",
+                      "const data = payload ? payload.data : null;",
+                      "pm.test('Operation response fields are correct', () => {",
+                      "pm.expect(data.promotion.status).to.eql('cancelled');",
+                      "});",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 · Staff password & logout",
       "description": "Run after administration work. Password changes revoke all staff sessions; logout ends the current one.",
       "auth": {
         "type": "noauth"

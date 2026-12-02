@@ -6,5 +6,8 @@
     "Catalog": true,
     "Organizations": true,
     "Brokerage": true,
-    "Subscriptions": true
+    "Subscriptions": true,
+    "Notifications": true,
+    "Services": true,
+    "Content": true
 }
