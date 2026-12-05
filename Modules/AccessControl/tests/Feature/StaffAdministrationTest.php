@@ -312,13 +312,26 @@ class StaffAdministrationTest extends TestCase
         $this->assertTrue(Str::isUuid($pivot->role_id));
         $this->signIn($actor);
         /**
-         * Only permissions backed by implemented routes are activated.
-         * sensitive_data.reveal is now implemented (FR-ADM-12 phone reveal),
-         * while listings.approve stays absent until M05 Listings exists.
+         * The catalog is the single source of the activated set, and a
+         * permission granted to a built-in role must exist in it. Otherwise a
+         * seeded role would reference a grant the editor cannot show.
          */
-        $this->getJson('/api/v1/admin/permissions')->assertOk()
-            ->assertJsonMissing(['name' => 'listings.approve'])
-            ->assertJsonFragment(['name' => 'sensitive_data.reveal']);
+        $response = $this->getJson('/api/v1/admin/permissions')->assertOk();
+        $listed = $response->json('data.items');
+        $this->assertIsArray($listed);
+
+        $names = array_column($listed, 'name');
+        sort($names);
+        $catalog = array_keys(PermissionCatalog::active());
+        sort($catalog);
+        $this->assertSame($catalog, $names);
+
+        $this->assertContains('sensitive_data.reveal', $names);
+        foreach (Role::query()->where('guard_name', 'staff')->get() as $role) {
+            foreach ($role->permissions->pluck('name') as $granted) {
+                $this->assertContains($granted, $names, "Role {$role->name} is granted an inactive permission: {$granted}");
+            }
+        }
     }
 
     public function test_bootstrap_command_rejects_noninteractive_execution_without_creating_credentials(): void

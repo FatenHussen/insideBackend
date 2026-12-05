@@ -1,0 +1,17 @@
+{
+    "name": "inside/analytics",
+    "description": "INSIDE Analytics module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Analytics\\": "app/",
+            "Modules\\Analytics\\Database\\Factories\\": "database/factories/",
+            "Modules\\Analytics\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Analytics\\Tests\\": "tests/"
+        }
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "name": "inside/listings",
+    "description": "INSIDE Listings module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Listings\\": "app/",
+            "Modules\\Listings\\Database\\Factories\\": "database/factories/",
+            "Modules\\Listings\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Listings\\Tests\\": "tests/"
+        }
+    }
+}

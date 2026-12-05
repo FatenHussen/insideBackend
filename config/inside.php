@@ -27,11 +27,11 @@ return [
             'id' => 'M04', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => [],
         ],
         'Listings' => [
-            'id' => 'M05', 'status' => 'planned', 'phases' => ['D1', 'D2'],
+            'id' => 'M05', 'status' => 'implemented-partial', 'phases' => ['D1', 'D2'],
             'requires' => ['Identity', 'Catalog', 'Organizations', 'Subscriptions', 'Brokerage'],
         ],
         'Search' => [
-            'id' => 'M06', 'status' => 'planned', 'phases' => ['D1', 'D3'],
+            'id' => 'M06', 'status' => 'implemented-core', 'phases' => ['D1', 'D3'],
             'requires' => ['Listings', 'Catalog', 'Organizations', 'Subscriptions'],
         ],
         'Moderation' => [

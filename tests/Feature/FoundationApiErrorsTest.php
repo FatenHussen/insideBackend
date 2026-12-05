@@ -15,7 +15,12 @@ use Tests\TestCase;
 #[Group('foundation')]
 class FoundationApiErrorsTest extends TestCase
 {
-    #[TestWith(['/api/v1/public/listings', 404, 'NOT_FOUND'])]
+    /**
+     * `/api/v1/public/listings` previously stood in as an unrouted path; it is
+     * now M06 Search's real endpoint, so an unimplemented module path is used
+     * to exercise 404 handling instead.
+     */
+    #[TestWith(['/api/v1/public/investment-projects', 404, 'NOT_FOUND'])]
     #[TestWith(['/api/v1/mobile/profile', 401, 'UNAUTHENTICATED'])]
     #[TestWith(['/api/v1/admin/staff', 401, 'UNAUTHENTICATED'])]
     #[TestWith(['/api/v1/office/listings', 404, 'NOT_FOUND'])]

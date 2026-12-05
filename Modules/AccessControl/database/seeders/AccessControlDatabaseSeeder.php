@@ -23,9 +23,16 @@ class AccessControlDatabaseSeeder extends Seeder
         }
 
         Role::findByName('admin', 'staff')->syncPermissions(array_keys(PermissionCatalog::active()));
+        /**
+         * INS-ROL-107: the reviewer works the listing, duplicate, report and
+         * office queues (FR-ADM-01). The reviewer may not reveal a personal
+         * number, so sensitive_data.reveal is deliberately absent.
+         */
         Role::findByName('reviewer', 'staff')->syncPermissions([
             'organizations.view', 'organizations.review', 'organizations.approve',
             'organizations.reject', 'organizations.documents.view',
+            'listings.view', 'listings.originals.view', 'listings.review', 'listings.approve', 'listings.reject',
+            'listing_reports.manage',
         ]);
         /**
          * FR-ADM-06 assigns special discount offers to the sales department.
@@ -44,6 +51,8 @@ class AccessControlDatabaseSeeder extends Seeder
         Role::findByName('support', 'staff')->syncPermissions([
             'customers.view', 'customers.suspend', 'customers.reactivate', 'sensitive_data.reveal',
             'organizations.view', 'packages.view', 'subscriptions.view',
+            // FR-ADM-08: support claims, updates and annotates service requests.
+            'service_requests.view', 'service_requests.update',
         ]);
         /**
          * Follow-up may reveal numbers, but only on records assigned to them
@@ -51,7 +60,14 @@ class AccessControlDatabaseSeeder extends Seeder
          * which follow-up does not hold, so the grant is inert until assigned
          * request and inquiry records exist.
          */
-        Role::findByName('follow_up', 'staff')->syncPermissions(['sensitive_data.reveal']);
+        Role::findByName('follow_up', 'staff')->syncPermissions([
+            'sensitive_data.reveal',
+            // FR-ADM-02/03: assigned requests, offers, inquiries and deals only;
+            // the *.view_all grants stay with the administrator.
+            'requests.view', 'requests.accept', 'requests.reject', 'requests.merge', 'offers.send',
+            'inquiries.view', 'inquiries.update', 'deals.create', 'commissions.record', 'commissions.collect',
+            'listings.view', 'listings.follow_up',
+        ]);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }

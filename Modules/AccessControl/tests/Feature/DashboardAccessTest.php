@@ -68,9 +68,19 @@ class DashboardAccessTest extends TestCase
 
         $response = $this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk();
 
-        $this->assertSame(['organizations'], collect($this->rows($response, 'data.sections'))->pluck('key')->all());
-        $response->assertJsonPath('data.sections.0.actions.approve', true)
-            ->assertJsonPath('data.roles', ['reviewer']);
+        /**
+         * INS-ROL-107: the reviewer verifies offices and reviews listings, so
+         * both queues appear. Sections outside that authority stay hidden.
+         */
+        $sections = collect($this->rows($response, 'data.sections'))->keyBy('key');
+        $this->assertSame(['organizations', 'listings', 'reviews'], $sections->keys()->all());
+        $this->assertTrue($sections['organizations']['actions']['approve']);
+        $this->assertTrue($sections['reviews']['actions']['approve']);
+        $response->assertJsonPath('data.roles', ['reviewer']);
+
+        // The reviewer is denied the personal-number reveal and staff admin.
+        $this->assertFalse($sections->has('customers'));
+        $this->assertFalse($sections->has('staff'));
     }
 
     public function test_section_actions_are_disabled_when_only_the_read_permission_is_granted(): void
@@ -102,7 +112,8 @@ class DashboardAccessTest extends TestCase
         $response = $this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk();
         $sections = collect($this->rows($response, 'data.sections'))->keyBy('key');
 
-        $this->assertSame(['customers', 'organizations', 'packages'], $sections->keys()->all());
+        // FR-ADM-08 additionally puts service requests in support's hands.
+        $this->assertSame(['customers', 'organizations', 'packages', 'service_requests'], $sections->keys()->all());
         $this->assertTrue($sections['customers']['actions']['reveal_phone']);
         $this->assertTrue($sections['customers']['actions']['suspend']);
         $this->assertFalse($sections['organizations']['actions']['approve']);

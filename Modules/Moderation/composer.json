@@ -1,0 +1,17 @@
+{
+    "name": "inside/moderation",
+    "description": "INSIDE Moderation module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Moderation\\": "app/",
+            "Modules\\Moderation\\Database\\Factories\\": "database/factories/",
+            "Modules\\Moderation\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Moderation\\Tests\\": "tests/"
+        }
+    }
+}

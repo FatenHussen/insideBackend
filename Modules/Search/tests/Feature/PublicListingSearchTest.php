@@ -1,0 +1,304 @@
+<?php
+
+namespace Modules\Search\Tests\Feature;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\Region;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Tests\TestCase;
+
+/**
+ * FR-SRCH-01/02/03/04: the public search, its filters, its ordering and the
+ * seeker's favorites. The non-public scope must stay invisible under every
+ * filter combination.
+ */
+class PublicListingSearchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Region $damascus;
+
+    private Region $mazzeh;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(GeographySeeder::class);
+        $this->seed(PropertyReferenceSeeder::class);
+        $this->damascus = Region::query()->where('code', 'damascus')->firstOrFail();
+        $this->mazzeh = Region::query()->where('code', 'damascus-mazzeh')->firstOrFail();
+    }
+
+    public function test_only_published_listings_inside_their_window_are_publicly_readable(): void
+    {
+        $published = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $draft = $this->listing(['status' => Listing::STATUS_DRAFT]);
+        $pending = $this->listing(['status' => Listing::STATUS_PENDING_REVIEW]);
+        $rejected = $this->listing(['status' => Listing::STATUS_REJECTED]);
+        $hidden = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'hidden_at' => now()->subDay()]);
+        $archived = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'archived_at' => now()->subDay()]);
+        $expired = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'expires_at' => now()->subHour()]);
+
+        $response = $this->getJson('/api/v1/public/listings')->assertOk();
+
+        $this->assertSame([$published->id], array_column($response->json('data.items'), 'id'));
+
+        // Each excluded listing is also unreachable by direct id.
+        foreach ([$draft, $pending, $rejected, $hidden, $archived, $expired] as $invisible) {
+            $this->getJson('/api/v1/public/listings/'.$invisible->id)->assertNotFound();
+        }
+        $this->getJson('/api/v1/public/listings/'.$published->id)->assertOk()
+            ->assertJsonPath('data.listing.id', $published->id);
+    }
+
+    public function test_public_payload_never_exposes_owner_identity_or_contact_details(): void
+    {
+        $owner = User::factory()->create(['phone' => '+963944123456', 'display_name' => 'Private Owner']);
+        $listing = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'owner_user_id' => $owner->id]);
+
+        $content = (string) $this->getJson('/api/v1/public/listings/'.$listing->id)->assertOk()->getContent();
+
+        // BR-34 / FR-SRCH-08: no personal number or owner identity in a card.
+        $this->assertStringNotContainsString($owner->phone, $content);
+        $this->assertStringNotContainsString($owner->display_name, $content);
+        $this->assertStringNotContainsString($owner->id, $content);
+        $this->getJson('/api/v1/public/listings/'.$listing->id)->assertJsonMissingPath('data.listing.owner_user_id');
+    }
+
+    public function test_governorate_filter_includes_its_regions_while_a_region_filter_is_exact(): void
+    {
+        $inMazzeh = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'region_id' => $this->mazzeh->id]);
+        $inGovernorate = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'region_id' => $this->damascus->id]);
+        $aleppo = Region::query()->where('code', 'aleppo')->firstOrFail();
+        $inAleppo = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'region_id' => $aleppo->id]);
+
+        // Choosing a governorate matches listings filed under its districts.
+        $ids = array_column($this->getJson('/api/v1/public/listings?governorate_id='.$this->damascus->id)->assertOk()->json('data.items'), 'id');
+        sort($ids);
+        $expected = [$inMazzeh->id, $inGovernorate->id];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+        $this->assertNotContains($inAleppo->id, $ids);
+
+        // Choosing a specific region is exact.
+        $this->getJson('/api/v1/public/listings?region_id='.$this->mazzeh->id)->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $inMazzeh->id);
+    }
+
+    public function test_purpose_and_multiple_type_chips_narrow_the_results(): void
+    {
+        $sale = PropertyPurpose::query()->where('code', 'sale')->firstOrFail();
+        $rent = PropertyPurpose::query()->where('code', 'rent')->firstOrFail();
+        $apartment = PropertyType::query()->where('code', 'apartment')->firstOrFail();
+        $villa = PropertyType::query()->where('code', 'villa')->firstOrFail();
+        $land = PropertyType::query()->where('code', 'land')->firstOrFail();
+
+        $saleApartment = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'purpose_id' => $sale->id, 'property_type_id' => $apartment->id]);
+        $saleVilla = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'purpose_id' => $sale->id, 'property_type_id' => $villa->id]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'purpose_id' => $sale->id, 'property_type_id' => $land->id]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'purpose_id' => $rent->id, 'property_type_id' => $apartment->id]);
+
+        $ids = array_column($this->getJson(
+            '/api/v1/public/listings?purpose_id='.$sale->id.'&property_type_ids[]='.$apartment->id.'&property_type_ids[]='.$villa->id
+        )->assertOk()->json('data.items'), 'id');
+
+        sort($ids);
+        $expected = [$saleApartment->id, $saleVilla->id];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+    }
+
+    public function test_room_floor_area_and_furnishing_filters_apply_as_ranges(): void
+    {
+        $match = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'rooms' => 3, 'floor' => 2, 'area_sqm' => 150, 'furnishing' => Listing::FURNISHING_FURNISHED]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'rooms' => 1, 'floor' => 2, 'area_sqm' => 150, 'furnishing' => Listing::FURNISHING_FURNISHED]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'rooms' => 3, 'floor' => 9, 'area_sqm' => 150, 'furnishing' => Listing::FURNISHING_FURNISHED]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'rooms' => 3, 'floor' => 2, 'area_sqm' => 400, 'furnishing' => Listing::FURNISHING_FURNISHED]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'rooms' => 3, 'floor' => 2, 'area_sqm' => 150, 'furnishing' => Listing::FURNISHING_UNFURNISHED]);
+
+        $this->getJson('/api/v1/public/listings?rooms_min=2&rooms_max=4&floor_min=1&floor_max=5&area_min=100&area_max=200&furnishing[]='.Listing::FURNISHING_FURNISHED)
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $match->id);
+    }
+
+    public function test_furnishing_accepts_several_states_at_once(): void
+    {
+        $furnished = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'furnishing' => Listing::FURNISHING_FURNISHED]);
+        $semi = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'furnishing' => Listing::FURNISHING_SEMI_FURNISHED]);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'furnishing' => Listing::FURNISHING_UNFURNISHED]);
+
+        $ids = array_column($this->getJson(
+            '/api/v1/public/listings?furnishing[]='.Listing::FURNISHING_FURNISHED.'&furnishing[]='.Listing::FURNISHING_SEMI_FURNISHED
+        )->assertOk()->json('data.items'), 'id');
+
+        sort($ids);
+        $expected = [$furnished->id, $semi->id];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+    }
+
+    public function test_price_range_filters_within_one_currency_and_requires_it(): void
+    {
+        $inRange = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'price_amount' => '120000.0000', 'price_currency' => 'USD']);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'price_amount' => '20000.0000', 'price_currency' => 'USD']);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'price_amount' => '900000.0000', 'price_currency' => 'USD']);
+        // Same numeric amount in another currency must not be compared.
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'price_amount' => '120000.0000', 'price_currency' => 'SYP']);
+
+        $this->getJson('/api/v1/public/listings?price_min=50000&price_max=250000&price_currency=USD')
+            ->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $inRange->id);
+
+        // GAP-011: a bound without a currency would compare across currencies.
+        $this->getJson('/api/v1/public/listings?price_min=50000')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?price_min=250000&price_max=50000&price_currency=USD')->assertUnprocessable();
+    }
+
+    public function test_featured_listings_lead_every_ordering(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-02T10:00:00Z'));
+        $expensiveFeatured = $this->listing([
+            'status' => Listing::STATUS_PUBLISHED, 'price_amount' => '500000.0000', 'price_currency' => 'USD',
+            'published_at' => now()->subMonth(), 'featured_until' => now()->addWeek(),
+        ]);
+        $cheapRecent = $this->listing([
+            'status' => Listing::STATUS_PUBLISHED, 'price_amount' => '10000.0000', 'price_currency' => 'USD',
+            'published_at' => now(),
+        ]);
+
+        // Even ascending by price, the featured listing is placed first.
+        $this->getJson('/api/v1/public/listings?sort=price_asc')->assertOk()
+            ->assertJsonPath('data.items.0.id', $expensiveFeatured->id)
+            ->assertJsonPath('data.items.0.is_featured', true)
+            ->assertJsonPath('data.items.1.id', $cheapRecent->id);
+
+        // An elapsed feature window stops leading.
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02T10:00:00Z'));
+        $this->getJson('/api/v1/public/listings?sort=price_asc')->assertOk()
+            ->assertJsonPath('data.items.0.id', $cheapRecent->id)
+            ->assertJsonPath('data.items.0.is_featured', false);
+
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_text_search_treats_wildcards_literally(): void
+    {
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'title_ar' => 'منزل في المزة']);
+        $this->listing(['status' => Listing::STATUS_PUBLISHED, 'title_ar' => 'فيلا في الصبورة']);
+
+        $this->getJson('/api/v1/public/listings?query='.urlencode('المزة'))->assertOk()->assertJsonCount(1, 'data.items');
+        // A LIKE wildcard must not match everything.
+        $this->getJson('/api/v1/public/listings?query='.urlencode('%%'))->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
+    public function test_search_rejects_inactive_catalog_references_and_client_scope_overrides(): void
+    {
+        $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $inactive = Region::query()->where('code', 'aleppo')->firstOrFail();
+        $inactive->forceFill(['is_active' => false])->save();
+
+        $this->getJson('/api/v1/public/listings?region_id='.$inactive->id)->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?region_id='.Str::uuid())->assertUnprocessable();
+        // The public scope is not client-selectable.
+        $this->getJson('/api/v1/public/listings?status=draft')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?sort=owner_phone')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?per_page=5000')->assertUnprocessable();
+    }
+
+    public function test_home_sections_separate_featured_from_recent_listings(): void
+    {
+        $featured = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'featured_until' => now()->addWeek(), 'published_at' => now()->subMonth()]);
+        $recent = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'published_at' => now()]);
+        $this->listing(['status' => Listing::STATUS_DRAFT]);
+
+        $response = $this->getJson('/api/v1/public/listings/home')->assertOk();
+
+        $this->assertSame([$featured->id], array_column($response->json('data.featured'), 'id'));
+        $this->assertSame([$recent->id, $featured->id], array_column($response->json('data.recent'), 'id'));
+    }
+
+    public function test_seeker_saves_and_removes_a_favorite_idempotently(): void
+    {
+        $listing = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $seeker = User::factory()->create();
+        Sanctum::actingAs($seeker, ['customer']);
+
+        $this->putJson('/api/v1/mobile/favorites/'.$listing->id)->assertCreated();
+        // Saving twice must not duplicate the row.
+        $this->putJson('/api/v1/mobile/favorites/'.$listing->id)->assertCreated();
+        $this->assertDatabaseCount('listing_favorites', 1);
+
+        $this->getJson('/api/v1/mobile/favorites')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.id', $listing->id)
+            ->assertJsonPath('data.items.0.is_favorited', true);
+
+        $this->deleteJson('/api/v1/mobile/favorites/'.$listing->id)->assertOk();
+        // Removing twice is also safe.
+        $this->deleteJson('/api/v1/mobile/favorites/'.$listing->id)->assertOk();
+        $this->assertDatabaseCount('listing_favorites', 0);
+    }
+
+    public function test_favorites_require_authentication_and_a_public_listing(): void
+    {
+        $hidden = $this->listing(['status' => Listing::STATUS_DRAFT]);
+
+        $this->putJson('/api/v1/mobile/favorites/'.$hidden->id)->assertUnauthorized();
+        $this->getJson('/api/v1/mobile/favorites')->assertUnauthorized();
+
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        // A non-public listing cannot be saved.
+        $this->putJson('/api/v1/mobile/favorites/'.$hidden->id)->assertNotFound();
+        $this->assertDatabaseCount('listing_favorites', 0);
+    }
+
+    public function test_another_seeker_never_sees_someone_elses_favorite_flag(): void
+    {
+        $listing = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $owner = User::factory()->create();
+        Sanctum::actingAs($owner, ['customer']);
+        $this->putJson('/api/v1/mobile/favorites/'.$listing->id)->assertCreated();
+
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        $this->getJson('/api/v1/public/listings')->assertOk()->assertJsonPath('data.items.0.is_favorited', false);
+        $this->getJson('/api/v1/mobile/favorites')->assertOk()->assertJsonCount(0, 'data.items');
+
+        // An unauthenticated read carries no favorite flag at all.
+        $this->getJson('/api/v1/public/listings')->assertOk();
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function listing(array $overrides = []): Listing
+    {
+        static $sequence = 0;
+        $sequence++;
+
+        $listing = new Listing;
+        $listing->forceFill($overrides + [
+            'reference' => 'LST-'.str_pad((string) $sequence, 6, '0', STR_PAD_LEFT),
+            'owner_user_id' => User::factory()->create()->id,
+            'property_type_id' => PropertyType::query()->where('code', 'apartment')->firstOrFail()->id,
+            'purpose_id' => PropertyPurpose::query()->where('code', 'sale')->firstOrFail()->id,
+            'region_id' => $this->mazzeh->id,
+            'title_ar' => 'عقار للاختبار رقم '.$sequence,
+            'price_amount' => '100000.0000',
+            'price_currency' => 'USD',
+            'rooms' => 3,
+            'floor' => 2,
+            'furnishing' => Listing::FURNISHING_FURNISHED,
+            'area_sqm' => 150,
+            'status' => Listing::STATUS_DRAFT,
+            'published_at' => now(),
+        ]);
+        $listing->save();
+
+        return $listing;
+    }
+}

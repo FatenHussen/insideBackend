@@ -1,0 +1,17 @@
+{
+    "name": "inside/propertyrequests",
+    "description": "INSIDE PropertyRequests module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\PropertyRequests\\": "app/",
+            "Modules\\PropertyRequests\\Database\\Factories\\": "database/factories/",
+            "Modules\\PropertyRequests\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\PropertyRequests\\Tests\\": "tests/"
+        }
+    }
+}

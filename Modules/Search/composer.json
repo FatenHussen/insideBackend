@@ -1,0 +1,17 @@
+{
+    "name": "inside/search",
+    "description": "INSIDE Search module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Search\\": "app/",
+            "Modules\\Search\\Database\\Factories\\": "database/factories/",
+            "Modules\\Search\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Search\\Tests\\": "tests/"
+        }
+    }
+}

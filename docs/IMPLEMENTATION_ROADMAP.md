@@ -52,8 +52,8 @@ M14/M16/M17 infrastructure contracts are introduced early when first needed. Bus
 | M02 AccessControl | D1 staff grants/policies; D3 independent office permissions | Planned |
 | M03 Organizations | D1 office verification; D3 developer/investment linked capabilities | Planned |
 | M04 Catalog | D1 managed bilingual references/typed dynamic attributes | Planned |
-| M05 Listings | D1 revisions/availability/archive/office-credit features; D2 owner paid featuring | Planned |
-| M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | Planned |
+| M05 Listings | D1 revisions/availability/archive/office-credit features; D2 owner paid featuring | Read-model schema implemented; owner create/submit/revise, images and quotas pending |
+| M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | D1 public query/filter/sort and favorites implemented; office surfaces and reports pending |
 | M07 Moderation | D1 listing/office review; D3 projects/progress/opportunities | Planned |
 | M08 PropertyRequests | D1 private requests/matching/offers | Planned |
 | M09 Brokerage | D1 versioned terms first, inquiries/deals/commissions later | Terms slice implemented; inquiries/deals/commissions pending stage 7 |

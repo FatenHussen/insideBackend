@@ -10,4 +10,9 @@ class ServicesServiceProvider extends ServiceProvider
     {
         $this->app->register(RouteServiceProvider::class);
     }
+
+    public function boot(): void
+    {
+        $this->loadMigrationsFrom(module_path('Services', 'database/migrations'));
+    }
 }

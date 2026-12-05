@@ -6,8 +6,15 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
 use Modules\Settings\Database\Seeders\AuthenticationConfigurationSeeder;
 
+/**
+ * Operational configuration and reference data only. Every seeder here is
+ * idempotent and contains no business content: no staff accounts, offices,
+ * listings or subscriptions are created.
+ */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
@@ -15,6 +22,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AuthenticationConfigurationSeeder::class,
             AccessControlDatabaseSeeder::class,
+            GeographySeeder::class,
+            PropertyReferenceSeeder::class,
         ]);
     }
 }

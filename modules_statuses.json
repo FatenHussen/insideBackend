@@ -9,5 +9,10 @@
     "Subscriptions": true,
     "Notifications": true,
     "Services": true,
-    "Content": true
+    "Content": true,
+    "Listings": true,
+    "Search": true,
+    "Moderation": true,
+    "PropertyRequests": true,
+    "Analytics": true
 }

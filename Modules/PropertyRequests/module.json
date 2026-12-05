@@ -1,0 +1,11 @@
+{
+    "name": "PropertyRequests",
+    "alias": "propertyrequests",
+    "description": "",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\PropertyRequests\\Providers\\PropertyRequestsServiceProvider"
+    ],
+    "files": []
+}
