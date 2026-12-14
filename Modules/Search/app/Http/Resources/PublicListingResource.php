@@ -71,7 +71,9 @@ final class PublicListingResource extends JsonResource
     /** @return array<string, mixed> */
     private function publisher(Listing $listing): array
     {
-        $organization = $listing->isOfficeListing() ? Organization::query()->find($listing->organization_id) : null;
+        $organization = $listing->isOfficeListing()
+            ? ($listing->relationLoaded('organization') ? $listing->organization : Organization::query()->find($listing->organization_id))
+            : null;
 
         if (! $organization instanceof Organization) {
             return [
@@ -90,9 +92,26 @@ final class PublicListingResource extends JsonResource
             'slug' => $organization->slug,
             'name' => $organization->commercial_name,
             'logo_url' => $organization->logo_path ? route('api.v1.public.organizations.logo', $organization->id) : null,
-            'verified_badge' => app(OrganizationEntitlements::class)->includesVerifiedBadge($organization->id),
+            'verified_badge' => $this->verifiedBadge($organization->id),
             'contact' => ['requires_sign_in' => false, 'via' => 'direct', 'phone' => $numbers[0] ?? null],
         ];
+    }
+
+    /**
+     * The badge depends on the office's live package. It is resolved once per
+     * office per request, so a page of one office's listings costs one lookup.
+     */
+    private function verifiedBadge(string $organizationId): bool
+    {
+        $request = request();
+        /** @var array<string, bool> $memo */
+        $memo = $request->attributes->get('inside.verified_badges', []);
+        if (! array_key_exists($organizationId, $memo)) {
+            $memo[$organizationId] = app(OrganizationEntitlements::class)->includesVerifiedBadge($organizationId);
+            $request->attributes->set('inside.verified_badges', $memo);
+        }
+
+        return $memo[$organizationId];
     }
 
     private function imageUrl(ListingImage $image): string

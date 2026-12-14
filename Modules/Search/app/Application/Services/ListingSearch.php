@@ -52,7 +52,7 @@ final class ListingSearch
     {
         $at ??= CarbonImmutable::now();
 
-        $query = Listing::query()->publiclyVisible($at)->with(['images']);
+        $query = Listing::query()->publiclyVisible($at)->with(['images', 'organization']);
 
         $this->applyCatalogFilters($query, $filters);
         $this->applyLocationFilters($query, $filters);

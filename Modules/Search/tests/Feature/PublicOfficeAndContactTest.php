@@ -3,6 +3,7 @@
 namespace Modules\Search\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Modules\Analytics\Infrastructure\Persistence\Models\AnalyticsEvent;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
@@ -93,6 +94,38 @@ class PublicOfficeAndContactTest extends TestCase
         $this->assertSame('archived', $item['availability']);
         $this->assertArrayNotHasKey('price', $item);
         $this->assertArrayNotHasKey('images', $item);
+    }
+
+    /** A page of office listings resolves offices and badges in a bounded number of queries. */
+    public function test_search_page_does_not_query_per_listing_for_its_office(): void
+    {
+        [$owner] = $this->officeWithPackage(listingLimit: 10);
+        $ids = [];
+        for ($i = 0; $i < 5; $i++) {
+            $ids[] = $this->submitListing($owner, Listing::PUBLISHER_OFFICE, ['title_ar' => 'عقار رقم '.$i]);
+        }
+        Listing::query()->whereIn('id', $ids)->update(['status' => Listing::STATUS_PUBLISHED, 'published_at' => now()]);
+        $this->app['auth']->forgetGuards();
+
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson('/api/v1/public/listings')->assertOk();
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $withFive = $count();
+
+        $more = [];
+        for ($i = 5; $i < 9; $i++) {
+            $more[] = $this->submitListing($owner, Listing::PUBLISHER_OFFICE, ['title_ar' => 'عقار رقم '.$i]);
+        }
+        Listing::query()->whereIn('id', $more)->update(['status' => Listing::STATUS_PUBLISHED, 'published_at' => now()]);
+        $this->app['auth']->forgetGuards();
+
+        // Four more listings of the same office must not add queries.
+        $this->assertSame($withFive, $count());
     }
 
     public function test_public_listing_carries_a_share_link(): void

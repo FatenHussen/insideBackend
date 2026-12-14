@@ -79,6 +79,20 @@ paths:
                   request_id: 6a54a72e-845b-4e90-880a-d9bd4b275441
         default:
           $ref: '#/components/responses/ApiError'
+  /api/v1/health/ready:
+    get:
+      tags: [Foundation]
+      operationId: api.v1.health.ready
+      summary: Check dependency readiness
+      description: |
+        Touches the database, cache store and private/public disks. Each check
+        reports only ok or failed; no error text, host or credential is returned.
+        Throttled to 30 requests per minute per client. Not an availability SLA.
+      security: []
+      x-requirements: [NFR-MNT-02, GAP-015]
+      x-delivery-phase: Stage 12
+      x-required-permissions: []
+      responses: {'200': {description: All dependencies ready}, '503': {description: "NOT_READY with details.checks listing the failed dependency"}, '429': {description: Throttled}}
   /api/v1/public/catalog/{resource}:
     get:
       summary: List active regions, neighborhoods, property types, or purposes

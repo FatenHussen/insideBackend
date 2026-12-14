@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 
 /**
  * A property listing. The row holds the approved, publicly readable content;
@@ -123,6 +124,12 @@ final class Listing extends Model
     public function images(): HasMany
     {
         return $this->hasMany(ListingImage::class, 'revision_id', 'approved_revision_id')->orderBy('display_order')->orderBy('id');
+    }
+
+    /** @return BelongsTo<Organization, $this> */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'organization_id');
     }
 
     /** @return HasMany<ListingRevision, $this> */

@@ -47,7 +47,7 @@ final class PublicListingController extends Controller
 
     public function show(Request $request, string $listing): JsonResponse
     {
-        $record = Listing::query()->publiclyVisible()->with('images')->find($listing);
+        $record = Listing::query()->publiclyVisible()->with(['images', 'organization'])->find($listing);
         // A non-public listing is indistinguishable from a missing one.
         abort_if($record === null, 404);
 
@@ -68,12 +68,12 @@ final class PublicListingController extends Controller
         ]);
         $limit = (int) ($validated['limit'] ?? 6);
 
-        $featured = Listing::query()->publiclyVisible()->with('images')
+        $featured = Listing::query()->publiclyVisible()->with(['images', 'organization'])
             ->whereNotNull('featured_until')->where('featured_until', '>', now())
             ->where(fn ($window) => $window->whereNull('featured_from')->orWhere('featured_from', '<=', now()))
             ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
 
-        $recent = Listing::query()->publiclyVisible()->with('images')
+        $recent = Listing::query()->publiclyVisible()->with(['images', 'organization'])
             ->when(isset($validated['purpose_id']), fn ($query) => $query->where('purpose_id', $validated['purpose_id']))
             ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
 
@@ -115,7 +115,7 @@ final class PublicListingController extends Controller
 
         $page = ListingFavorite::query()->where('user_id', $user->id)
             ->orderByDesc('favorited_at')->orderBy('id')->paginate(20);
-        $listings = Listing::query()->with('images')->whereIn('id', $page->getCollection()->pluck('listing_id'))->get()->keyBy('id');
+        $listings = Listing::query()->with(['images', 'organization'])->whereIn('id', $page->getCollection()->pluck('listing_id'))->get()->keyBy('id');
 
         $items = $page->getCollection()->map(function (ListingFavorite $favorite) use ($listings, $request): array {
             $listing = $listings->get($favorite->listing_id);

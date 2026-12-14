@@ -33,7 +33,7 @@ final class PublicOfficeController extends Controller
             ->where('account_status', 'active')->where('verification_status', 'verified')->first();
         abort_if($organization === null, 404);
 
-        $page = Listing::query()->publiclyVisible()->with('images')
+        $page = Listing::query()->publiclyVisible()->with(['images', 'organization'])
             ->where('organization_id', $organization->id)->where('publisher_type', Listing::PUBLISHER_OFFICE)
             ->orderByRaw('case when featured_until is not null and featured_until > ? then 0 else 1 end', [now()])
             ->orderByDesc('published_at')->orderBy('id')->paginate(20);
