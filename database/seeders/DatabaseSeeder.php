@@ -8,6 +8,8 @@ use Illuminate\Database\Seeder;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Investments\Database\Seeders\InvestmentDisclaimerSeeder;
+use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
 use Modules\Services\Database\Seeders\ServicesDatabaseSeeder;
 use Modules\Settings\Database\Seeders\AuthenticationConfigurationSeeder;
 
@@ -26,6 +28,9 @@ class DatabaseSeeder extends Seeder
             GeographySeeder::class,
             PropertyReferenceSeeder::class,
             ServicesDatabaseSeeder::class,
+            // D3 reference data; inert while the investments gate is closed.
+            CapabilityDocumentRequirementSeeder::class,
+            InvestmentDisclaimerSeeder::class,
         ]);
     }
 }

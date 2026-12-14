@@ -29,6 +29,20 @@ class StaffAuthenticationTest extends TestCase
         $this->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
     }
 
+    public function test_password_step_accepts_the_staff_email_as_identifier(): void
+    {
+        $staff = StaffUser::factory()->create(['username' => 'maria', 'email' => 'Maria@Admin.com']);
+
+        // The dashboard login form sends the email; matching ignores case.
+        $this->postJson('/api/v1/admin/auth/login', ['email' => 'maria@admin.com', 'password' => 'Testing-Staff-Password-42!'])
+            ->assertOk()->assertJsonPath('data.mfa_required', true);
+        $this->assertSame($staff->id, session('staff.pending.id'));
+
+        $this->postJson('/api/v1/admin/auth/login', ['email' => 'maria@admin.com', 'password' => 'wrong'])->assertUnprocessable();
+        $this->postJson('/api/v1/admin/auth/login', ['password' => 'Testing-Staff-Password-42!'])->assertUnprocessable();
+        $this->postJson('/api/v1/admin/auth/login', ['username' => 'maria', 'email' => 'maria@admin.com', 'password' => 'x'])->assertUnprocessable();
+    }
+
     public function test_enrollment_encrypts_secret_returns_recovery_once_and_regenerates_session_after_mfa(): void
     {
         $this->freezeTime();

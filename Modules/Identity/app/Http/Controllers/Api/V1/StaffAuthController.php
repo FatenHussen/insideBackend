@@ -20,7 +20,7 @@ final class StaffAuthController extends Controller
 
     public function login(StaffLoginRequest $request): JsonResponse
     {
-        return $this->respond($request, $this->authentication->login($request, $request->string('username')->toString(), $request->string('password')->toString()));
+        return $this->respond($request, $this->authentication->login($request, $request->identifier(), $request->string('password')->toString()));
     }
 
     public function enroll(Request $request): JsonResponse

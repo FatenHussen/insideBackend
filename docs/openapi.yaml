@@ -1914,6 +1914,1375 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  # --- D2/D3 operations behind delivery-phase gates (generated from the route table) ---
+  /api/v1/admin/audit-logs:
+    get:
+      operationId: api.v1.admin.audit-logs.index
+      summary: Admin audit logs index
+      tags: [Audit]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [audit.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/audit-logs/export:
+    get:
+      operationId: api.v1.admin.audit-logs.export
+      summary: Admin audit logs export
+      tags: [Audit]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [audit.view, audit.export]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/login:
+    post:
+      operationId: api.v1.admin.auth.login
+      summary: Admin auth login
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/logout:
+    post:
+      operationId: api.v1.admin.auth.logout
+      summary: Admin auth logout
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/me:
+    get:
+      operationId: api.v1.admin.auth.me
+      summary: Admin auth me
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/mfa/confirm:
+    post:
+      operationId: api.v1.admin.auth.mfa.confirm
+      summary: Admin auth mfa confirm
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/mfa/enroll:
+    post:
+      operationId: api.v1.admin.auth.mfa.enroll
+      summary: Admin auth mfa enroll
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/mfa/verify:
+    post:
+      operationId: api.v1.admin.auth.mfa.verify
+      summary: Admin auth mfa verify
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/password/change:
+    post:
+      operationId: api.v1.admin.auth.password.change
+      summary: Admin auth password change
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/customers:
+    get:
+      operationId: api.v1.admin.customers.index
+      summary: Admin customers index
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: [customers.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/customers/{customer}:
+    get:
+      operationId: api.v1.admin.customers.show
+      summary: Admin customers show
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: [customers.view]
+      parameters:
+        - {name: customer, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/customers/{customer}/phone/reveal:
+    post:
+      operationId: api.v1.admin.customers.phone.reveal
+      summary: Admin customers phone reveal
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: [customers.view, sensitive_data.reveal]
+      parameters:
+        - {name: customer, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/customers/{customer}/reactivate:
+    post:
+      operationId: api.v1.admin.customers.reactivate
+      summary: Admin customers reactivate
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: [customers.reactivate]
+      parameters:
+        - {name: customer, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/customers/{customer}/suspend:
+    post:
+      operationId: api.v1.admin.customers.suspend
+      summary: Admin customers suspend
+      tags: [Identity]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: [customers.suspend]
+      parameters:
+        - {name: customer, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/dashboard/capabilities:
+    get:
+      operationId: api.v1.admin.dashboard.capabilities
+      summary: Admin dashboard capabilities
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/dashboard/overview:
+    get:
+      operationId: api.v1.admin.dashboard.overview
+      summary: Admin dashboard overview
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/disclaimers:
+    get:
+      operationId: api.v1.admin.investments.disclaimers.index
+      summary: Admin investments disclaimers index
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investment_disclaimer.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.investments.disclaimers.store
+      summary: Admin investments disclaimers store
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investment_disclaimer.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/interests:
+    get:
+      operationId: api.v1.admin.investments.interests.index
+      summary: Admin investments interests index
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investment_interests.export]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/interests/export:
+    get:
+      operationId: api.v1.admin.investments.interests.export
+      summary: Admin investments interests export
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investment_interests.export]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/interests/{interest}/reveal-phone:
+    post:
+      operationId: api.v1.admin.investments.interests.reveal-phone
+      summary: Admin investments interests reveal phone
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investment_interests.export, sensitive_data.reveal]
+      parameters:
+        - {name: interest, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/opportunities:
+    get:
+      operationId: api.v1.admin.investments.opportunities.index
+      summary: Admin investments opportunities index
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.investments.opportunities.store
+      summary: Admin investments opportunities store
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/opportunities/{opportunity}:
+    get:
+      operationId: api.v1.admin.investments.opportunities.show
+      summary: Admin investments opportunities show
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.investments.opportunities.update
+      summary: Admin investments opportunities update
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/opportunities/{opportunity}/files:
+    post:
+      operationId: api.v1.admin.investments.opportunities.files.store
+      summary: Admin investments opportunities files store
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/opportunities/{opportunity}/files/{file}:
+    get:
+      operationId: api.v1.admin.investments.opportunities.files.show
+      summary: Admin investments opportunities files show
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: file, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.investments.opportunities.files.destroy
+      summary: Admin investments opportunities files destroy
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: file, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/opportunities/{opportunity}/publish:
+    post:
+      operationId: api.v1.admin.investments.opportunities.publish
+      summary: Admin investments opportunities publish
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects:
+    get:
+      operationId: api.v1.admin.investments.projects.index
+      summary: Admin investments projects index
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.investments.projects.store
+      summary: Admin investments projects store
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}:
+    get:
+      operationId: api.v1.admin.investments.projects.show
+      summary: Admin investments projects show
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.investments.projects.update
+      summary: Admin investments projects update
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}/media:
+    post:
+      operationId: api.v1.admin.investments.projects.media.store
+      summary: Admin investments projects media store
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}/media/{media}:
+    get:
+      operationId: api.v1.admin.investments.projects.media.show
+      summary: Admin investments projects media show
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.view]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: media, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.investments.projects.media.destroy
+      summary: Admin investments projects media destroy
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: media, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}/publish:
+    post:
+      operationId: api.v1.admin.investments.projects.publish
+      summary: Admin investments projects publish
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/reviews:
+    get:
+      operationId: api.v1.admin.investments.reviews.index
+      summary: Admin investments reviews index
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/reviews/{task}:
+    get:
+      operationId: api.v1.admin.investments.reviews.show
+      summary: Admin investments reviews show
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/reviews/{task}/claim:
+    post:
+      operationId: api.v1.admin.investments.reviews.claim
+      summary: Admin investments reviews claim
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/reviews/{task}/decision:
+    post:
+      operationId: api.v1.admin.investments.reviews.decision
+      summary: Admin investments reviews decision
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/reviews/{task}/release:
+    post:
+      operationId: api.v1.admin.investments.reviews.release
+      summary: Admin investments reviews release
+      tags: [Investments]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/capability-documents/{capabilityDocument}:
+    get:
+      operationId: api.v1.admin.organizations.capability-documents.show
+      summary: Admin organizations capability documents show
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.capabilities.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/capability-requests:
+    get:
+      operationId: api.v1.admin.organizations.capability-requests.index
+      summary: Admin organizations capability requests index
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.capabilities.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/capability-requests/{capabilityRequest}:
+    get:
+      operationId: api.v1.admin.organizations.capability-requests.show
+      summary: Admin organizations capability requests show
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.capabilities.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/capability-requests/{capabilityRequest}/decision:
+    post:
+      operationId: api.v1.admin.organizations.capability-requests.decision
+      summary: Admin organizations capability requests decision
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.capabilities.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/document-requirements:
+    get:
+      operationId: api.v1.admin.organizations.document-requirements.index
+      summary: Admin organizations document requirements index
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.capabilities.review]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.organizations.document-requirements.store
+      summary: Admin organizations document requirements store
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/document-requirements/{requirement}:
+    patch:
+      operationId: api.v1.admin.organizations.document-requirements.update
+      summary: Admin organizations document requirements update
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [organizations.manage]
+      parameters:
+        - {name: requirement, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/verifications/{verification}:
+    get:
+      operationId: api.v1.admin.organizations.verifications.show
+      summary: Admin organizations verifications show
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.review]
+      parameters:
+        - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}:
+    get:
+      operationId: api.v1.admin.organizations.show
+      summary: Admin organizations show
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.view]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}/reactivate:
+    post:
+      operationId: api.v1.admin.organizations.reactivate
+      summary: Admin organizations reactivate
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.manage]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}/suspend:
+    post:
+      operationId: api.v1.admin.organizations.suspend
+      summary: Admin organizations suspend
+      tags: [Organizations]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.manage]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/permissions:
+    get:
+      operationId: api.v1.admin.permissions.index
+      summary: Admin permissions index
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/roles:
+    get:
+      operationId: api.v1.admin.roles.index
+      summary: Admin roles index
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.roles.store
+      summary: Admin roles store
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/roles/{role}:
+    get:
+      operationId: api.v1.admin.roles.show
+      summary: Admin roles show
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: role, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.roles.update
+      summary: Admin roles update
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: role, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.roles.destroy
+      summary: Admin roles destroy
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: role, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/roles/{role}/permissions:
+    put:
+      operationId: api.v1.admin.roles.permissions.assign
+      summary: Admin roles permissions assign
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: role, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/sensitive-access-logs:
+    get:
+      operationId: api.v1.admin.sensitive-access-logs.index
+      summary: Admin sensitive access logs index
+      tags: [Audit]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [audit.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/sensitive-access-logs/export:
+    get:
+      operationId: api.v1.admin.sensitive-access-logs.export
+      summary: Admin sensitive access logs export
+      tags: [Audit]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [audit.view, audit.export]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/settings/authentication:
+    get:
+      operationId: api.v1.admin.settings.authentication.show
+      summary: Admin settings authentication show
+      tags: [Settings]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [settings.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.settings.authentication.update
+      summary: Admin settings authentication update
+      tags: [Settings]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [settings.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/social-publications:
+    get:
+      operationId: api.v1.admin.social-publications.index
+      summary: Admin social publications index
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: [social_publications.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/social-publications/{publication}/publish:
+    post:
+      operationId: api.v1.admin.social-publications.publish
+      summary: Admin social publications publish
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: [social_publications.manage]
+      parameters:
+        - {name: publication, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/social-publications/{publication}/schedule:
+    post:
+      operationId: api.v1.admin.social-publications.schedule
+      summary: Admin social publications schedule
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: [social_publications.manage]
+      parameters:
+        - {name: publication, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff:
+    get:
+      operationId: api.v1.admin.staff.index
+      summary: Admin staff index
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.staff.store
+      summary: Admin staff store
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}:
+    get:
+      operationId: api.v1.admin.staff.show
+      summary: Admin staff show
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.staff.update
+      summary: Admin staff update
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/mfa/reset:
+    post:
+      operationId: api.v1.admin.staff.mfa.reset
+      summary: Admin staff mfa reset
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/reactivate:
+    post:
+      operationId: api.v1.admin.staff.reactivate
+      summary: Admin staff reactivate
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/roles:
+    put:
+      operationId: api.v1.admin.staff.roles.assign
+      summary: Admin staff roles assign
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/sessions/revoke:
+    post:
+      operationId: api.v1.admin.staff.sessions.revoke
+      summary: Admin staff sessions revoke
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/suspend:
+    post:
+      operationId: api.v1.admin.staff.suspend
+      summary: Admin staff suspend
+      tags: [AccessControl]
+      security: [{StaffSession: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/account/deletion/confirm:
+    post:
+      operationId: api.v1.mobile.account.deletion.confirm
+      summary: Mobile account deletion confirm
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/account/deletion/request:
+    post:
+      operationId: api.v1.mobile.account.deletion.request
+      summary: Mobile account deletion request
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/devices:
+    get:
+      operationId: api.v1.mobile.auth.devices.index
+      summary: Mobile auth devices index
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/devices/{id}:
+    delete:
+      operationId: api.v1.mobile.auth.devices.destroy
+      summary: Mobile auth devices destroy
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/logout:
+    post:
+      operationId: api.v1.mobile.auth.logout
+      summary: Mobile auth logout
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/me:
+    get:
+      operationId: api.v1.mobile.auth.me
+      summary: Mobile auth me
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/otp/request:
+    post:
+      operationId: api.v1.mobile.auth.otp.request
+      summary: Mobile auth otp request
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/otp/verify:
+    post:
+      operationId: api.v1.mobile.auth.otp.verify
+      summary: Mobile auth otp verify
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities:
+    get:
+      operationId: api.v1.mobile.investments.company.opportunities.index
+      summary: Mobile investments company opportunities index
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.investments.company.opportunities.store
+      summary: Mobile investments company opportunities store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}:
+    get:
+      operationId: api.v1.mobile.investments.company.opportunities.show
+      summary: Mobile investments company opportunities show
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.mobile.investments.company.opportunities.update
+      summary: Mobile investments company opportunities update
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}/files:
+    post:
+      operationId: api.v1.mobile.investments.company.opportunities.files.store
+      summary: Mobile investments company opportunities files store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}/files/{file}:
+    get:
+      operationId: api.v1.mobile.investments.company.opportunities.files.show
+      summary: Mobile investments company opportunities files show
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: file, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.investments.company.opportunities.files.destroy
+      summary: Mobile investments company opportunities files destroy
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: file, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}/submit:
+    post:
+      operationId: api.v1.mobile.investments.company.opportunities.submit
+      summary: Mobile investments company opportunities submit
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects:
+    get:
+      operationId: api.v1.mobile.investments.developer.projects.index
+      summary: Mobile investments developer projects index
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.investments.developer.projects.store
+      summary: Mobile investments developer projects store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}:
+    get:
+      operationId: api.v1.mobile.investments.developer.projects.show
+      summary: Mobile investments developer projects show
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.mobile.investments.developer.projects.update
+      summary: Mobile investments developer projects update
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}/media:
+    post:
+      operationId: api.v1.mobile.investments.developer.projects.media.store
+      summary: Mobile investments developer projects media store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}/media/{media}:
+    get:
+      operationId: api.v1.mobile.investments.developer.projects.media.show
+      summary: Mobile investments developer projects media show
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: media, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.investments.developer.projects.media.destroy
+      summary: Mobile investments developer projects media destroy
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: media, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}/progress-updates:
+    post:
+      operationId: api.v1.mobile.investments.developer.projects.progress-updates.store
+      summary: Mobile investments developer projects progress updates store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}/submit:
+    post:
+      operationId: api.v1.mobile.investments.developer.projects.submit
+      summary: Mobile investments developer projects submit
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/interests:
+    get:
+      operationId: api.v1.mobile.investments.interests.index
+      summary: Mobile investments interests index
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/opportunities/{opportunity}/interest:
+    post:
+      operationId: api.v1.mobile.investments.opportunities.interest.store
+      summary: Mobile investments opportunities interest store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    get:
+      operationId: api.v1.mobile.investments.opportunities.interest.show
+      summary: Mobile investments opportunities interest show
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/capabilities:
+    get:
+      operationId: api.v1.mobile.organizations.capabilities.index
+      summary: Mobile organizations capabilities index
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.organizations.capabilities.store
+      summary: Mobile organizations capabilities store
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/capabilities/{type}/documents:
+    post:
+      operationId: api.v1.mobile.organizations.capabilities.documents.store
+      summary: Mobile organizations capabilities documents store
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: type, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/capabilities/{type}/submit:
+    post:
+      operationId: api.v1.mobile.organizations.capabilities.submit
+      summary: Mobile organizations capabilities submit
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: type, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/profile:
+    get:
+      operationId: api.v1.mobile.profile.show
+      summary: Mobile profile show
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.mobile.profile.update
+      summary: Mobile profile update
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/profile/image:
+    get:
+      operationId: api.v1.mobile.profile.image
+      summary: Mobile profile image
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/profile/phone/confirm-change:
+    post:
+      operationId: api.v1.mobile.profile.phone.confirm-change
+      summary: Mobile profile phone confirm change
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/profile/phone/request-change:
+    post:
+      operationId: api.v1.mobile.profile.phone.request-change
+      summary: Mobile profile phone request change
+      tags: [Identity]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/social-publications:
+    get:
+      operationId: api.v1.mobile.social-publications.index
+      summary: Mobile social publications index
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.social-publications.store
+      summary: Mobile social publications store
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/social-publications/{publication}/cancel:
+    post:
+      operationId: api.v1.mobile.social-publications.cancel
+      summary: Mobile social publications cancel
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-08, FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.social_publication)"
+      x-required-permissions: []
+      parameters:
+        - {name: publication, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/disclaimer:
+    get:
+      operationId: api.v1.public.investments.disclaimer
+      summary: Public investments disclaimer
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/opportunities:
+    get:
+      operationId: api.v1.public.investments.opportunities.index
+      summary: Public investments opportunities index
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/opportunities/{opportunity}:
+    get:
+      operationId: api.v1.public.investments.opportunities.show
+      summary: Public investments opportunities show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/opportunities/{opportunity}/files/{file}:
+    get:
+      operationId: api.v1.public.investments.opportunities.files.show
+      summary: Public investments opportunities files show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: file, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/projects:
+    get:
+      operationId: api.v1.public.investments.projects.index
+      summary: Public investments projects index
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/projects/{project}:
+    get:
+      operationId: api.v1.public.investments.projects.show
+      summary: Public investments projects show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/projects/{project}/media/{media}:
+    get:
+      operationId: api.v1.public.investments.projects.media.show
+      summary: Public investments projects media show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: media, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/legal-documents:
+    get:
+      operationId: api.v1.public.legal-documents
+      summary: Public legal documents
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/organizations/{organization}/logo:
+    get:
+      operationId: api.v1.public.organizations.logo
+      summary: Public organizations logo
+      tags: [Organizations]
+      security: []
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}

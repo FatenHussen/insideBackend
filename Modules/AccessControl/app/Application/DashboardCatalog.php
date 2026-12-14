@@ -14,7 +14,7 @@ namespace Modules\AccessControl\Application;
 final class DashboardCatalog
 {
     /**
-     * @return array<string, array{label: string, module: string, view: list<string>, actions: array<string, list<string>>}>
+     * @return array<string, array{label: string, module: string, view: list<string>, actions: array<string, list<string>>, feature?: string}>
      */
     public static function sections(): array
     {
@@ -200,12 +200,14 @@ final class DashboardCatalog
             'social_publications' => [
                 'label' => 'Social publication requests',
                 'module' => 'Subscriptions',
+                'feature' => 'social_publication',
                 'view' => ['social_publications.manage'],
                 'actions' => ['manage' => ['social_publications.manage']],
             ],
             'investments' => [
                 'label' => 'Projects and investment opportunities',
                 'module' => 'Investments',
+                'feature' => 'investments',
                 'view' => ['investments.view'],
                 'actions' => [
                     'review' => ['investments.review'],

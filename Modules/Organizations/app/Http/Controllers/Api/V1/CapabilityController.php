@@ -81,7 +81,7 @@ final class CapabilityController extends Controller
 
         return [
             'type' => $type,
-            'status' => $capability?->status ?? 'not_requested',
+            'status' => $capability->status ?? 'not_requested',
             'requirements' => DocumentRequirement::query()->where('organization_type', $type)->where('is_active', true)
                 ->orderByDesc('is_required')->orderBy('code')->get()
                 ->map(fn (DocumentRequirement $requirement): array => [

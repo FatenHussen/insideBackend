@@ -208,7 +208,7 @@ final class ProjectPublishing
     private function replaceUnits(Project $project, array $units): void
     {
         ProjectUnit::query()->where('project_id', $project->id)->delete();
-        foreach (array_values($units) as $index => $unit) {
+        foreach ($units as $index => $unit) {
             ProjectUnit::query()->create([
                 'project_id' => $project->id,
                 'details' => $unit['details'],

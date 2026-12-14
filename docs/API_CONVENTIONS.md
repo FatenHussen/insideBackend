@@ -86,6 +86,36 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `ALLOWANCE_EXHAUSTED` | 409 | Featured credit or social quota is insufficient |
 | `UNKNOWN_FEATURE` | 422 | The requested feature is not a package entitlement |
 | `INVALID_QUANTITY` | 422 | A consumed quantity below one |
+| `CAPABILITY_DOCUMENTS_MISSING` | 422 | Organizations: Upload every required document before submitting. |
+| `CAPABILITY_DOCUMENT_TYPE_UNKNOWN` | 422 | Organizations: This document is not required for the selected capability. |
+| `CAPABILITY_NOT_ACTIVE` | 403 | Investments: An active verified account of this type is required. |
+| `CAPABILITY_NOT_EDITABLE` | 409 | Organizations: This capability cannot be changed in its current state. |
+| `CAPABILITY_NOT_REQUESTED` | 409 | Organizations: Request this capability for the organization first. |
+| `CAPABILITY_REQUEST_ALREADY_DECIDED` | 409 | Organizations: This capability request has already been decided. |
+| `COLLECTION_CLOSES_AFTER_INVESTMENT_START` | 422 | Investments: Collection must close on or before the investment start date. |
+| `DISCLAIMER_NOT_PUBLISHED` | 409 | Investments: The investment disclaimer has not been published yet. |
+| `DISCLAIMER_VERSION_MISMATCH` | 422 | Investments: Read and acknowledge the current disclaimer to register interest. |
+| `DOCUMENT_REQUIREMENT_EXISTS` | 409 | Organizations: A requirement with this code already exists for the type. |
+| `FUNDS_RETURN_BEFORE_INVESTMENT_START` | 422 | Investments: The funds return date must be after the investment start date. |
+| `INVALID_MEDIA` | 422 | Investments: The file could not be processed. |
+| `LISTING_ALREADY_REQUESTED` | 409 | Subscriptions: This listing was already selected for publication this month. |
+| `LISTING_NOT_PUBLISHABLE` | 422 | Subscriptions: Only published listings of this office can be selected. |
+| `MEDIA_LIMIT_REACHED` | 422 | Investments: The maximum number of files has been reached. |
+| `MINIMUM_PARTICIPATION_EXCEEDS_COST` | 422 | Investments: The minimum participation cannot exceed the full cost. |
+| `NOT_AN_INSIDE_DRAFT` | 409 | Investments: Only an INSIDE draft can be published directly by INSIDE. |
+| `OPPORTUNITY_CLOSED` | 409 | Investments: Registration of interest for this opportunity has closed. |
+| `OPPORTUNITY_NOT_EDITABLE` | 409 | Investments: This opportunity cannot be changed in its current state. |
+| `ORGANIZATION_SUSPENDED` | 403 | Organizations: The organization account is suspended. |
+| `PROGRESS_DECREASE_NOT_CONFIRMED` | 422 | Investments: The new percentage is lower than the current one; confirm the decrease and give a reason. |
+| `PROGRESS_UPDATE_PENDING` | 409 | Investments: A progress update for this project is already waiting for review. |
+| `PROJECT_INCOMPLETE` | 422 | Investments: The project is missing required information. |
+| `PROJECT_NOT_EDITABLE` | 409 | Investments: This project cannot be changed in its current state. |
+| `PROJECT_NOT_PUBLISHED` | 409 | Investments: Progress can be updated only on a published project. |
+| `PROJECT_UNITS_REQUIRED` | 422 | Investments: Add at least one unit before submitting the project. |
+| `REVIEW_ALREADY_DECIDED` | 409 | Investments: This item has already been decided. |
+| `REVIEW_DECISION_NOT_ALLOWED` | 422 | Investments: A progress update can only be approved or rejected. |
+| `REVIEW_LOCKED_BY_ANOTHER_REVIEWER` | 409 | Investments: Another reviewer is working on this item. |
+| `SOCIAL_PUBLICATION_INVALID_TRANSITION` | 409 | Subscriptions: This publication request cannot change to that state. |
 | `DEAL_NOT_ALLOWED_AT_STAGE` | 409 | Brokerage: a deal can be recorded only at the negotiation stage |
 | `INQUIRY_INVALID_STAGE_TRANSITION` | 409 | Brokerage: skipped, backwards, repeated stage, or closing without a reason |
 | `SERVICE_REQUEST_INVALID_TRANSITION` | 409 | Services: the status move is not allowed from the current status |

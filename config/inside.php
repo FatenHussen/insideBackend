@@ -87,7 +87,7 @@ return [
             'id' => 'M12', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],
         ],
         'Investments' => [
-            'id' => 'M13', 'status' => 'planned', 'phases' => ['D3'],
+            'id' => 'M13', 'status' => 'implemented-gated', 'phases' => ['D3'],
             'requires' => ['Identity', 'Organizations', 'Catalog'],
         ],
         'Notifications' => [

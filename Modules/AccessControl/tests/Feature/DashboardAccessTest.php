@@ -46,6 +46,8 @@ class DashboardAccessTest extends TestCase
 
     public function test_administrator_sees_every_dashboard_section_with_all_actions_enabled(): void
     {
+        // Every delivery phase open, so every catalog section is reachable.
+        config(['inside.features.social_publication' => true, 'inside.features.investments' => true]);
         $this->signIn($this->administrator());
 
         $response = $this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk();
@@ -81,6 +83,20 @@ class DashboardAccessTest extends TestCase
         // The reviewer is denied the personal-number reveal and staff admin.
         $this->assertFalse($sections->has('customers'));
         $this->assertFalse($sections->has('staff'));
+    }
+
+    /** D2/D3 sections appear only once their delivery phase is opened. */
+    public function test_closed_phase_sections_stay_hidden_until_the_gate_opens(): void
+    {
+        $staff = $this->member();
+        $staff->assignRole('reviewer');
+        $this->signIn($staff);
+
+        $keys = fn (): array => collect($this->rows($this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk(), 'data.sections'))->pluck('key')->all();
+        $this->assertNotContains('investments', $keys());
+
+        config(['inside.features.investments' => true]);
+        $this->assertContains('investments', $keys());
     }
 
     public function test_section_actions_are_disabled_when_only_the_read_permission_is_granted(): void

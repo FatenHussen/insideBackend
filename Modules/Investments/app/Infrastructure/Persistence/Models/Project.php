@@ -80,7 +80,11 @@ final class Project extends Model
         return $this->hasMany(ProjectPriceRange::class, 'project_id')->orderBy('currency');
     }
 
-    /** Project media that is not part of a progress update. @return HasMany<ProjectMedia, $this> */
+    /**
+     * Project media that is not part of a progress update.
+     *
+     * @return HasMany<ProjectMedia, $this>
+     */
     public function media(): HasMany
     {
         return $this->hasMany(ProjectMedia::class, 'project_id')->whereNull('progress_update_id')->orderBy('kind')->orderBy('display_order');

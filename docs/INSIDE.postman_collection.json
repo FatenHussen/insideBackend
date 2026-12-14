@@ -221,6 +221,11 @@
       "description": "Existing staff login username."
     },
     {
+      "key": "staff_email",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "staff_password",
       "value": "",
       "type": "string",
@@ -5667,7 +5672,7 @@
     },
     {
       "name": "03 · Staff authentication",
-      "description": "Cookie session + CSRF + mandatory MFA. Bootstrap, log in, then choose enrollment or existing-MFA verification. Keep the cookie jar enabled; calling protected routes before MFA invalidates the pending session.",
+      "description": "Cookie session + CSRF + mandatory MFA. Bootstrap, log in with username or email, then choose enrollment or existing-MFA verification. There is no challenge id or bearer token: the pending MFA challenge and the final staff session both live in the inside_staff_session cookie, so keep the cookie jar enabled (browsers: fetch with credentials: \"include\" and send X-XSRF-TOKEN). Calling protected routes before MFA invalidates the pending session.",
       "auth": {
         "type": "noauth"
       },
@@ -5805,7 +5810,7 @@
                 "login"
               ]
             },
-            "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+            "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
@@ -5890,7 +5895,7 @@
                     "login"
                   ]
                 },
-                "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
@@ -5958,7 +5963,7 @@
                     "login"
                   ]
                 },
-                "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
@@ -6026,7 +6031,7 @@
                     "login"
                   ]
                 },
-                "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
@@ -6094,7 +6099,7 @@
                     "login"
                   ]
                 },
-                "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
@@ -6166,10 +6171,509 @@
                     "login"
                   ]
                 },
-                "description": "Requires existing username/password and the bootstrap cookies/CSRF header. Stores enrollment_required. The 200 response is a five-minute pending session; MFA is still required before protected routes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "description": "Username variant. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"mfa_required\": true,\n    \"enrollment_required\": false,\n    \"expires_in\": 300\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login with staff email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{request_id}}",
+                "description": "Automatically generated correlation UUID."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrf_token}}",
+                "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_email\",\"staff_password\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('Request skipped. Set these variables: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) {",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const payload = pm.response.json();",
+                  "const data = payload ? payload.data : null;",
+                  "pm.test('Operation response fields are correct', () => {",
+                  "pm.expect(data.mfa_required).to.eql(true);",
+                  "pm.expect(data.enrollment_required).to.be.a('boolean');",
+                  "pm.expect(data.expires_in).to.eql(300);",
+                  "});",
+                  "scope.set('enrollment_required', String(data.enrollment_required));",
+                  "scope.set('authenticated_staff_id', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 — Success (illustrative)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"mfa_required\": true,\n    \"enrollment_required\": true,\n    \"expires_in\": 300\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "419 — CSRF_TOKEN_MISMATCH",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Page Expired",
+              "code": 419,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"CSRF_TOKEN_MISMATCH\",\n    \"message\": \"CSRF token mismatch\",\n    \"details\": {},\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "422 — VALIDATION_ERROR",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Validation failed\",\n    \"details\": {\n      \"credentials\": [\n        \"The supplied credentials are invalid.\"\n      ]\n    },\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "422 — VALIDATION_ERROR (username and email both sent)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"username\": \"{{staff_username}}\",\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Validation failed\",\n    \"details\": {\n      \"username\": [\n        \"The username field prohibits email from being present.\"\n      ]\n    },\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "429 — RATE_LIMITED",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "X-Request-ID",
+                  "value": "6a54a72e-845b-4e90-880a-d9bd4b275441"
+                },
+                {
+                  "key": "Cache-Control",
+                  "value": "no-store"
+                },
+                {
+                  "key": "Retry-After",
+                  "value": "60"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"RATE_LIMITED\",\n    \"message\": \"Too many requests\",\n    \"details\": {},\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "200 — Existing MFA enrollment",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-XSRF-TOKEN",
+                    "value": "{{csrf_token}}",
+                    "description": "Decoded latest XSRF-TOKEN cookie, refreshed automatically."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "Email variant — the form the dashboard login uses. The account is identified by exactly one of `username` or `email` (email is matched case-insensitively against staff_users.email); sending both, or neither, is a 422. Requires the bootstrap cookies/CSRF header. The 200 response carries only {mfa_required, enrollment_required, expires_in}: there is no challenge id and no staff object — the pending MFA challenge is the session itself, held in the inside_staff_session cookie for five minutes. Next: if enrollment_required is true call mfa/enroll then mfa/confirm {code}; otherwise call mfa/verify {code | recovery_code}. Both return {staff:{...}}. Protected routes stay closed until MFA completes. Clears the prior authenticated_staff_id. Login rotates session and CSRF cookies automatically.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{staff_email}}\",\n  \"password\": \"{{staff_password}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

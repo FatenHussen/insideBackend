@@ -44,7 +44,10 @@ final class StaffAuthentication
                 }
             }
 
-            $staff = StaffUser::where('username', $username)->lockForUpdate()->first();
+            // The identifier is a username or an email address; both are unique.
+            $staff = StaffUser::query()
+                ->when(str_contains($username, '@'), fn ($query) => $query->whereRaw('lower(email) = ?', [$username]), fn ($query) => $query->where('username', $username))
+                ->lockForUpdate()->first();
             $passwordHash = $staff->password ?? Hash::make(bin2hex(random_bytes(32)));
             $valid = Hash::check($password, $passwordHash) && $staff?->status === 'active';
             if (! $valid) {

@@ -119,8 +119,8 @@ final class DeveloperProjectController extends Controller
     {
         $record = $this->owned($request, $project);
         $data = $request->validated();
-        /** @var list<\Illuminate\Http\UploadedFile> $images */
-        $images = array_values($request->file('images', []));
+        $files = $request->file('images', []);
+        $images = array_values(is_array($files) ? $files : [$files]);
 
         $this->progress->submit($record, $this->customer($request), (int) $data['percentage'], $data['note'],
             (bool) ($data['confirm_decrease'] ?? false), $data['decrease_reason'] ?? null, $images);

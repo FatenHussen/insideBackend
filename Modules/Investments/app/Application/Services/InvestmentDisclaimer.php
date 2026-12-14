@@ -34,7 +34,7 @@ final class InvestmentDisclaimer
         return DB::transaction(function () use ($staff, $bodyAr, $bodyEn): DisclaimerVersion {
             $latest = DisclaimerVersion::query()->orderByDesc('version_number')->lockForUpdate()->first();
             $version = DisclaimerVersion::query()->create([
-                'version_number' => ($latest?->version_number ?? 0) + 1,
+                'version_number' => ($latest->version_number ?? 0) + 1,
                 'body_ar' => $bodyAr,
                 'body_en' => $bodyEn,
                 'published_by' => $staff->id,

@@ -29,6 +29,10 @@ final class DashboardCapabilities
         $sections = [];
 
         foreach (DashboardCatalog::sections() as $key => $section) {
+            // A section of a delivery phase that is still closed stays hidden.
+            if (isset($section['feature']) && ! config('inside.features.'.$section['feature'])) {
+                continue;
+            }
             if (! $this->holdsAny($granted, $section['view'])) {
                 continue;
             }

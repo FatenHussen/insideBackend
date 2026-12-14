@@ -57,7 +57,7 @@ final class ProjectResource extends JsonResource
             'description' => $project->description,
             'location' => [
                 'region' => $region === null ? null : ['id' => $region->id, 'name' => ['ar' => $region->name_ar, 'en' => $region->name_en]],
-                'neighborhood' => $neighborhood === null ? null : ['id' => $neighborhood->id, 'name' => ['ar' => $neighborhood->name_ar, 'en' => $neighborhood->name_en]],
+                'neighborhood' => $neighborhood === null ? null : ['id' => $neighborhood->id, 'name' => ['ar' => $neighborhood->getAttribute('name_ar'), 'en' => $neighborhood->getAttribute('name_en')]],
                 'address_line' => $project->address_line,
             ],
             'current_status_note' => $project->current_status_note,
@@ -132,7 +132,7 @@ final class ProjectResource extends JsonResource
     }
 
     /**
-     * @param  list<ProjectMedia>  $media
+     * @param  array<int, ProjectMedia>  $media
      * @return list<array{id: string, mime_type: string, url: string}>
      */
     private function mediaList(Project $project, array $media): array
@@ -145,11 +145,11 @@ final class ProjectResource extends JsonResource
             default => 'api.v1.public.investments.projects.media.show',
         };
 
-        return array_map(fn (ProjectMedia $item): array => [
+        return array_values(array_map(fn (ProjectMedia $item): array => [
             'id' => $item->id,
             'mime_type' => $item->mime_type,
             'url' => route($route, ['project' => $project->id, 'media' => $item->id]),
-        ], $media);
+        ], $media));
     }
 
     /**
