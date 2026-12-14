@@ -5,9 +5,8 @@ namespace Modules\Identity\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Staff password step. The account is identified by its username or by its
- * email address (the dashboard's login form asks for the email); both are
- * unique on staff_users. Exactly one of the two is accepted per request.
+ * Staff password step. "login" is the account's username or its email
+ * address; both are unique on staff_users and matched case-insensitively.
  */
 class StaffLoginRequest extends FormRequest
 {
@@ -17,8 +16,7 @@ class StaffLoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'username' => ['required_without:email', 'prohibits:email', 'string', 'max:100', 'regex:/^[a-zA-Z0-9_.-]+$/'],
-            'email' => ['required_without:username', 'string', 'email', 'max:255'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:1024'],
         ];
     }
@@ -28,9 +26,9 @@ class StaffLoginRequest extends FormRequest
         return true;
     }
 
-    /** The submitted identifier, lower-cased, whichever field carried it. */
+    /** The submitted username or email, trimmed and lower-cased. */
     public function identifier(): string
     {
-        return strtolower($this->filled('username') ? $this->string('username')->toString() : $this->string('email')->toString());
+        return strtolower(trim($this->string('login')->toString()));
     }
 }

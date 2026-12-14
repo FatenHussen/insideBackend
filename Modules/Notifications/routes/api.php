@@ -19,14 +19,14 @@ Route::prefix('mobile/notifications')->name('mobile.notifications.')->middleware
     Route::delete('devices', [InboxController::class, 'unregisterDevice'])->name('devices.destroy');
 });
 
-Route::prefix('admin/notifications')->name('admin.notifications.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/notifications')->name('admin.notifications.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [InboxController::class, 'staffIndex'])->name('index');
     Route::get('counters', [InboxController::class, 'staffCounters'])->name('counters');
     Route::post('read-all', [InboxController::class, 'staffReadAll'])->name('read-all');
     Route::post('{notification}/read', [InboxController::class, 'staffRead'])->whereUuid('notification')->name('read');
 });
 
-Route::prefix('admin/campaigns')->name('admin.campaigns.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/campaigns')->name('admin.campaigns.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [CampaignController::class, 'index'])->middleware('permission:campaigns.view,staff')->name('index');
     Route::post('', [CampaignController::class, 'store'])->middleware('permission:campaigns.manage,staff')->name('store');
     Route::post('preview', [CampaignController::class, 'preview'])->middleware('permission:campaigns.manage,staff')->name('preview');

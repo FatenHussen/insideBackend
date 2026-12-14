@@ -14,7 +14,8 @@ class RouteServiceProvider extends ServiceProvider
                 ->prefix('api/v1')
                 ->name('api.v1.')
                 ->group(module_path('Identity', 'routes/api.php'));
-            Route::middleware('web')
+            // Staff routes are stateless: bearer tokens only, no session or CSRF.
+            Route::middleware('api')
                 ->prefix('api/v1')->name('api.v1.')
                 ->group(module_path('Identity', 'routes/staff.php'));
         });

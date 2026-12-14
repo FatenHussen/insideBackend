@@ -1,6 +1,6 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-02
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-14
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
 
@@ -9,7 +9,7 @@
 ## فهرس المحتويات
 
 1. [نظرة عامة](#1-نظرة-عامة)
-2. [أساسيات الاتصال: الكوكيز، CSRF، CORS](#2-أساسيات-الاتصال)
+2. [أساسيات الاتصال: Bearer token، CORS](#2-أساسيات-الاتصال)
 3. [شكل الاستجابات والأخطاء](#3-شكل-الاستجابات-والأخطاء)
 4. [أشكال الترقيم (Pagination)](#4-أشكال-الترقيم-pagination)
 5. [الصلاحيات والأدوار](#5-الصلاحيات-والأدوار)
@@ -37,8 +37,8 @@
 ## 1. نظرة عامة
 
 - لوحة تحكم **واحدة** لكل الموظفين بكل الأدوار. ما يظهر لكل موظف يُحدَّد من **صلاحياته الفعلية** وليس من اسم الدور، عبر `GET /admin/dashboard/capabilities`.
-- المصادقة **بجلسة كوكي** (stateful session) منفصلة عن جلسات العملاء، وليست Bearer token. أي توكن Sanctum للموبايل **مرفوض** على مسارات `/admin`.
-- كل مسار محمي يتطلب: جلسة موظف نشط + **MFA مكتمل** + الصلاحية الخاصة بالعملية + عدم تجاوز مهلة الخمول.
+- المصادقة **Bearer token** (Laravel Sanctum) بنفس نمط تطبيق الموبايل. لا توجد جلسة كوكي ولا CSRF على `/admin`. توكن الموبايل (توكن عميل) **مرفوض** على مسارات `/admin`، وتوكن الموظف مرفوض على مسارات الموبايل.
+- كل مسار محمي يتطلب: توكن وصول (access token) بقدرة `staff` لموظف نشط أكمل **MFA** + الصلاحية الخاصة بالعملية + عدم تجاوز مهلة الخمول ولا مدة صلاحية التوكن.
 - كل الطوابع الزمنية بصيغة ISO-8601 بتوقيت **UTC**.
 - كل المعرّفات `UUID`. أي معرّف في المسار ليس UUID صالحاً يعطي `404`.
 
@@ -50,60 +50,63 @@
 
 ## 2. أساسيات الاتصال
 
-### 2.1 الكوكيز والجلسة
+### 2.1 التوكنات
 
-| العنصر | القيمة |
-| --- | --- |
-| كوكي الجلسة | `inside_staff_session` (HttpOnly) — مستقل عن جلسة العملاء |
-| كوكي CSRF | `XSRF-TOKEN` (قابل للقراءة من JS) |
-| مهلة الخمول | `staff_session_inactivity_seconds` من الإعدادات (افتراضي **1800 ث**). أي طلب بعد تجاوزها يعيد `401` ويُبطل الجلسة |
-| مهلة خطوة كلمة المرور قبل MFA | **300 ث** (`expires_in` في استجابة login) |
+| التوكن | من أين | القدرة (ability) | المدة | يُقبل على |
+| --- | --- | --- | --- | --- |
+| **challenge_token** | `POST /auth/login` | `mfa:pending` فقط | **300 ث** | `/auth/mfa/enroll`، `/auth/mfa/confirm`، `/auth/mfa/verify` فقط |
+| **token** (access token) | `/auth/mfa/confirm` أو `/auth/mfa/verify` | `staff` فقط | **12 ساعة** (`expires_at`) + خروج بعد **30 دقيقة** بلا نشاط | كل مسارات `/admin` المحمية |
 
-### 2.2 CSRF — إلزامي لكل طلب غير GET
+- أرسل التوكن في كل طلب: `Authorization: Bearer <token>`.
+- لا توجد كوكيز ولا CSRF: لا تطلب `/sanctum/csrf-cookie` (غير موجود، يعيد 404)، ولا ترسل `X-XSRF-TOKEN`، ولا تستخدم `withCredentials` / `credentials: 'include'`.
+- مهلة الخمول = `staff_session_inactivity_seconds` من الإعدادات (افتراضي **1800 ث**). كل طلب ناجح يجدّد النشاط. تجاوزها، أو تجاوز `expires_at`، يحذف التوكن ويعيد `401` بكود **`TOKEN_EXPIRED`**.
+- التوكن يُحذف أيضاً عند: تسجيل الخروج (التوكن الحالي فقط)، تغيير كلمة المرور (كل توكنات الموظف)، إيقاف الموظف، إلغاء جلساته، إعادة تعيين MFA، تغيير أدواره أو صلاحيات دوره. بعدها أي طلب يعيد `401 UNAUTHENTICATED`.
+- خزّن التوكن في الذاكرة (store) و/أو `sessionStorage`. لا تضعه في رابط ولا في سجلات.
 
-1. قبل أول طلب (وقبل login): `GET /sanctum/csrf-cookie` ← `204`، ويضع `XSRF-TOKEN` و `inside_staff_session`.
-2. أرسل قيمة الكوكي `XSRF-TOKEN` (بعد `decodeURIComponent`) في الهيدر `X-XSRF-TOKEN` مع كل `POST/PUT/PATCH/DELETE`.
-3. التوكن **يتجدد** بعد: نجاح MFA، تسجيل الخروج، تغيير كلمة المرور. axios يقرأ الكوكي تلقائياً في كل طلب، فلا تخزّن القيمة يدوياً.
-4. عدم التطابق ← `419 CSRF_TOKEN_MISMATCH`.
-
-### 2.3 الهيدرات
+### 2.2 الهيدرات
 
 | الهيدر | متى | ملاحظة |
 | --- | --- | --- |
 | `Accept: application/json` | دائماً | |
+| `Authorization: Bearer <token>` | كل طلب بعد login | challenge_token لمسارات MFA، و access token لما عداها |
 | `Content-Type: application/json` | الطلبات ذات الجسم | |
-| `X-XSRF-TOKEN` | كل طلب غير GET | |
 | `X-Request-ID` | اختياري | UUID للتتبع؛ يُعاد في الاستجابة وفي `meta.request_id`. احتفظ به عند الإبلاغ عن مشكلة |
+| `X-Requested-With` | اختياري | مسموح في CORS لأن axios يرسله |
 
-### 2.4 CORS
+### 2.3 CORS
 
-- الأصول المسموحة من `CORS_ALLOWED_ORIGINS` (محلياً `http://localhost:5173` و `http://127.0.0.1:5173`).
-- `supports_credentials: true` ← يجب `withCredentials: true` (axios) أو `credentials: 'include'` (fetch).
+- الأصول المسموحة من `CORS_ALLOWED_ORIGINS` (محلياً `http://localhost:5173` و `http://127.0.0.1:5173`؛ إنتاجاً `https://admin.insidesy.com`).
+- `supports_credentials: false` ← **لا** تستخدم `withCredentials` أو `credentials: 'include'`؛ المتصفح سيرفض الاستجابة إن فعلت.
+- الهيدرات المسموحة: `Accept`, `Authorization`, `Content-Type`, `X-Request-ID`, `X-Requested-With`.
 - الهيدرات المكشوفة للمتصفح: `X-Request-ID` **فقط** (انظر [ملحق ج](#ملحق-ج-ملاحظات-وقيود-معروفة)).
 
-### 2.5 إعداد axios مقترح
+### 2.4 إعداد axios مقترح
 
 ```javascript
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000/api/v1/admin',
-  withCredentials: true,
-  withXSRFToken: true,            // axios >= 1.6
-  xsrfCookieName: 'XSRF-TOKEN',
-  xsrfHeaderName: 'X-XSRF-TOKEN',
+  baseURL: 'https://api.insidesy.com/api/v1/admin',
   headers: { Accept: 'application/json' },
 });
 
-export const bootstrapCsrf = () =>
-  axios.get('http://127.0.0.1:8000/sanctum/csrf-cookie', { withCredentials: true });
+let accessToken = null;      // يُضبط بعد MFA
+let challengeToken = null;   // يُضبط بعد login (5 دقائق)
+
+api.interceptors.request.use((config) => {
+  const isMfaStep = config.url?.startsWith('/auth/mfa/');
+  const token = isMfaStep ? challengeToken : accessToken;
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     const code = error.response?.data?.error?.code;
-    if (code === 'UNAUTHENTICATED') { /* توجيه لصفحة الدخول */ }
-    if (code === 'CSRF_TOKEN_MISMATCH') { /* bootstrapCsrf() ثم أعد المحاولة مرة واحدة */ }
+    if (code === 'TOKEN_EXPIRED' || code === 'UNAUTHENTICATED') {
+      accessToken = null;    /* ثم توجيه لصفحة الدخول */
+    }
     return Promise.reject(error);
   },
 );
@@ -142,12 +145,12 @@ api.interceptors.response.use(
 | HTTP | `error.code` | المعنى في اللوحة |
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` | طلب غير صالح |
-| 401 | `UNAUTHENTICATED` | لا جلسة / انتهت / MFA غير مكتمل / الحساب موقوف / تغيّرت بيانات الدخول ← أعد التوجيه لتسجيل الدخول |
+| 401 | `UNAUTHENTICATED` | لا توكن / توكن ملغى أو غير صالح / challenge_token بدل access token / الحساب موقوف ← أعد التوجيه لتسجيل الدخول |
+| 401 | `TOKEN_EXPIRED` | انتهت صلاحية التوكن (12 ساعة) أو تجاوز مهلة الخمول (30 دقيقة)، أو انتهى challenge_token (5 دقائق) ← سجّل الدخول من جديد |
 | 403 | `FORBIDDEN` | لا تملك الصلاحية، أو قيد الهرمية (لا تدير من يملك صلاحيات أكثر منك، ولا تدير نفسك) |
 | 404 | `NOT_FOUND` | السجل غير موجود أو المعرّف ليس UUID |
 | 405 | `METHOD_NOT_ALLOWED` | |
 | 409 | `HTTP_ERROR` أو كود عمل | تعارض حالة (مثلاً إيقاف عميل موقوف أصلاً) |
-| 419 | `CSRF_TOKEN_MISMATCH` | جدّد CSRF |
 | 422 | `VALIDATION_ERROR` | `details` = حقل ← مصفوفة رسائل |
 | 429 | `RATE_LIMITED` | قفل مؤقت؛ الهيدر `Retry-After` بالثواني |
 | 503 | `SERVICE_UNAVAILABLE` | |
@@ -306,45 +309,60 @@ api.interceptors.response.use(
 ### 6.0 تدفق الدخول الكامل
 
 ```
-GET  /sanctum/csrf-cookie
-POST /admin/auth/login                 → { mfa_required: true, enrollment_required, expires_in: 300 }
-   ├─ enrollment_required = true  (أول دخول / بعد reset):
-   │    POST /admin/auth/mfa/enroll    → { secret, provisioning_uri }   ← اعرض QR
-   │    POST /admin/auth/mfa/confirm   → { staff, recovery_codes[10] } ← اعرض الرموز مرة واحدة
-   └─ enrollment_required = false:
-        POST /admin/auth/mfa/verify    → { staff }
-GET  /admin/dashboard/capabilities     → ابنِ القائمة
+POST /admin/auth/login  { login, password }
+     → { mfa_required: true, enrollment_required, challenge_token, expires_in: 300 }
+   ├─ enrollment_required = true  (أول دخول / بعد reset):     Authorization: Bearer <challenge_token>
+   │    POST /admin/auth/mfa/enroll           → { secret, provisioning_uri }                         ← اعرض QR
+   │    POST /admin/auth/mfa/confirm { code } → { token, token_type, expires_at, staff, recovery_codes[10] }
+   └─ enrollment_required = false:                             Authorization: Bearer <challenge_token>
+        POST /admin/auth/mfa/verify { code } أو { recovery_code } → { token, token_type, expires_at, staff }
+GET  /admin/dashboard/capabilities                              Authorization: Bearer <token>   → ابنِ القائمة
 ```
 
-كل استجابات `admin/auth` ترسل `Cache-Control: no-store`.
+- عند نجاح confirm أو verify يُحذف challenge_token ويصدر access token جديد بقدرة `staff`.
+- كل login جديد يلغي أي challenge_token سابق لنفس الموظف.
+- كل استجابات `admin/auth` ترسل `Cache-Control: no-store`.
+- مسارات login و MFA محدودة بـ **30 طلباً في الدقيقة لكل IP** (مجتمعة)، إضافة لقفل الحساب بعد محاولات فاشلة.
 
 ---
 
 ### 6.1 تسجيل الدخول (خطوة كلمة المرور)
 
-`POST /admin/auth/login` · **المصادقة:** لا (CSRF مطلوب)
+`POST /admin/auth/login` · **المصادقة:** لا
 
 | الحقل | النوع | القواعد |
 | --- | --- | --- |
-| `username` | string | مطلوب، ≤100، `^[a-zA-Z0-9_.-]+$` (غير حساس لحالة الأحرف) |
+| `login` | string | مطلوب، ≤255. اسم المستخدم **أو** الإيميل، غير حساس لحالة الأحرف |
 | `password` | string | مطلوب، ≤1024 |
 
 **200**
 
 ```json
-{ "success": true, "data": { "mfa_required": true, "enrollment_required": false, "expires_in": 300 }, "meta": { "request_id": "…" } }
+{
+  "success": true,
+  "data": {
+    "mfa_required": true,
+    "enrollment_required": false,
+    "challenge_token": "9f0c…|Qm3x…",
+    "expires_in": 300
+  },
+  "meta": { "request_id": "…" }
+}
 ```
+
+> لا يوجد access token في هذه الاستجابة. `challenge_token` لا يفتح أي مسار غير مسارات MFA الثلاثة.
 
 | خطأ | السبب |
 | --- | --- |
+| 422 `details.login` | الحقل ناقص |
 | 422 `details.credentials` | بيانات غير صحيحة أو حساب غير نشط (رسالة موحّدة عمداً) |
-| 429 + `Retry-After` | تجاوز `staff_login_attempt_limit` للحساب أو للـ IP؛ القفل `staff_login_lockout_seconds` |
+| 429 + `Retry-After` | تجاوز `staff_login_attempt_limit` للحساب أو للـ IP (القفل `staff_login_lockout_seconds`)، أو تجاوز 30 طلباً/دقيقة |
 
 ---
 
 ### 6.2 بدء تسجيل MFA
 
-`POST /admin/auth/mfa/enroll` · **يتطلب:** خطوة login ناجحة خلال 300 ث · **بلا جسم**
+`POST /admin/auth/mfa/enroll` · **المصادقة:** `Bearer <challenge_token>` (خلال 300 ث من login) · **بلا جسم**
 
 **200**
 
@@ -354,25 +372,29 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 | خطأ | السبب |
 | --- | --- |
-| 401 | لا توجد خطوة login صالحة أو انتهت |
+| 401 `UNAUTHENTICATED` | لا يوجد challenge_token صالح (أو أُرسل access token) |
+| 401 `TOKEN_EXPIRED` | انتهت الـ 300 ث؛ سجّل الدخول من جديد |
 | 403 | الحساب مسجّل MFA مسبقاً (استخدم verify) |
 
 ---
 
 ### 6.3 تأكيد تسجيل MFA
 
-`POST /admin/auth/mfa/confirm`
+`POST /admin/auth/mfa/confirm` · **المصادقة:** `Bearer <challenge_token>`
 
 | الحقل | القواعد |
 | --- | --- |
 | `code` | مطلوب، 6 أرقام (TOTP) |
 | `recovery_code` | ممنوع |
 
-**200** — تنشأ الجلسة الكاملة:
+**200** — يصدر access token:
 
 ```json
 {
   "data": {
+    "token": "a41e…|Zk7p…",
+    "token_type": "Bearer",
+    "expires_at": "2026-12-15T02:00:00+00:00",
     "staff": { "id": "…", "username": "admin", "full_name": "…", "email": "…", "status": "active", "mfa_enrolled": true, "roles": ["admin"], "permissions": ["audit.view", "…"] },
     "recovery_codes": ["9f1c…(32 hex)", "…10 رموز"]
   }
@@ -385,18 +407,18 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 ### 6.4 التحقق من MFA
 
-`POST /admin/auth/mfa/verify` — أرسل **أحدهما فقط**:
+`POST /admin/auth/mfa/verify` · **المصادقة:** `Bearer <challenge_token>` — أرسل **أحدهما فقط**:
 
 | الحقل | القواعد |
 | --- | --- |
 | `code` | 6 أرقام؛ مطلوب إن غاب `recovery_code` |
 | `recovery_code` | 32 حرف hex؛ مطلوب إن غاب `code`. يُستهلك بعد الاستخدام |
 
-**200** ← `{ "staff": StaffProfile }`
+**200** ← `{ "token": "…", "token_type": "Bearer", "expires_at": "…", "staff": StaffProfile }` (بدون `recovery_codes`)
 
 | خطأ | السبب |
 | --- | --- |
-| 401 | خطوة login منتهية |
+| 401 `UNAUTHENTICATED` / `TOKEN_EXPIRED` | challenge_token غير صالح / انتهت الـ 300 ث |
 | 403 | الحساب غير مسجّل MFA |
 | 422 `details.code` | رمز خاطئ أو مستخدم مسبقاً (لا يُقبل نفس رمز TOTP مرتين) |
 | 429 + `Retry-After` | قفل بعد محاولات فاشلة متكررة |
@@ -405,7 +427,7 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 ### 6.5 الموظف الحالي
 
-`GET /admin/auth/me` ← `data` = **StaffProfile** مباشرة:
+`GET /admin/auth/me` · **المصادقة:** `Bearer <token>` ← `data` = **StaffProfile** مباشرة:
 
 ```json
 { "id": "uuid", "username": "jdoe", "full_name": "John Doe", "email": "j@x.io", "status": "active", "mfa_enrolled": true, "roles": ["support"], "permissions": ["customers.view", "…"] }
@@ -413,7 +435,7 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 ### 6.6 تسجيل الخروج
 
-`POST /admin/auth/logout` ← `{ "logged_out": true }` (تُبطل الجلسة ويتجدد CSRF).
+`POST /admin/auth/logout` · **المصادقة:** `Bearer <token>` ← `{ "logged_out": true }`. يحذف **التوكن الحالي فقط**؛ توكنات الأجهزة الأخرى تبقى صالحة.
 
 ### 6.7 تغيير كلمة المرور
 
@@ -427,7 +449,7 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 **200** ← `{ "password_changed": true, "reauthentication_required": true }`
 
-> بعد النجاح تُحذف **كل** جلسات الموظف وتنتهي الجلسة الحالية. وجّه المستخدم لتسجيل الدخول من جديد.
+> بعد النجاح تُحذف **كل** توكنات الموظف بما فيها التوكن الحالي. وجّه المستخدم لتسجيل الدخول من جديد.
 
 أخطاء 422: `current_password` (غير صحيحة)، `password` (مطابقة للحالية أو ضعيفة).
 
@@ -579,7 +601,7 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 - العملية idempotent: إن كان بالحالة المطلوبة أصلاً تُعاد البيانات كما هي.
 - ممنوعة على النفس (403). إيقاف آخر مدير ← 422 `details.staff`.
-- الموظف الموقوف يُرفض في أي طلب تالٍ بـ 401.
+- الإيقاف يحذف كل توكنات الموظف؛ أي طلب تالٍ منه يُرفض بـ 401.
 
 ### 8.6 تعيين الأدوار
 
@@ -596,11 +618,13 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 `POST /admin/staff/{staff}/sessions/revoke` · **الصلاحية:** `staff.sessions.revoke` · **جسم:** `reason`
 
+يحذف كل توكنات الموظف (access tokens و challenge_token المعلّق)؛ يجب عليه تسجيل الدخول من جديد على كل الأجهزة.
+
 ### 8.8 إعادة ضبط MFA
 
 `POST /admin/staff/{staff}/mfa/reset` · **الصلاحية:** `staff.mfa.reset` · **جسم:** `reason`
 
-يمسح السر ورموز الاسترداد؛ عند الدخول التالي يعود `enrollment_required: true`.
+يمسح السر ورموز الاسترداد ويحذف كل توكنات الموظف؛ عند الدخول التالي يعود `enrollment_required: true`.
 
 ---
 
@@ -850,7 +874,7 @@ GET  /admin/dashboard/capabilities     → ابنِ القائمة
 
 - يُرجع **الملف نفسه** (stream) وليس JSON، مع `Cache-Control: no-store` و `X-Content-Type-Options: nosniff`.
 - كل تنزيل يُسجَّل في سجل الوصول الحساس وسجل الإجراءات.
-- في الواجهة: اطلبه بـ `responseType: 'blob'` ثم اعرضه عبر `URL.createObjectURL`. لا تضع الرابط في `<img src>` مباشرة إلا إذا كانت الكوكيز تُرسل لنفس الأصل.
+- في الواجهة: اطلبه بـ `responseType: 'blob'` ثم اعرضه عبر `URL.createObjectURL`. لا تضع الرابط في `<img src>` مباشرة: الطلب يحتاج هيدر `Authorization` ولا يمكن إرساله من وسم `<img>`.
 
 ### 11.6 اتخاذ قرار التوثيق
 
@@ -1468,10 +1492,10 @@ URL.revokeObjectURL(url);
 
 | # | Method | Path (بعد `/api/v1/admin`) | الصلاحية |
 | --- | --- | --- | --- |
-| 1 | POST | `/auth/login` | — (CSRF) |
-| 2 | POST | `/auth/mfa/enroll` | خطوة login |
-| 3 | POST | `/auth/mfa/confirm` | خطوة login |
-| 4 | POST | `/auth/mfa/verify` | خطوة login |
+| 1 | POST | `/auth/login` | — |
+| 2 | POST | `/auth/mfa/enroll` | challenge_token |
+| 3 | POST | `/auth/mfa/confirm` | challenge_token |
+| 4 | POST | `/auth/mfa/verify` | challenge_token |
 | 5 | GET | `/auth/me` | مصادَق |
 | 6 | POST | `/auth/logout` | مصادَق |
 | 7 | POST | `/auth/password/change` | مصادَق |

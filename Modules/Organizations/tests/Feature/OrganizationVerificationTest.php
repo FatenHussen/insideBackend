@@ -141,7 +141,7 @@ class OrganizationVerificationTest extends TestCase
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole('reviewer');
-        $this->actingAs($staff, 'staff')->withSession(['staff.mfa_verified' => true, 'staff.auth_version' => $staff->auth_version, 'staff.last_activity' => now()->timestamp]);
+        $this->actingAsStaff($staff);
 
     }
 }

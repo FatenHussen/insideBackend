@@ -178,7 +178,7 @@ class BannerTest extends TestCase
             $this->deleteJson('/api/v1/admin/banners/'.$banner->id)->assertForbidden();
         }
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->getJson('/api/v1/admin/banners')->assertUnauthorized();
         $this->assertDatabaseHas('content_banners', ['id' => $banner->id, 'title_ar' => $banner->title_ar]);
     }
@@ -187,11 +187,7 @@ class BannerTest extends TestCase
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole($role);
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
 
         return $staff;
     }

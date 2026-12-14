@@ -10,6 +10,7 @@ use Modules\AccessControl\Application\PermissionCatalog;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\AccessControl\Infrastructure\Persistence\Models\Permission;
 use Modules\AccessControl\Infrastructure\Persistence\Models\Role;
+use Modules\Identity\Application\Services\StaffTokens;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Tests\TestCase;
@@ -73,10 +74,7 @@ class StaffAdministrationTest extends TestCase
     public function test_pending_mfa_session_cannot_access_staff_administration(): void
     {
         $staff = $this->administrator();
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->withStaffChallenge($staff);
 
         $this->getJson('/api/v1/admin/staff')->assertUnauthorized();
     }
@@ -111,7 +109,7 @@ class StaffAdministrationTest extends TestCase
 
         $this->assertTrue($target->fresh()->hasRole('reviewer', 'staff'));
         $this->assertSame(2, $target->fresh()->auth_version);
-        $this->assertDatabaseMissing('staff_sessions', ['user_id' => $target->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $target->id]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'staff.roles_assigned', 'target_id' => $target->id]);
     }
 
@@ -179,7 +177,7 @@ class StaffAdministrationTest extends TestCase
 
         $this->postJson("/api/v1/admin/staff/{$target->id}/suspend", ['reason' => 'Investigating access'])
             ->assertOk()->assertJsonPath('data.staff.status', 'suspended');
-        $this->assertDatabaseMissing('staff_sessions', ['user_id' => $target->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $target->id]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'staff.suspended', 'target_id' => $target->id]);
 
         $this->postJson("/api/v1/admin/staff/{$target->id}/reactivate", ['reason' => 'Investigation complete'])
@@ -208,7 +206,7 @@ class StaffAdministrationTest extends TestCase
         $this->assertNull($fresh->last_totp_step);
         $this->assertSame(0, $fresh->mfa_failed_attempts);
         $this->assertSame(2, $fresh->auth_version);
-        $this->assertDatabaseMissing('staff_sessions', ['user_id' => $target->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $target->id]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'staff.mfa_reset', 'target_id' => $target->id]);
     }
 
@@ -227,7 +225,7 @@ class StaffAdministrationTest extends TestCase
 
         $this->assertTrue($target->fresh()->hasPermissionTo('audit.view', 'staff'));
         $this->assertSame(2, $target->fresh()->auth_version);
-        $this->assertDatabaseMissing('staff_sessions', ['user_id' => $target->id]);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $target->id]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'role.permissions_changed', 'target_id' => $role->id]);
     }
 
@@ -356,18 +354,14 @@ class StaffAdministrationTest extends TestCase
 
     private function signIn(StaffUser $staff): void
     {
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
     }
 
+    /** An existing sign-in of the account: an access token and a pending MFA challenge. */
     private function storeSession(StaffUser $staff): void
     {
-        DB::table('staff_sessions')->insert([
-            'id' => (string) Str::uuid(), 'user_id' => $staff->id,
-            'payload' => base64_encode('test session'), 'last_activity' => now()->timestamp,
-        ]);
+        $tokens = app(StaffTokens::class);
+        $tokens->issueAccess($staff);
+        $tokens->issueChallenge($staff);
     }
 }

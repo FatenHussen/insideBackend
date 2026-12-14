@@ -64,7 +64,7 @@
 | --- | --- |
 | الحصول عليه | من `POST /mobile/auth/otp/verify` ← `data.token` |
 | الإرسال | `Authorization: Bearer <token>` |
-| مدة الصلاحية | **لا تنتهي زمنياً** (`sanctum.expiration = null`). تُبطل فقط عند: تسجيل الخروج، إلغاء الجهاز، تسجيل دخول جديد من **نفس** `device_id`، تأكيد حذف الحساب |
+| مدة الصلاحية | **90 يوماً** من تسجيل الدخول (`expires_at` في استجابة التحقق، قابلة للتعديل بـ `CUSTOMER_TOKEN_TTL_DAYS`). بعدها أي طلب محمي يعيد `401 UNAUTHENTICATED` ← سجّل الدخول بـ OTP من جديد. يُبطل التوكن قبل ذلك عند: تسجيل الخروج، إلغاء الجهاز، تسجيل دخول جديد من **نفس** `device_id`، إيقاف الحساب، تأكيد حذف الحساب |
 | التخزين | `flutter_secure_storage` فقط. لا تضعه في `SharedPreferences` ولا في السجلات |
 | الحساب الموقوف | التوكن يبقى صالحاً تقنياً لكن كل مسار `mobile/*` يعيد `403 FORBIDDEN` ← اعرض شاشة "الحساب موقوف" |
 
@@ -383,6 +383,7 @@ await api.dio.post('/mobile/profile', data: form);
   "data": {
     "token": "12|q5x0…",
     "token_type": "Bearer",
+    "expires_at": "2027-03-14T10:00:00+00:00",
     "user": {
       "id": "0f4c1f7e-1f7a-4a7c-9c1a-3f0d1f0d6a11",
       "display_name": "Faten",

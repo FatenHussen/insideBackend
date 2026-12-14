@@ -106,16 +106,16 @@ class AuditCoreTest extends TestCase
         $this->getJson('/api/v1/admin/audit-logs')->assertUnauthorized();
 
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
-        $this->actingAs($staff, 'staff')->withSession($this->fullSession($staff))
+        $this->actingAsStaff($staff)
             ->getJson('/api/v1/admin/audit-logs')->assertForbidden();
 
         $staff->givePermissionTo('audit.view');
-        $this->actingAs($staff, 'staff')->withSession($this->fullSession($staff))
+        $this->actingAsStaff($staff)
             ->getJson('/api/v1/admin/audit-logs?per_page=2')
             ->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.pagination.total', 3);
 
-        $this->actingAs($staff, 'staff')->withSession(['staff.mfa_verified' => false])
+        $this->withStaffChallenge($staff)
             ->getJson('/api/v1/admin/audit-logs')->assertUnauthorized();
     }
 
@@ -127,7 +127,7 @@ class AuditCoreTest extends TestCase
         AuditLog::factory()->create(['event_type' => 'account.created']);
         AuditLog::factory()->create(['event_type' => 'staff.login.success']);
 
-        $this->actingAs($staff, 'staff')->withSession($this->fullSession($staff))
+        $this->actingAsStaff($staff)
             ->getJson('/api/v1/admin/audit-logs?event_type=account.created')
             ->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.event_type', 'account.created');
@@ -142,15 +142,5 @@ class AuditCoreTest extends TestCase
         $this->patchJson('/api/v1/admin/audit-logs/'.$log->id, [])->assertNotFound();
         $this->deleteJson('/api/v1/admin/audit-logs/'.$log->id)->assertNotFound();
         $this->assertDatabaseHas('audit_logs', ['id' => $log->id]);
-    }
-
-    /** @return array<string, bool|int> */
-    private function fullSession(StaffUser $staff): array
-    {
-        return [
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ];
     }
 }

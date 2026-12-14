@@ -10,7 +10,7 @@ use Modules\Audit\Http\Controllers\Api\V1\SensitiveAccessLogController;
  * deletes a log record: INS-ROL-106 §2.2 forbids it even for administrators.
  * An export needs its own audit.export grant in addition to reading.
  */
-Route::middleware(['web', 'staff.auth', 'permission:audit.view,staff'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['staff.auth', 'permission:audit.view,staff'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('audit-logs', AuditLogController::class)->name('audit-logs.index');
     Route::get('audit-logs/export', [AuditExportController::class, 'auditLogs'])
         ->middleware('permission:audit.export,staff')->name('audit-logs.export');

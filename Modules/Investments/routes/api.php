@@ -60,7 +60,7 @@ Route::prefix('mobile/investments')->name('mobile.investments.')->middleware(['f
     });
 });
 
-Route::prefix('admin/investments')->name('admin.investments.')->middleware(['feature:investments', 'web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/investments')->name('admin.investments.')->middleware(['feature:investments', 'staff.auth'])->group(function (): void {
     Route::prefix('reviews')->name('reviews.')->controller(StaffReviewController::class)->middleware('permission:investments.review,staff')->group(function (): void {
         Route::get('', 'index')->name('index');
         Route::get('{task}', 'show')->whereUuid('task')->name('show');

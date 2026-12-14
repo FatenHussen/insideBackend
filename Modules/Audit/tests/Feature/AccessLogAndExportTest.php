@@ -131,10 +131,6 @@ class AccessLogAndExportTest extends TestCase
 
     private function signIn(StaffUser $staff): void
     {
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
     }
 }

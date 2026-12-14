@@ -8,8 +8,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Modules\Identity\Http\Middleware\CustomerAuthenticated;
-use Modules\Identity\Http\Middleware\StaffSessionAuthenticated;
-use Modules\Identity\Http\Middleware\StaffSessionStorage;
+use Modules\Identity\Http\Middleware\StaffTokenAuthenticated;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -20,10 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend([AssignRequestId::class, StaffSessionStorage::class]);
+        $middleware->prepend([AssignRequestId::class]);
         $middleware->redirectGuestsTo(fn (): null => null);
         $middleware->alias([
-            'staff.auth' => StaffSessionAuthenticated::class,
+            'staff.auth' => StaffTokenAuthenticated::class,
             'customer.auth' => CustomerAuthenticated::class,
             'permission' => PermissionMiddleware::class,
             'feature' => EnsureFeatureEnabled::class,

@@ -45,8 +45,10 @@ trait ListingTestHelpers
 
     protected function actingAsCustomer(User $user): void
     {
-        $this->flushSession();
+        $this->withoutToken();
         $this->app['auth']->forgetGuards();
+        // The staff bearer token of an earlier step must not ride along.
+        $this->withoutToken();
         Sanctum::actingAs($user, ['customer']);
     }
 
@@ -55,11 +57,7 @@ trait ListingTestHelpers
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole($role);
         $this->app['auth']->forgetGuards();
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
 
         return $staff;
     }

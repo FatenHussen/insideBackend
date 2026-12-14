@@ -86,7 +86,7 @@ class OpportunityInterestTest extends TestCase
         $url = '/api/v1/mobile/investments/opportunities/'.$id.'/interest';
         $disclaimerId = $this->currentDisclaimerId();
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->app['auth']->forgetGuards();
         $this->postJson($url, ['disclaimer_acknowledged' => true, 'disclaimer_version_id' => $disclaimerId])->assertUnauthorized();
 

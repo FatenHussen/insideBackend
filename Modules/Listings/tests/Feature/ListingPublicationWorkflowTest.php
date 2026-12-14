@@ -194,7 +194,7 @@ class ListingPublicationWorkflowTest extends TestCase
 
         // ...and the first reviewer's stale claim can no longer decide.
         $this->app['auth']->forgetGuards();
-        $this->actingAs($first, 'staff')->withSession(['staff.mfa_verified' => true, 'staff.auth_version' => $first->auth_version, 'staff.last_activity' => now()->timestamp]);
+        $this->actingAsStaff($first);
         $this->postJson('/api/v1/admin/reviews/'.$taskId.'/decision', ['decision' => 'approve', 'claim_token' => $firstToken])
             ->assertConflict()->assertJsonPath('error.code', 'REVIEW_CLAIM_REQUIRED');
         $this->assertNotSame($firstToken, $secondToken);

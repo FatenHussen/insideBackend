@@ -147,7 +147,7 @@ class PackageAdministrationTest extends TestCase
         $this->getJson('/api/v1/admin/packages')->assertForbidden();
         $this->postJson('/api/v1/admin/packages', ['code' => 'x', 'name_ar' => 'س', 'name_en' => 'X'])->assertForbidden();
 
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->getJson('/api/v1/admin/packages')->assertUnauthorized();
     }

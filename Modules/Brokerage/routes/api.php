@@ -19,7 +19,7 @@ Route::prefix('mobile/brokerage-terms')->name('mobile.brokerage-terms.')->middle
     Route::post('accept', [BrokerageTermsController::class, 'accept'])->name('accept');
 });
 
-Route::prefix('admin/brokerage-terms')->name('admin.brokerage-terms.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/brokerage-terms')->name('admin.brokerage-terms.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [BrokerageTermsController::class, 'adminIndex'])->middleware('permission:brokerage_terms.view,staff')->name('index');
     Route::post('', [BrokerageTermsController::class, 'store'])->middleware('permission:brokerage_terms.manage,staff')->name('store');
     Route::get('{version}', [BrokerageTermsController::class, 'adminShow'])->whereUuid('version')->middleware('permission:brokerage_terms.view,staff')->name('show');
@@ -36,7 +36,7 @@ Route::prefix('mobile/inquiries')->name('mobile.inquiries.')->middleware(['auth:
 });
 
 /** FR-ADM-03 / UC-39: follow-up queue, stages, deal, commission and logged reveals. */
-Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [InquiryAdministrationController::class, 'index'])->middleware('permission:inquiries.view|inquiries.view_all|inquiries.assign,staff')->name('index');
     Route::get('{inquiry}', [InquiryAdministrationController::class, 'show'])->whereUuid('inquiry')->middleware('permission:inquiries.view|inquiries.view_all|inquiries.assign,staff')->name('show');
     Route::post('{inquiry}/assign', [InquiryAdministrationController::class, 'assign'])->whereUuid('inquiry')->middleware('permission:inquiries.assign,staff')->name('assign');
@@ -50,7 +50,7 @@ Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['web', '
 });
 
 /** FR-ADM-03 AC-3: monthly per-employee report; the CSV export is audited. */
-Route::prefix('admin/brokerage-reports')->name('admin.brokerage-reports.')->middleware(['web', 'staff.auth', 'permission:brokerage_reports.view,staff'])->group(function (): void {
+Route::prefix('admin/brokerage-reports')->name('admin.brokerage-reports.')->middleware(['staff.auth', 'permission:brokerage_reports.view,staff'])->group(function (): void {
     Route::get('monthly', [BrokerageReportController::class, 'monthly'])->name('monthly');
     Route::get('monthly/export', [BrokerageReportController::class, 'export'])->name('monthly.export');
 });

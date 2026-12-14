@@ -28,7 +28,7 @@ Route::prefix('mobile/listings')->name('mobile.listings.')->middleware(['auth:sa
         Route::get('{listing}/price-history', 'priceHistory')->whereUuid('listing')->name('price-history');
     });
 
-Route::prefix('admin/listings')->name('admin.listings.')->middleware(['web', 'staff.auth'])
+Route::prefix('admin/listings')->name('admin.listings.')->middleware(['staff.auth'])
     ->controller(StaffListingController::class)->group(function (): void {
         Route::get('', 'index')->middleware('permission:listings.view,staff')->name('index');
         Route::get('settings', 'settings')->middleware('permission:listings.view,staff')->name('settings.show');

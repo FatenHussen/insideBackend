@@ -99,7 +99,7 @@ class StaffOrganizationAdministrationTest extends TestCase
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Again'])->assertConflict();
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.suspended', 'target_id' => $organization->id]);
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertNotFound();
         $this->office('Draft Office', 'draft', $suspendedDraft = User::factory()->create());
         $draft = Organization::query()->where('owner_user_id', $suspendedDraft->id)->firstOrFail();
@@ -110,7 +110,7 @@ class StaffOrganizationAdministrationTest extends TestCase
         $this->signInAs('admin');
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Issue resolved'])
             ->assertOk()->assertJsonPath('data.organization.account_status', 'active');
-        $this->flushSession();
+        $this->withoutToken();
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk();
     }
 
@@ -158,12 +158,8 @@ class StaffOrganizationAdministrationTest extends TestCase
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole($role);
-        $this->flushSession();
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->withoutToken();
+        $this->actingAsStaff($staff);
 
         return $staff;
     }

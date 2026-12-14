@@ -146,7 +146,7 @@ class ManualPromotionTest extends TestCase
         ])->assertCreated();
 
         // Unauthenticated public read: only the currently active promotion.
-        $this->flushSession();
+        $this->withoutToken();
         $response = $this->getJson('/api/v1/public/promotions?placement=home')->assertOk();
         $response->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.organization.id', $promoted->id)
@@ -176,7 +176,7 @@ class ManualPromotionTest extends TestCase
             'placement' => 'home', 'duration_days' => 7, 'reason' => 'Active window',
         ])->assertCreated();
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->getJson('/api/v1/public/promotions?placement=home')->assertOk()->assertJsonCount(1, 'data.items');
 
         // Suspension takes effect immediately, without touching the promotion.
@@ -206,7 +206,7 @@ class ManualPromotionTest extends TestCase
         $this->getJson('/api/v1/admin/promotions')->assertForbidden();
 
         // A mobile customer token carries no staff session.
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->postJson('/api/v1/admin/promotions', ['placement' => 'search'] + $payload)->assertUnauthorized();
 

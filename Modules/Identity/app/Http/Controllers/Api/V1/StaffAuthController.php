@@ -7,12 +7,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\NewAccessToken;
 use Modules\Identity\Application\Services\StaffAuthentication;
+use Modules\Identity\Application\Services\StaffTokens;
 use Modules\Identity\Http\Requests\StaffEnrollmentConfirmRequest;
 use Modules\Identity\Http\Requests\StaffLoginRequest;
 use Modules\Identity\Http\Requests\StaffMfaRequest;
 use Modules\Identity\Http\Requests\StaffPasswordChangeRequest;
 use Modules\Identity\Http\Resources\StaffProfileResource;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 
 final class StaffAuthController extends Controller
 {
@@ -33,6 +36,7 @@ final class StaffAuthController extends Controller
         $result = $this->authentication->verify($request, $request->string('code')->toString(), null, true);
 
         return $this->respond($request, [
+            ...$this->accessToken($result['token']),
             'staff' => StaffProfileResource::make($result['staff'])->resolve($request),
             'recovery_codes' => $result['recovery_codes'],
         ]);
@@ -46,7 +50,10 @@ final class StaffAuthController extends Controller
             $request->filled('recovery_code') ? $request->string('recovery_code')->toString() : null,
         );
 
-        return $this->respond($request, ['staff' => StaffProfileResource::make($result['staff'])->resolve($request)]);
+        return $this->respond($request, [
+            ...$this->accessToken($result['token']),
+            'staff' => StaffProfileResource::make($result['staff'])->resolve($request),
+        ]);
     }
 
     public function me(Request $request): JsonResponse
@@ -56,16 +63,34 @@ final class StaffAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $this->authentication->logout($request);
+        $this->authentication->logout($this->staff());
 
         return $this->respond($request, ['logged_out' => true]);
     }
 
     public function changePassword(StaffPasswordChangeRequest $request): JsonResponse
     {
-        $this->authentication->changePassword($request, $request->string('current_password')->toString(), $request->string('password')->toString());
+        $this->authentication->changePassword($this->staff(), $request->string('current_password')->toString(), $request->string('password')->toString());
 
         return $this->respond($request, ['password_changed' => true, 'reauthentication_required' => true]);
+    }
+
+    private function staff(): StaffUser
+    {
+        $staff = Auth::guard('staff')->user();
+        abort_unless($staff instanceof StaffUser, 401);
+
+        return $staff;
+    }
+
+    /** @return array{token: string, token_type: string, expires_at: string|null} */
+    private function accessToken(NewAccessToken $token): array
+    {
+        return [
+            'token' => $token->plainTextToken,
+            'token_type' => 'Bearer',
+            'expires_at' => StaffTokens::expiresAt($token),
+        ];
     }
 
     /** @param array<string, mixed> $data */

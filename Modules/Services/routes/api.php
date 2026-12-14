@@ -22,7 +22,7 @@ Route::prefix('mobile')->name('mobile.')->middleware(['auth:sanctum', 'customer.
     });
 });
 
-Route::prefix('admin/service-requests')->name('admin.service-requests.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/service-requests')->name('admin.service-requests.')->middleware(['staff.auth'])->group(function (): void {
     $viewer = 'permission:service_requests.view|service_requests.view_all,staff';
 
     Route::get('', [StaffServiceRequestController::class, 'index'])->middleware($viewer)->name('index');
@@ -39,7 +39,7 @@ Route::prefix('admin/service-requests')->name('admin.service-requests.')->middle
         ->middleware([$viewer, 'permission:sensitive_data.reveal,staff'])->name('requester-phone.reveal');
 });
 
-Route::prefix('admin/service-types')->name('admin.service-types.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/service-types')->name('admin.service-types.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [ServiceTypeController::class, 'adminIndex'])
         ->middleware('permission:service_catalog.manage|service_requests.view|service_requests.view_all,staff')->name('index');
     Route::post('', [ServiceTypeController::class, 'store'])->middleware('permission:service_catalog.manage,staff')->name('store');

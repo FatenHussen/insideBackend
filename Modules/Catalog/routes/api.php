@@ -7,7 +7,7 @@ Route::get('public/catalog/property-types/{propertyType}/attributes', [CatalogCo
 Route::get('public/catalog/{resource}', [CatalogController::class, 'publicIndex'])
     ->whereIn('resource', ['regions', 'neighborhoods', 'property-types', 'property-purposes'])->name('public.catalog.index');
 
-Route::prefix('admin/catalog')->name('admin.catalog.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/catalog')->name('admin.catalog.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('{resource}', [CatalogController::class, 'index'])->middleware('permission:catalog.view,staff')->name('index');
     Route::post('{resource}', [CatalogController::class, 'store'])->middleware('permission:catalog.manage,staff')->name('store');
     Route::patch('{resource}/{id}', [CatalogController::class, 'update'])->whereUuid('id')->middleware('permission:catalog.manage,staff')->name('update');

@@ -92,17 +92,11 @@ class AuthenticationSettingsTest extends TestCase
         $this->getJson('/api/v1/admin/settings/authentication')->assertUnauthorized();
 
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
-        $session = [
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ];
-
-        $this->actingAs($staff, 'staff')->withSession($session)
+        $this->actingAsStaff($staff)
             ->getJson('/api/v1/admin/settings/authentication')->assertForbidden();
 
         $staff->givePermissionTo('settings.view');
-        $this->actingAs($staff, 'staff')->withSession($session)
+        $this->actingAsStaff($staff)
             ->getJson('/api/v1/admin/settings/authentication')->assertOk()
             ->assertJsonPath('data.otp_length', 6);
 
@@ -110,7 +104,7 @@ class AuthenticationSettingsTest extends TestCase
             ->assertForbidden();
 
         $staff->givePermissionTo('settings.manage');
-        $this->actingAs($staff, 'staff')->withSession($session)
+        $this->actingAsStaff($staff)
             ->patchJson('/api/v1/admin/settings/authentication', ['otp_expiration_seconds' => 180])
             ->assertOk()->assertJsonPath('data.otp_expiration_seconds', 180);
 

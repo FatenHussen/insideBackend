@@ -44,7 +44,7 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
-        'staff' => ['driver' => 'session', 'provider' => 'staff_users'],
+        'staff' => ['driver' => 'sanctum', 'provider' => 'staff_users'],
         'sanctum' => ['driver' => 'sanctum', 'provider' => 'customers'],
     ],
 

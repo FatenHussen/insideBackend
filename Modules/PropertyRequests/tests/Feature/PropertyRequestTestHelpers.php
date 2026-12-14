@@ -66,7 +66,9 @@ trait PropertyRequestTestHelpers
     /** Authenticate as a mobile customer with no staff session present. */
     protected function actingAsSeeker(User $user): void
     {
-        $this->flushSession();
+        $this->withoutToken();
+        // The staff bearer token of an earlier step must not ride along.
+        $this->withoutToken();
         Sanctum::actingAs($user, ['customer']);
     }
 
@@ -80,11 +82,7 @@ trait PropertyRequestTestHelpers
 
     protected function signIn(StaffUser $staff): void
     {
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
     }
 
     protected function signInAs(string $role): StaffUser

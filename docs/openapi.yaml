@@ -102,14 +102,14 @@ paths:
   /api/v1/admin/catalog/{resource}:
     get:
       summary: List catalog records
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [catalog.view]
       parameters:
         - {$ref: '#/components/parameters/CatalogResource'}
       responses: {'200': {description: Paginated records}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       summary: Create a validated catalog record
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [catalog.manage]
       parameters:
         - {$ref: '#/components/parameters/CatalogResource'}
@@ -118,7 +118,7 @@ paths:
   /api/v1/admin/catalog/{resource}/{id}:
     patch:
       summary: Update or deactivate a catalog record
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [catalog.manage]
       parameters:
         - {$ref: '#/components/parameters/CatalogResource'}
@@ -128,7 +128,7 @@ paths:
   /api/v1/admin/catalog/property-types/{propertyType}/attributes:
     put:
       summary: Create or replace property-type attribute mapping
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [catalog.manage]
       parameters:
         - {name: propertyType, in: path, required: true, schema: {type: string, format: uuid}}
@@ -192,19 +192,19 @@ paths:
   /api/v1/admin/organizations:
     get:
       summary: List organizations
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [organizations.view]
       responses: {'200': {description: Paginated safe organizations}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/organizations/verifications:
     get:
       summary: List pending verification requests
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [organizations.review]
       responses: {'200': {description: Oldest pending first}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/organizations/verifications/{verification}/decision:
     post:
       summary: Commit one version-checked verification decision
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [organizations.review, organizations.approve, organizations.reject]
       parameters:
         - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
@@ -213,7 +213,7 @@ paths:
   /api/v1/admin/organizations/documents/{document}:
     get:
       summary: Authorized private evidence download with BR-34 access log
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [organizations.documents.view]
       parameters:
         - {name: document, in: path, required: true, schema: {type: string, format: uuid}}
@@ -221,12 +221,12 @@ paths:
   /api/v1/admin/settings/exchange-rates:
     get:
       summary: List historical effective-dated rates
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [exchange_rates.view]
       responses: {'200': {description: Paginated history}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       summary: Append an exchange rate
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-required-permissions: [exchange_rates.manage]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExchangeRateWrite'}}}}
       responses: {'201': {description: Historical rate appended}, '422': {description: Invalid pair/rate/effective date}, default: {$ref: '#/components/responses/ApiError'}}
@@ -236,7 +236,7 @@ paths:
       operationId: api.v1.admin.banners.index
       summary: Admin banners index
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.view]
@@ -245,7 +245,7 @@ paths:
       operationId: api.v1.admin.banners.store
       summary: Admin banners store
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.manage]
@@ -255,7 +255,7 @@ paths:
       operationId: api.v1.admin.banners.show
       summary: Admin banners show
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.view]
@@ -266,7 +266,7 @@ paths:
       operationId: api.v1.admin.banners.update
       summary: Admin banners update
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.manage]
@@ -277,7 +277,7 @@ paths:
       operationId: api.v1.admin.banners.destroy
       summary: Admin banners destroy
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.manage]
@@ -289,7 +289,7 @@ paths:
       operationId: api.v1.admin.banners.image
       summary: Admin banners image
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.view]
@@ -300,7 +300,7 @@ paths:
       operationId: api.v1.admin.banners.image.replace
       summary: Admin banners image replace
       tags: [Content]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-15]
       x-delivery-phase: Existing
       x-required-permissions: [content.manage]
@@ -312,7 +312,7 @@ paths:
       operationId: api.v1.admin.brokerage-reports.monthly
       summary: Admin brokerage reports monthly
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_reports.view]
@@ -322,7 +322,7 @@ paths:
       operationId: api.v1.admin.brokerage-reports.monthly.export
       summary: Admin brokerage reports monthly export
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_reports.view]
@@ -332,7 +332,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.index
       summary: Admin brokerage terms index
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.view]
@@ -341,7 +341,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.store
       summary: Admin brokerage terms store
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.manage]
@@ -351,7 +351,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.show
       summary: Admin brokerage terms show
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.view]
@@ -362,7 +362,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.update
       summary: Admin brokerage terms update
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.manage]
@@ -373,7 +373,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.destroy
       summary: Admin brokerage terms destroy
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.manage]
@@ -385,7 +385,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.consents
       summary: Admin brokerage terms consents
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.view]
@@ -397,7 +397,7 @@ paths:
       operationId: api.v1.admin.brokerage-terms.publish
       summary: Admin brokerage terms publish
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.publish]
@@ -409,7 +409,7 @@ paths:
       operationId: api.v1.admin.campaigns.index
       summary: Admin campaigns index
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.view]
@@ -418,7 +418,7 @@ paths:
       operationId: api.v1.admin.campaigns.store
       summary: Admin campaigns store
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.manage]
@@ -428,7 +428,7 @@ paths:
       operationId: api.v1.admin.campaigns.preview
       summary: Admin campaigns preview
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.manage]
@@ -438,7 +438,7 @@ paths:
       operationId: api.v1.admin.campaigns.show
       summary: Admin campaigns show
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.view]
@@ -449,7 +449,7 @@ paths:
       operationId: api.v1.admin.campaigns.update
       summary: Admin campaigns update
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.manage]
@@ -461,7 +461,7 @@ paths:
       operationId: api.v1.admin.campaigns.cancel
       summary: Admin campaigns cancel
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.manage]
@@ -473,7 +473,7 @@ paths:
       operationId: api.v1.admin.campaigns.send
       summary: Admin campaigns send
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: [campaigns.send]
@@ -485,7 +485,7 @@ paths:
       operationId: api.v1.admin.discounts.index
       summary: Admin discounts index
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [discounts.view]
@@ -494,7 +494,7 @@ paths:
       operationId: api.v1.admin.discounts.store
       summary: Admin discounts store
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [discounts.create]
@@ -504,7 +504,7 @@ paths:
       operationId: api.v1.admin.discounts.revoke
       summary: Admin discounts revoke
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [discounts.create]
@@ -516,7 +516,7 @@ paths:
       operationId: api.v1.admin.inquiries.index
       summary: Admin inquiries index
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [inquiries.view|inquiries.view_all|inquiries.assign]
@@ -526,7 +526,7 @@ paths:
       operationId: api.v1.admin.inquiries.show
       summary: Admin inquiries show
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [inquiries.view|inquiries.view_all|inquiries.assign]
@@ -538,7 +538,7 @@ paths:
       operationId: api.v1.admin.inquiries.assign
       summary: Admin inquiries assign
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [inquiries.assign]
@@ -550,7 +550,7 @@ paths:
       operationId: api.v1.admin.inquiries.commission.store
       summary: Admin inquiries commission store
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [commissions.record]
@@ -562,7 +562,7 @@ paths:
       operationId: api.v1.admin.inquiries.commission.collect
       summary: Admin inquiries commission collect
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [commissions.collect]
@@ -574,7 +574,7 @@ paths:
       operationId: api.v1.admin.inquiries.deal.store
       summary: Admin inquiries deal store
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [deals.create]
@@ -586,7 +586,7 @@ paths:
       operationId: api.v1.admin.inquiries.notes.store
       summary: Admin inquiries notes store
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [inquiries.update]
@@ -598,7 +598,7 @@ paths:
       operationId: api.v1.admin.inquiries.owner.reveal
       summary: Admin inquiries owner reveal
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [sensitive_data.reveal]
@@ -610,7 +610,7 @@ paths:
       operationId: api.v1.admin.inquiries.seeker.reveal
       summary: Admin inquiries seeker reveal
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [sensitive_data.reveal]
@@ -622,7 +622,7 @@ paths:
       operationId: api.v1.admin.inquiries.stage
       summary: Admin inquiries stage
       tags: [Brokerage]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [inquiries.update]
@@ -634,7 +634,7 @@ paths:
       operationId: api.v1.admin.listings.index
       summary: Admin listings index
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.view]
@@ -644,7 +644,7 @@ paths:
       operationId: api.v1.admin.listings.contact-tasks.index
       summary: Admin listings contact tasks index
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.follow_up]
@@ -654,7 +654,7 @@ paths:
       operationId: api.v1.admin.listings.contact-tasks.resolve
       summary: Admin listings contact tasks resolve
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.follow_up]
@@ -666,7 +666,7 @@ paths:
       operationId: api.v1.admin.listings.settings.show
       summary: Admin listings settings show
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.view]
@@ -675,7 +675,7 @@ paths:
       operationId: api.v1.admin.listings.settings.update
       summary: Admin listings settings update
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.settings.manage]
@@ -685,7 +685,7 @@ paths:
       operationId: api.v1.admin.listings.transfer
       summary: Admin listings transfer
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.manage]
@@ -695,7 +695,7 @@ paths:
       operationId: api.v1.admin.listings.show
       summary: Admin listings show
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.view]
@@ -707,7 +707,7 @@ paths:
       operationId: api.v1.admin.listings.hide
       summary: Admin listings hide
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.manage]
@@ -719,7 +719,7 @@ paths:
       operationId: api.v1.admin.listings.images.original
       summary: Admin listings images original
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.originals.view]
@@ -732,7 +732,7 @@ paths:
       operationId: api.v1.admin.listings.unhide
       summary: Admin listings unhide
       tags: [Listings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-LST-01..10]
       x-delivery-phase: D1
       x-required-permissions: [listings.manage]
@@ -744,7 +744,7 @@ paths:
       operationId: api.v1.admin.metrics.show
       summary: Admin metrics show
       tags: [Analytics]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-10]
       x-delivery-phase: D1
       x-required-permissions: [analytics.view]
@@ -754,7 +754,7 @@ paths:
       operationId: api.v1.admin.metrics.export
       summary: Admin metrics export
       tags: [Analytics]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-10]
       x-delivery-phase: D1
       x-required-permissions: [analytics.export]
@@ -764,7 +764,7 @@ paths:
       operationId: api.v1.admin.notifications.index
       summary: Admin notifications index
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: []
@@ -774,7 +774,7 @@ paths:
       operationId: api.v1.admin.notifications.counters
       summary: Admin notifications counters
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: []
@@ -784,7 +784,7 @@ paths:
       operationId: api.v1.admin.notifications.read-all
       summary: Admin notifications read all
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: []
@@ -794,7 +794,7 @@ paths:
       operationId: api.v1.admin.notifications.read
       summary: Admin notifications read
       tags: [Notifications]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-NTF-01..06, FR-ADM-09]
       x-delivery-phase: D1
       x-required-permissions: []
@@ -806,7 +806,7 @@ paths:
       operationId: api.v1.admin.packages.index
       summary: Admin packages index
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.view]
@@ -815,7 +815,7 @@ paths:
       operationId: api.v1.admin.packages.store
       summary: Admin packages store
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.manage]
@@ -825,7 +825,7 @@ paths:
       operationId: api.v1.admin.packages.versions.update
       summary: Admin packages versions update
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.manage]
@@ -837,7 +837,7 @@ paths:
       operationId: api.v1.admin.packages.versions.publish
       summary: Admin packages versions publish
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.manage]
@@ -849,7 +849,7 @@ paths:
       operationId: api.v1.admin.packages.update
       summary: Admin packages update
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.manage]
@@ -861,7 +861,7 @@ paths:
       operationId: api.v1.admin.packages.versions.store
       summary: Admin packages versions store
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [packages.manage]
@@ -873,7 +873,7 @@ paths:
       operationId: api.v1.admin.promotions.index
       summary: Admin promotions index
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [promotions.view]
@@ -882,7 +882,7 @@ paths:
       operationId: api.v1.admin.promotions.store
       summary: Admin promotions store
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [promotions.activate_manually]
@@ -892,7 +892,7 @@ paths:
       operationId: api.v1.admin.promotions.cancel
       summary: Admin promotions cancel
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [promotions.activate_manually]
@@ -904,7 +904,7 @@ paths:
       operationId: api.v1.admin.requests.index
       summary: Admin requests index
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.view|requests.view_all]
@@ -914,7 +914,7 @@ paths:
       operationId: api.v1.admin.requests.settings.show
       summary: Admin requests settings show
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [settings.view]
@@ -923,7 +923,7 @@ paths:
       operationId: api.v1.admin.requests.settings.update
       summary: Admin requests settings update
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [settings.manage]
@@ -933,7 +933,7 @@ paths:
       operationId: api.v1.admin.requests.show
       summary: Admin requests show
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.view|requests.view_all]
@@ -943,7 +943,7 @@ paths:
       operationId: api.v1.admin.requests.accept
       summary: Admin requests accept
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.accept]
@@ -953,7 +953,7 @@ paths:
       operationId: api.v1.admin.requests.assign
       summary: Admin requests assign
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.assign]
@@ -963,7 +963,7 @@ paths:
       operationId: api.v1.admin.requests.close
       summary: Admin requests close
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [offers.send]
@@ -973,7 +973,7 @@ paths:
       operationId: api.v1.admin.requests.matches
       summary: Admin requests matches
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.view|requests.view_all]
@@ -983,7 +983,7 @@ paths:
       operationId: api.v1.admin.requests.merge
       summary: Admin requests merge
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.merge]
@@ -993,7 +993,7 @@ paths:
       operationId: api.v1.admin.requests.notes.store
       summary: Admin requests notes store
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.view|requests.view_all]
@@ -1003,7 +1003,7 @@ paths:
       operationId: api.v1.admin.requests.offers.store
       summary: Admin requests offers store
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [offers.send]
@@ -1013,7 +1013,7 @@ paths:
       operationId: api.v1.admin.requests.reject
       summary: Admin requests reject
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [requests.reject]
@@ -1023,7 +1023,7 @@ paths:
       operationId: api.v1.admin.requests.seeker-phone.reveal
       summary: Admin requests seeker phone reveal
       tags: [PropertyRequests]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-REQ-01..06, FR-ADM-02]
       x-delivery-phase: D1
       x-required-permissions: [sensitive_data.reveal]
@@ -1033,7 +1033,7 @@ paths:
       operationId: api.v1.admin.reviews.index
       summary: Admin reviews index
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1043,7 +1043,7 @@ paths:
       operationId: api.v1.admin.reviews.duplicates.index
       summary: Admin reviews duplicates index
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1053,7 +1053,7 @@ paths:
       operationId: api.v1.admin.reviews.duplicates.decision
       summary: Admin reviews duplicates decision
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.reject]
@@ -1065,7 +1065,7 @@ paths:
       operationId: api.v1.admin.reviews.rejection-reasons.index
       summary: Admin reviews rejection reasons index
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1074,7 +1074,7 @@ paths:
       operationId: api.v1.admin.reviews.rejection-reasons.store
       summary: Admin reviews rejection reasons store
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [rejection_reasons.manage]
@@ -1084,7 +1084,7 @@ paths:
       operationId: api.v1.admin.reviews.rejection-reasons.update
       summary: Admin reviews rejection reasons update
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [rejection_reasons.manage]
@@ -1096,7 +1096,7 @@ paths:
       operationId: api.v1.admin.reviews.reports.index
       summary: Admin reviews reports index
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listing_reports.manage]
@@ -1106,7 +1106,7 @@ paths:
       operationId: api.v1.admin.reviews.reports.resolve
       summary: Admin reviews reports resolve
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listing_reports.manage]
@@ -1118,7 +1118,7 @@ paths:
       operationId: api.v1.admin.reviews.summary
       summary: Admin reviews summary
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1128,7 +1128,7 @@ paths:
       operationId: api.v1.admin.reviews.show
       summary: Admin reviews show
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1140,7 +1140,7 @@ paths:
       operationId: api.v1.admin.reviews.claim
       summary: Admin reviews claim
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1152,7 +1152,7 @@ paths:
       operationId: api.v1.admin.reviews.decision
       summary: Admin reviews decision
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1164,7 +1164,7 @@ paths:
       operationId: api.v1.admin.reviews.release
       summary: Admin reviews release
       tags: [Moderation]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
@@ -1176,7 +1176,7 @@ paths:
       operationId: api.v1.admin.service-requests.index
       summary: Admin service requests index
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all]
@@ -1186,7 +1186,7 @@ paths:
       operationId: api.v1.admin.service-requests.show
       summary: Admin service requests show
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all]
@@ -1196,7 +1196,7 @@ paths:
       operationId: api.v1.admin.service-requests.assign
       summary: Admin service requests assign
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.assign]
@@ -1206,7 +1206,7 @@ paths:
       operationId: api.v1.admin.service-requests.claim
       summary: Admin service requests claim
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
@@ -1216,7 +1216,7 @@ paths:
       operationId: api.v1.admin.service-requests.notes.store
       summary: Admin service requests notes store
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
@@ -1226,7 +1226,7 @@ paths:
       operationId: api.v1.admin.service-requests.requester-phone.reveal
       summary: Admin service requests requester phone reveal
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all, sensitive_data.reveal]
@@ -1236,7 +1236,7 @@ paths:
       operationId: api.v1.admin.service-requests.status
       summary: Admin service requests status
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
@@ -1246,7 +1246,7 @@ paths:
       operationId: api.v1.admin.service-types.index
       summary: Admin service types index
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_catalog.manage|service_requests.view|service_requests.view_all]
@@ -1255,7 +1255,7 @@ paths:
       operationId: api.v1.admin.service-types.store
       summary: Admin service types store
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_catalog.manage]
@@ -1265,7 +1265,7 @@ paths:
       operationId: api.v1.admin.service-types.update
       summary: Admin service types update
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_catalog.manage]
@@ -1274,7 +1274,7 @@ paths:
       operationId: api.v1.admin.service-types.destroy
       summary: Admin service types destroy
       tags: [Services]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-SRV-01/02, FR-ADM-08]
       x-delivery-phase: D1
       x-required-permissions: [service_catalog.manage]
@@ -1284,7 +1284,7 @@ paths:
       operationId: api.v1.admin.subscriptions.index
       summary: Admin subscriptions index
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [subscriptions.view]
@@ -1294,7 +1294,7 @@ paths:
       operationId: api.v1.admin.subscriptions.manual-activation
       summary: Admin subscriptions manual activation
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
       x-delivery-phase: D1
       x-required-permissions: [subscriptions.activate_manually]
@@ -1920,7 +1920,7 @@ paths:
       operationId: api.v1.admin.audit-logs.index
       summary: Admin audit logs index
       tags: [Audit]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [audit.view]
@@ -1930,7 +1930,7 @@ paths:
       operationId: api.v1.admin.audit-logs.export
       summary: Admin audit logs export
       tags: [Audit]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [audit.view, audit.export]
@@ -1950,7 +1950,7 @@ paths:
       operationId: api.v1.admin.auth.logout
       summary: Admin auth logout
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -1960,7 +1960,7 @@ paths:
       operationId: api.v1.admin.auth.me
       summary: Admin auth me
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -1970,7 +1970,7 @@ paths:
       operationId: api.v1.admin.auth.mfa.confirm
       summary: Admin auth mfa confirm
       tags: [Identity]
-      security: []
+      security: [{StaffMfaChallenge: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -1980,7 +1980,7 @@ paths:
       operationId: api.v1.admin.auth.mfa.enroll
       summary: Admin auth mfa enroll
       tags: [Identity]
-      security: []
+      security: [{StaffMfaChallenge: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -1990,7 +1990,7 @@ paths:
       operationId: api.v1.admin.auth.mfa.verify
       summary: Admin auth mfa verify
       tags: [Identity]
-      security: []
+      security: [{StaffMfaChallenge: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2000,7 +2000,7 @@ paths:
       operationId: api.v1.admin.auth.password.change
       summary: Admin auth password change
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2010,7 +2010,7 @@ paths:
       operationId: api.v1.admin.customers.index
       summary: Admin customers index
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: [customers.view]
@@ -2020,7 +2020,7 @@ paths:
       operationId: api.v1.admin.customers.show
       summary: Admin customers show
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: [customers.view]
@@ -2032,7 +2032,7 @@ paths:
       operationId: api.v1.admin.customers.phone.reveal
       summary: Admin customers phone reveal
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: [customers.view, sensitive_data.reveal]
@@ -2044,7 +2044,7 @@ paths:
       operationId: api.v1.admin.customers.reactivate
       summary: Admin customers reactivate
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: [customers.reactivate]
@@ -2056,7 +2056,7 @@ paths:
       operationId: api.v1.admin.customers.suspend
       summary: Admin customers suspend
       tags: [Identity]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: [customers.suspend]
@@ -2068,7 +2068,7 @@ paths:
       operationId: api.v1.admin.dashboard.capabilities
       summary: Admin dashboard capabilities
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2078,7 +2078,7 @@ paths:
       operationId: api.v1.admin.dashboard.overview
       summary: Admin dashboard overview
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2088,7 +2088,7 @@ paths:
       operationId: api.v1.admin.investments.disclaimers.index
       summary: Admin investments disclaimers index
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investment_disclaimer.manage]
@@ -2097,7 +2097,7 @@ paths:
       operationId: api.v1.admin.investments.disclaimers.store
       summary: Admin investments disclaimers store
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investment_disclaimer.manage]
@@ -2107,7 +2107,7 @@ paths:
       operationId: api.v1.admin.investments.interests.index
       summary: Admin investments interests index
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investment_interests.export]
@@ -2117,7 +2117,7 @@ paths:
       operationId: api.v1.admin.investments.interests.export
       summary: Admin investments interests export
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investment_interests.export]
@@ -2127,7 +2127,7 @@ paths:
       operationId: api.v1.admin.investments.interests.reveal-phone
       summary: Admin investments interests reveal phone
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investment_interests.export, sensitive_data.reveal]
@@ -2139,7 +2139,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.index
       summary: Admin investments opportunities index
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2148,7 +2148,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.store
       summary: Admin investments opportunities store
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2158,7 +2158,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.show
       summary: Admin investments opportunities show
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2169,7 +2169,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.update
       summary: Admin investments opportunities update
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2181,7 +2181,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.files.store
       summary: Admin investments opportunities files store
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2193,7 +2193,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.files.show
       summary: Admin investments opportunities files show
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2205,7 +2205,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.files.destroy
       summary: Admin investments opportunities files destroy
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2218,7 +2218,7 @@ paths:
       operationId: api.v1.admin.investments.opportunities.publish
       summary: Admin investments opportunities publish
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2230,7 +2230,7 @@ paths:
       operationId: api.v1.admin.investments.projects.index
       summary: Admin investments projects index
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2239,7 +2239,7 @@ paths:
       operationId: api.v1.admin.investments.projects.store
       summary: Admin investments projects store
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2249,7 +2249,7 @@ paths:
       operationId: api.v1.admin.investments.projects.show
       summary: Admin investments projects show
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2260,7 +2260,7 @@ paths:
       operationId: api.v1.admin.investments.projects.update
       summary: Admin investments projects update
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2272,7 +2272,7 @@ paths:
       operationId: api.v1.admin.investments.projects.media.store
       summary: Admin investments projects media store
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2284,7 +2284,7 @@ paths:
       operationId: api.v1.admin.investments.projects.media.show
       summary: Admin investments projects media show
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.view]
@@ -2296,7 +2296,7 @@ paths:
       operationId: api.v1.admin.investments.projects.media.destroy
       summary: Admin investments projects media destroy
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2309,7 +2309,7 @@ paths:
       operationId: api.v1.admin.investments.projects.publish
       summary: Admin investments projects publish
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.publish_inside]
@@ -2321,7 +2321,7 @@ paths:
       operationId: api.v1.admin.investments.reviews.index
       summary: Admin investments reviews index
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.review]
@@ -2331,7 +2331,7 @@ paths:
       operationId: api.v1.admin.investments.reviews.show
       summary: Admin investments reviews show
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.review]
@@ -2343,7 +2343,7 @@ paths:
       operationId: api.v1.admin.investments.reviews.claim
       summary: Admin investments reviews claim
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.review]
@@ -2355,7 +2355,7 @@ paths:
       operationId: api.v1.admin.investments.reviews.decision
       summary: Admin investments reviews decision
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.review]
@@ -2367,7 +2367,7 @@ paths:
       operationId: api.v1.admin.investments.reviews.release
       summary: Admin investments reviews release
       tags: [Investments]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01..06, FR-ADM-14]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [investments.review]
@@ -2379,7 +2379,7 @@ paths:
       operationId: api.v1.admin.organizations.capability-documents.show
       summary: Admin organizations capability documents show
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.capabilities.review]
@@ -2389,7 +2389,7 @@ paths:
       operationId: api.v1.admin.organizations.capability-requests.index
       summary: Admin organizations capability requests index
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.capabilities.review]
@@ -2399,7 +2399,7 @@ paths:
       operationId: api.v1.admin.organizations.capability-requests.show
       summary: Admin organizations capability requests show
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.capabilities.review]
@@ -2409,7 +2409,7 @@ paths:
       operationId: api.v1.admin.organizations.capability-requests.decision
       summary: Admin organizations capability requests decision
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.capabilities.review]
@@ -2419,7 +2419,7 @@ paths:
       operationId: api.v1.admin.organizations.document-requirements.index
       summary: Admin organizations document requirements index
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.capabilities.review]
@@ -2428,7 +2428,7 @@ paths:
       operationId: api.v1.admin.organizations.document-requirements.store
       summary: Admin organizations document requirements store
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.manage]
@@ -2438,7 +2438,7 @@ paths:
       operationId: api.v1.admin.organizations.document-requirements.update
       summary: Admin organizations document requirements update
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
       x-required-permissions: [organizations.manage]
@@ -2450,7 +2450,7 @@ paths:
       operationId: api.v1.admin.organizations.verifications.show
       summary: Admin organizations verifications show
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D1"
       x-required-permissions: [organizations.review]
@@ -2462,7 +2462,7 @@ paths:
       operationId: api.v1.admin.organizations.show
       summary: Admin organizations show
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D1"
       x-required-permissions: [organizations.view]
@@ -2474,7 +2474,7 @@ paths:
       operationId: api.v1.admin.organizations.reactivate
       summary: Admin organizations reactivate
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D1"
       x-required-permissions: [organizations.manage]
@@ -2486,7 +2486,7 @@ paths:
       operationId: api.v1.admin.organizations.suspend
       summary: Admin organizations suspend
       tags: [Organizations]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D1"
       x-required-permissions: [organizations.manage]
@@ -2498,7 +2498,7 @@ paths:
       operationId: api.v1.admin.permissions.index
       summary: Admin permissions index
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2508,7 +2508,7 @@ paths:
       operationId: api.v1.admin.roles.index
       summary: Admin roles index
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2517,7 +2517,7 @@ paths:
       operationId: api.v1.admin.roles.store
       summary: Admin roles store
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2527,7 +2527,7 @@ paths:
       operationId: api.v1.admin.roles.show
       summary: Admin roles show
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2538,7 +2538,7 @@ paths:
       operationId: api.v1.admin.roles.update
       summary: Admin roles update
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2549,7 +2549,7 @@ paths:
       operationId: api.v1.admin.roles.destroy
       summary: Admin roles destroy
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2561,7 +2561,7 @@ paths:
       operationId: api.v1.admin.roles.permissions.assign
       summary: Admin roles permissions assign
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2573,7 +2573,7 @@ paths:
       operationId: api.v1.admin.sensitive-access-logs.index
       summary: Admin sensitive access logs index
       tags: [Audit]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [audit.view]
@@ -2583,7 +2583,7 @@ paths:
       operationId: api.v1.admin.sensitive-access-logs.export
       summary: Admin sensitive access logs export
       tags: [Audit]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [audit.view, audit.export]
@@ -2593,7 +2593,7 @@ paths:
       operationId: api.v1.admin.settings.authentication.show
       summary: Admin settings authentication show
       tags: [Settings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [settings.view]
@@ -2602,7 +2602,7 @@ paths:
       operationId: api.v1.admin.settings.authentication.update
       summary: Admin settings authentication update
       tags: [Settings]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: [settings.manage]
@@ -2612,7 +2612,7 @@ paths:
       operationId: api.v1.admin.social-publications.index
       summary: Admin social publications index
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-OFC-08, FR-ADM-13]
       x-delivery-phase: "D2 (gate inside.features.social_publication)"
       x-required-permissions: [social_publications.manage]
@@ -2622,7 +2622,7 @@ paths:
       operationId: api.v1.admin.social-publications.publish
       summary: Admin social publications publish
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-OFC-08, FR-ADM-13]
       x-delivery-phase: "D2 (gate inside.features.social_publication)"
       x-required-permissions: [social_publications.manage]
@@ -2634,7 +2634,7 @@ paths:
       operationId: api.v1.admin.social-publications.schedule
       summary: Admin social publications schedule
       tags: [Subscriptions]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [FR-OFC-08, FR-ADM-13]
       x-delivery-phase: "D2 (gate inside.features.social_publication)"
       x-required-permissions: [social_publications.manage]
@@ -2646,7 +2646,7 @@ paths:
       operationId: api.v1.admin.staff.index
       summary: Admin staff index
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2655,7 +2655,7 @@ paths:
       operationId: api.v1.admin.staff.store
       summary: Admin staff store
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2665,7 +2665,7 @@ paths:
       operationId: api.v1.admin.staff.show
       summary: Admin staff show
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2676,7 +2676,7 @@ paths:
       operationId: api.v1.admin.staff.update
       summary: Admin staff update
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2688,7 +2688,7 @@ paths:
       operationId: api.v1.admin.staff.mfa.reset
       summary: Admin staff mfa reset
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2700,7 +2700,7 @@ paths:
       operationId: api.v1.admin.staff.reactivate
       summary: Admin staff reactivate
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2712,7 +2712,7 @@ paths:
       operationId: api.v1.admin.staff.roles.assign
       summary: Admin staff roles assign
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2724,7 +2724,7 @@ paths:
       operationId: api.v1.admin.staff.sessions.revoke
       summary: Admin staff sessions revoke
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -2736,7 +2736,7 @@ paths:
       operationId: api.v1.admin.staff.suspend
       summary: Admin staff suspend
       tags: [AccessControl]
-      security: [{StaffSession: []}]
+      security: [{StaffBearer: []}]
       x-requirements: [see module tests]
       x-delivery-phase: "D1"
       x-required-permissions: []
@@ -3286,7 +3286,8 @@ paths:
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}
-    StaffSession: {type: apiKey, in: cookie, name: inside_staff_session, description: Requires CSRF and completed MFA}
+    StaffBearer: {type: http, scheme: bearer, description: 'Staff access token (ability staff) returned by mfa/confirm or mfa/verify. Expires at expires_at (12 h) or after the staff inactivity window (30 min) with 401 TOKEN_EXPIRED.'}
+    StaffMfaChallenge: {type: http, scheme: bearer, description: 'Five-minute challenge token (ability mfa:pending) returned by admin/auth/login; accepted only by the MFA endpoints.'}
   parameters:
     OrganizationId:
       name: organization

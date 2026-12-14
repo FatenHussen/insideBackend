@@ -26,7 +26,7 @@ Route::prefix('mobile/requests')->name('mobile.requests.')->middleware(['auth:sa
         ->whereUuid(['propertyRequest', 'offer'])->name('offers.respond');
 });
 
-Route::prefix('admin/requests')->name('admin.requests.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/requests')->name('admin.requests.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('settings', [RequestSettingsController::class, 'show'])->middleware('permission:settings.view,staff')->name('settings.show');
     Route::put('settings', [RequestSettingsController::class, 'update'])->middleware('permission:settings.manage,staff')->name('settings.update');
 

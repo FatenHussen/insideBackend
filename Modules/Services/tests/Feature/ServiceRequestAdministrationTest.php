@@ -66,7 +66,7 @@ class ServiceRequestAdministrationTest extends TestCase
             $this->postJson('/api/v1/admin/service-types', ['code' => 'x_service', 'name_ar' => 'خدمة', 'name_en' => 'Service'])->assertForbidden();
         }
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->getJson('/api/v1/admin/service-requests')->assertUnauthorized();
     }
 

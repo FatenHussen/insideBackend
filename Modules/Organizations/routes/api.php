@@ -19,7 +19,7 @@ Route::prefix('mobile/organizations')->name('mobile.organizations.')->middleware
     Route::get('{organization}/verification', [OrganizationController::class, 'verification'])->whereUuid('organization')->name('verification.show');
 });
 
-Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [StaffOrganizationController::class, 'index'])->middleware('permission:organizations.view,staff')->name('index');
     Route::get('verifications', [StaffOrganizationController::class, 'verifications'])->middleware('permission:organizations.review,staff')->name('verifications.index');
     Route::get('verifications/{verification}', [StaffOrganizationController::class, 'verification'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.show');
@@ -43,7 +43,7 @@ Route::prefix('mobile/organizations/{organization}/capabilities')->name('mobile.
         Route::post('{type}/submit', 'submit')->whereIn('type', OrganizationCapability::VERIFIABLE_TYPES)->name('submit');
     });
 
-Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['feature:investments', 'web', 'staff.auth'])
+Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['feature:investments', 'staff.auth'])
     ->controller(StaffCapabilityController::class)->group(function (): void {
         Route::get('capability-requests', 'index')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.index');
         Route::get('capability-requests/{capabilityRequest}', 'show')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.show');

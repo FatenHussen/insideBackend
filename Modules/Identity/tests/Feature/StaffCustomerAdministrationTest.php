@@ -76,10 +76,10 @@ class StaffCustomerAdministrationTest extends TestCase
 
         $this->assertDatabaseHas('identity_users', ['id' => $customer->id, 'status' => 'suspended']);
         // A token issued before the suspension must stop working.
-        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $customer->id]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'customer.suspended', 'target_id' => $customer->id]);
 
-        $this->flushSession();
+        $this->withoutToken();
         $this->withToken($token)->getJson('/api/v1/mobile/auth/me')->assertUnauthorized();
     }
 
@@ -198,7 +198,7 @@ class StaffCustomerAdministrationTest extends TestCase
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/suspend', ['reason' => 'Not permitted'])->assertForbidden();
 
         // A mobile token carries no staff session at all.
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->getJson('/api/v1/admin/customers')->assertUnauthorized();
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/phone/reveal', ['purpose' => 'Not permitted'])->assertUnauthorized();
@@ -212,11 +212,8 @@ class StaffCustomerAdministrationTest extends TestCase
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole('admin');
 
-        // Authenticated, but the MFA step of this session was never completed.
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        // Password step done, MFA never completed: only the challenge token exists.
+        $this->withStaffChallenge($staff);
 
         $this->getJson('/api/v1/admin/customers')->assertUnauthorized();
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/phone/reveal', ['purpose' => 'Without MFA'])->assertUnauthorized();
@@ -243,11 +240,7 @@ class StaffCustomerAdministrationTest extends TestCase
 
     private function signIn(StaffUser $staff): void
     {
-        $this->flushSession();
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->withoutToken();
+        $this->actingAsStaff($staff);
     }
 }

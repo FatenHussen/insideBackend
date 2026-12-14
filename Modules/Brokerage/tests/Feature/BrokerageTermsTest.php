@@ -149,7 +149,7 @@ class BrokerageTermsTest extends TestCase
         $versionId = $this->publishedVersionId();
 
         $owner = User::factory()->create();
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs($owner, ['customer']);
         $ownerView = $this->postJson('/api/v1/mobile/brokerage-terms/accept')->assertCreated();
         // The owner's own view omits the operational evidence fields.
@@ -173,7 +173,7 @@ class BrokerageTermsTest extends TestCase
 
         // A mobile customer token carries no staff session, so administrative
         // terms management rejects it outright rather than evaluating grants.
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->postJson('/api/v1/admin/brokerage-terms', $this->payload())->assertUnauthorized();
     }
@@ -219,10 +219,6 @@ class BrokerageTermsTest extends TestCase
 
     private function signIn(StaffUser $staff): void
     {
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->actingAsStaff($staff);
     }
 }

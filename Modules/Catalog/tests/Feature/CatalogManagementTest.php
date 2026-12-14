@@ -55,7 +55,7 @@ class CatalogManagementTest extends TestCase
     public function test_unauthorized_staff_cannot_change_catalog(): void
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
-        $this->actingAs($staff, 'staff')->withSession(['staff.mfa_verified' => true, 'staff.auth_version' => $staff->auth_version, 'staff.last_activity' => now()->timestamp]);
+        $this->actingAsStaff($staff);
 
         $this->postJson('/api/v1/admin/catalog/regions', [])->assertForbidden();
     }
@@ -64,7 +64,7 @@ class CatalogManagementTest extends TestCase
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole('admin');
-        $this->actingAs($staff, 'staff')->withSession(['staff.mfa_verified' => true, 'staff.auth_version' => $staff->auth_version, 'staff.last_activity' => now()->timestamp]);
+        $this->actingAsStaff($staff);
 
     }
 }

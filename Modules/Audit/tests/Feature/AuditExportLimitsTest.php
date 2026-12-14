@@ -91,7 +91,7 @@ class AuditExportLimitsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['id' => $id, 'event_type' => 'customer.suspended']);
 
         // A mobile token is never valid for the administrative log screens.
-        $this->flushSession();
+        $this->withoutToken();
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->getJson('/api/v1/admin/audit-logs')->assertUnauthorized();
         $this->get('/api/v1/admin/audit-logs/export')->assertUnauthorized();
@@ -122,12 +122,8 @@ class AuditExportLimitsTest extends TestCase
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
         $staff->assignRole('admin');
-        $this->flushSession();
-        $this->actingAs($staff, 'staff')->withSession([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $this->withoutToken();
+        $this->actingAsStaff($staff);
 
         return $staff;
     }

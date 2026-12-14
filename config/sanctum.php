@@ -3,7 +3,6 @@
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
 
 return [
 
@@ -12,18 +11,15 @@ return [
     | Stateful Domains
     |--------------------------------------------------------------------------
     |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
+    | INSIDE authenticates every client (dashboard and mobile) with bearer
+    | tokens only. No domain receives cookie-based stateful authentication.
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => [],
+
+    // Bearer tokens only: the SPA cookie bootstrap route (/sanctum/csrf-cookie) is not registered.
+    'routes' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -51,6 +47,22 @@ return [
     */
 
     'expiration' => null,
+
+    /*
+    |--------------------------------------------------------------------------
+    | INSIDE Token Lifetimes
+    |--------------------------------------------------------------------------
+    |
+    | Each token carries its own "expires_at". A staff access token lives at
+    | most staff_token_ttl_minutes and is also revoked after the configured
+    | staff inactivity window; the MFA challenge token lives five minutes. A
+    | customer device token lives customer_token_ttl_days.
+    |
+    */
+
+    'staff_token_ttl_minutes' => (int) env('STAFF_TOKEN_TTL_MINUTES', 720),
+
+    'customer_token_ttl_days' => (int) env('CUSTOMER_TOKEN_TTL_DAYS', 90),
 
     /*
     |--------------------------------------------------------------------------

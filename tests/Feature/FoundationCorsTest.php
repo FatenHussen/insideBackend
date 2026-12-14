@@ -16,7 +16,7 @@ class FoundationCorsTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('Access-Control-Allow-Origin', 'https://dashboard.inside.test')
-            ->assertHeader('Access-Control-Allow-Credentials', 'true')
+            ->assertHeaderMissing('Access-Control-Allow-Credentials')
             ->assertHeaderContains('Access-Control-Expose-Headers', 'X-Request-ID');
     }
 
@@ -47,21 +47,22 @@ class FoundationCorsTest extends TestCase
             ->assertHeaderContains('Access-Control-Allow-Headers', 'x-request-id');
     }
 
-    /** The dashboard's HTTP client sends X-Requested-With and X-XSRF-TOKEN on the staff login. */
-    public function test_allows_dashboard_login_preflight_with_csrf_and_requested_with_headers(): void
+    /** The dashboard sends its bearer token and X-Requested-With; no cookie or CSRF header is accepted. */
+    public function test_allows_dashboard_bearer_preflight_without_credentials_or_csrf_header(): void
     {
         config(['cors.allowed_origins' => ['https://admin.inside.test']]);
 
-        $response = $this->options('/api/v1/admin/auth/login', [], [
+        $response = $this->options('/api/v1/admin/auth/me', [], [
             'Origin' => 'https://admin.inside.test',
-            'Access-Control-Request-Method' => 'POST',
-            'Access-Control-Request-Headers' => 'x-requested-with,x-xsrf-token,content-type,accept',
+            'Access-Control-Request-Method' => 'GET',
+            'Access-Control-Request-Headers' => 'authorization,x-requested-with,content-type,accept',
         ]);
 
         $response->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', 'https://admin.inside.test')
-            ->assertHeader('Access-Control-Allow-Credentials', 'true')
-            ->assertHeaderContains('Access-Control-Allow-Headers', 'x-requested-with')
-            ->assertHeaderContains('Access-Control-Allow-Headers', 'x-xsrf-token');
+            ->assertHeaderMissing('Access-Control-Allow-Credentials')
+            ->assertHeaderContains('Access-Control-Allow-Headers', 'authorization')
+            ->assertHeaderContains('Access-Control-Allow-Headers', 'x-requested-with');
+        $this->assertStringNotContainsStringIgnoringCase('x-xsrf-token', (string) $response->headers->get('Access-Control-Allow-Headers'));
     }
 }

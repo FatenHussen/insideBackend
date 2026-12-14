@@ -3,6 +3,7 @@
 namespace Modules\Identity\Application\Actions;
 
 use App\Shared\Contracts\AuditRecorder;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,7 @@ final class CustomerIdentity
     }
 
     /** @param array<string, mixed> $input
-     * @return array{user: User, token: string, is_new_user: bool}
+     * @return array{user: User, token: string, expires_at: string|null, is_new_user: bool}
      */
     public function login(OtpChallenge $challenge, array $input): array
     {
@@ -70,14 +71,16 @@ final class CustomerIdentity
         if ($device?->token_id) {
             $user->tokens()->whereKey($device->token_id)->delete();
         }
-        $token = $user->createToken('mobile-device', ['customer']);
+        $token = $user->createToken('mobile-device', ['customer'], now()->addDays((int) config('sanctum.customer_token_ttl_days')));
         DB::table('user_devices')->updateOrInsert(['user_id' => $user->id, 'device_identifier' => $input['device_id']], [
             'id' => $storedDeviceId, 'token_id' => $token->accessToken->id,
             'last_seen_at' => now(), 'revoked_at' => null, 'created_at' => $deviceCreatedAt, 'updated_at' => now(),
         ]);
         $this->audit->record('customer.login_success', $user, 'customer', $user->id);
 
-        return ['user' => $user, 'token' => $token->plainTextToken, 'is_new_user' => $isNew];
+        $expiresAt = $token->accessToken->getAttribute('expires_at');
+
+        return ['user' => $user, 'token' => $token->plainTextToken, 'expires_at' => $expiresAt instanceof CarbonInterface ? $expiresAt->toIso8601String() : null, 'is_new_user' => $isNew];
     }
 
     public function revokeDevice(User $user, string $deviceId): void

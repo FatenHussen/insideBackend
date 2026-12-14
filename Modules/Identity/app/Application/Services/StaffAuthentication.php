@@ -6,24 +6,32 @@ use App\Shared\Contracts\AuditRecorder;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\NewAccessToken;
 use Modules\Identity\Application\DTOs\StaffAuthenticationResult;
 use Modules\Identity\Domain\Contracts\AuthenticationSettings;
+use Modules\Identity\Domain\Exceptions\AccessTokenExpired;
+use Modules\Identity\Infrastructure\Persistence\Models\PersonalAccessToken;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use OTPHP\InternalClock;
 use OTPHP\TOTP;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+/**
+ * Stateless staff sign-in: password step → challenge token → MFA → access
+ * token. Nothing is kept in a session; every step is carried by a bearer token
+ * issued through StaffTokens.
+ */
 final class StaffAuthentication
 {
-    public const PENDING_TTL = 300;
+    public function __construct(private AuthenticationSettings $settings, private AuditRecorder $audit, private StaffTokens $tokens) {}
 
-    public function __construct(private AuthenticationSettings $settings, private AuditRecorder $audit) {}
-
-    /** @return array{mfa_required: bool, enrollment_required: bool, expires_in: int} */
+    /**
+     * @param  string  $username  The lower-cased username or email address.
+     * @return array{mfa_required: bool, enrollment_required: bool, challenge_token: string, expires_in: int}
+     */
     public function login(Request $request, string $username, string $password): array
     {
         $username = strtolower($username);
@@ -81,24 +89,23 @@ final class StaffAuthentication
         }
 
         $staff = $result->staff();
-        Auth::guard('staff')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        $request->session()->put('staff.pending', [
-            'id' => $staff->id,
-            'auth_version' => $staff->auth_version,
-            'password_verified_at' => now()->timestamp,
-            'expires_at' => now()->timestamp + self::PENDING_TTL,
-        ]);
+        $challenge = $this->tokens->issueChallenge($staff);
 
-        return ['mfa_required' => true, 'enrollment_required' => $staff->mfa_confirmed_at === null, 'expires_in' => self::PENDING_TTL];
+        return [
+            'mfa_required' => true,
+            'enrollment_required' => $staff->mfa_confirmed_at === null,
+            'challenge_token' => $challenge->plainTextToken,
+            'expires_in' => StaffTokens::CHALLENGE_TTL,
+        ];
     }
 
     /** @return array{secret: string, provisioning_uri: string} */
     public function enroll(Request $request): array
     {
-        return DB::transaction(function () use ($request): array {
-            $staff = $this->pendingStaff($request, true);
+        $challenge = $this->challenge($request);
+
+        return DB::transaction(function () use ($challenge): array {
+            $staff = $this->pendingStaff($challenge);
             if ($staff->mfa_confirmed_at !== null) {
                 throw new HttpException(403);
             }
@@ -112,11 +119,12 @@ final class StaffAuthentication
         }, 3);
     }
 
-    /** @return array{staff: StaffUser, recovery_codes: array<int, string>} */
+    /** @return array{staff: StaffUser, recovery_codes: array<int, string>, token: NewAccessToken} */
     public function verify(Request $request, ?string $code, ?string $recoveryCode, bool $confirmEnrollment = false): array
     {
-        $mfaAttempt = function () use ($request, $code, $recoveryCode, $confirmEnrollment): StaffAuthenticationResult {
-            $staff = $this->pendingStaff($request, true);
+        $challenge = $this->challenge($request);
+        $mfaAttempt = function () use ($challenge, $code, $recoveryCode, $confirmEnrollment): StaffAuthenticationResult {
+            $staff = $this->pendingStaff($challenge);
             if (! $staff->mfa_secret || ($confirmEnrollment ? $staff->mfa_confirmed_at !== null : $staff->mfa_confirmed_at === null)) {
                 throw new HttpException(403);
             }
@@ -174,34 +182,28 @@ final class StaffAuthentication
         }
 
         $staff = $result->staff();
-        Auth::guard('staff')->login($staff);
-        $request->session()->regenerate(true);
-        $request->session()->regenerateToken();
-        $request->session()->forget('staff.pending');
-        $request->session()->put([
-            'staff.mfa_verified' => true,
-            'staff.auth_version' => $staff->auth_version,
-            'staff.last_activity' => now()->timestamp,
-        ]);
+        $token = DB::transaction(function () use ($challenge, $staff): NewAccessToken {
+            $challenge->delete();
+
+            return $this->tokens->issueAccess($staff);
+        }, 3);
         $this->audit->record('staff.login_succeeded', $staff, 'staff_user', $staff->id);
 
-        return ['staff' => $staff, 'recovery_codes' => $result->recoveryCodes];
+        return ['staff' => $staff, 'recovery_codes' => $result->recoveryCodes, 'token' => $token];
     }
 
-    public function logout(Request $request): void
+    /** Deletes only the access token that made the request. */
+    public function logout(StaffUser $staff): void
     {
-        $staff = Auth::guard('staff')->user();
-        $this->audit->record('staff.logout', $staff, 'staff_user', $staff?->getAuthIdentifier());
-        Auth::guard('staff')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $this->audit->record('staff.logout', $staff, 'staff_user', $staff->id);
+        $staff->currentAccessToken()->delete();
     }
 
-    public function changePassword(Request $request, string $currentPassword, string $newPassword): void
+    /** Every token of the account, including the one making this request, is deleted. */
+    public function changePassword(StaffUser $actor, string $currentPassword, string $newPassword): void
     {
-        $staffId = Auth::guard('staff')->id();
-        DB::transaction(function () use ($staffId, $currentPassword, $newPassword): void {
-            $staff = StaffUser::whereKey($staffId)->lockForUpdate()->firstOrFail();
+        DB::transaction(function () use ($actor, $currentPassword, $newPassword): void {
+            $staff = StaffUser::whereKey($actor->id)->lockForUpdate()->firstOrFail();
             if (! Hash::check($currentPassword, $staff->password)) {
                 throw ValidationException::withMessages(['current_password' => ['The current password is incorrect.']]);
             }
@@ -209,29 +211,33 @@ final class StaffAuthentication
                 throw ValidationException::withMessages(['password' => ['The new password must differ from the current password.']]);
             }
             $staff->forceFill(['password' => $newPassword, 'password_changed_at' => now(), 'auth_version' => $staff->auth_version + 1])->save();
-            DB::table('staff_sessions')->where('user_id', $staff->id)->delete();
+            $staff->tokens()->delete();
             $this->audit->record('staff.password_changed', $staff, 'staff_user', $staff->id);
             $this->audit->record('staff.sessions_revoked', $staff, 'staff_user', $staff->id, ['reason' => 'password_changed']);
+            $this->audit->record('staff.logout', $staff, 'staff_user', $staff->id);
         }, 3);
-        $this->logout($request);
     }
 
-    private function pendingStaff(Request $request, bool $lock = false): StaffUser
+    /** The request's MFA challenge token; an expired one is deleted and reported as TOKEN_EXPIRED. */
+    private function challenge(Request $request): PersonalAccessToken
     {
-        $pending = $request->session()->get('staff.pending');
-        if (! is_array($pending) || ! isset($pending['id'], $pending['auth_version'], $pending['password_verified_at'], $pending['expires_at'])
-            || ! is_int($pending['expires_at']) || ! is_int($pending['password_verified_at'])
-            || $pending['expires_at'] <= now()->timestamp || $pending['password_verified_at'] > now()->timestamp) {
-            $request->session()->forget('staff.pending');
+        $challenge = $this->tokens->find($request, StaffTokens::CHALLENGE_ABILITY);
+        if ($challenge === null) {
             throw new AuthenticationException(guards: ['staff']);
         }
-        $query = StaffUser::whereKey($pending['id']);
-        if ($lock) {
-            $query->lockForUpdate();
+        if ($this->tokens->hasExpired($challenge)) {
+            $challenge->delete();
+            throw new AccessTokenExpired;
         }
-        $staff = $query->first();
-        if (! $staff || $staff->status !== 'active' || $staff->auth_version !== $pending['auth_version']) {
-            $request->session()->forget('staff.pending');
+
+        return $challenge;
+    }
+
+    /** Locks the challenged account; it must still be active. */
+    private function pendingStaff(PersonalAccessToken $challenge): StaffUser
+    {
+        $staff = StaffUser::whereKey($challenge->tokenable_id)->lockForUpdate()->first();
+        if (! $staff || $staff->status !== 'active') {
             throw new AuthenticationException(guards: ['staff']);
         }
 

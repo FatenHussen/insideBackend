@@ -37,7 +37,7 @@ final class CustomerAuthController extends Controller
         $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'login', null, fn (OtpChallenge $challenge): array => $this->identity->login($challenge, $input));
 
         return ApiResponse::success($request, [
-            'token' => $result['token'], 'token_type' => 'Bearer',
+            'token' => $result['token'], 'token_type' => 'Bearer', 'expires_at' => $result['expires_at'],
             'user' => (new CustomerResource($result['user']))->resolve($request), 'is_new_user' => $result['is_new_user'],
         ]);
     }

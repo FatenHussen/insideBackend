@@ -22,12 +22,12 @@ Route::prefix('mobile/subscriptions')->name('mobile.subscriptions.')->middleware
     Route::get('discounts', [SpecialDiscountController::class, 'mine'])->name('discounts');
 });
 
-Route::prefix('admin/subscriptions')->name('admin.subscriptions.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/subscriptions')->name('admin.subscriptions.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [SubscriptionController::class, 'adminIndex'])->middleware('permission:subscriptions.view,staff')->name('index');
     Route::post('manual-activation', [SubscriptionController::class, 'activateManually'])->middleware('permission:subscriptions.activate_manually,staff')->name('manual-activation');
 });
 
-Route::prefix('admin/packages')->name('admin.packages.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/packages')->name('admin.packages.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [PackageController::class, 'index'])->middleware('permission:packages.view,staff')->name('index');
     Route::post('', [PackageController::class, 'store'])->middleware('permission:packages.manage,staff')->name('store');
     Route::patch('{package}', [PackageController::class, 'update'])->whereUuid('package')->middleware('permission:packages.manage,staff')->name('update');
@@ -36,7 +36,7 @@ Route::prefix('admin/packages')->name('admin.packages.')->middleware(['web', 'st
     Route::post('versions/{version}/publish', [PackageController::class, 'publishVersion'])->whereUuid('version')->middleware('permission:packages.manage,staff')->name('versions.publish');
 });
 
-Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [SpecialDiscountController::class, 'adminIndex'])->middleware('permission:discounts.view,staff')->name('index');
     Route::post('', [SpecialDiscountController::class, 'store'])->middleware('permission:discounts.create,staff')->name('store');
     Route::post('{discount}/revoke', [SpecialDiscountController::class, 'revoke'])->whereUuid('discount')->middleware('permission:discounts.create,staff')->name('revoke');
@@ -45,7 +45,7 @@ Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['web', '
 /** FR-ADM-07 AC-2 / UC-43 A1: manual office promotion and its public read. */
 Route::get('public/promotions', [PromotionController::class, 'publicIndex'])->name('public.promotions.index');
 
-Route::prefix('admin/promotions')->name('admin.promotions.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/promotions')->name('admin.promotions.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [PromotionController::class, 'adminIndex'])->middleware('permission:promotions.view,staff')->name('index');
     Route::post('', [PromotionController::class, 'store'])->middleware('permission:promotions.activate_manually,staff')->name('store');
     Route::post('{promotion}/cancel', [PromotionController::class, 'cancel'])->whereUuid('promotion')->middleware('permission:promotions.activate_manually,staff')->name('cancel');
@@ -63,7 +63,7 @@ Route::prefix('mobile/social-publications')->name('mobile.social-publications.')
     });
 
 Route::prefix('admin/social-publications')->name('admin.social-publications.')
-    ->middleware(['feature:social_publication', 'web', 'staff.auth', 'permission:social_publications.manage,staff'])->group(function (): void {
+    ->middleware(['feature:social_publication', 'staff.auth', 'permission:social_publications.manage,staff'])->group(function (): void {
         Route::get('', [SocialPublicationController::class, 'adminIndex'])->name('index');
         Route::post('{publication}/schedule', [SocialPublicationController::class, 'schedule'])->whereUuid('publication')->name('schedule');
         Route::post('{publication}/publish', [SocialPublicationController::class, 'publish'])->whereUuid('publication')->name('publish');

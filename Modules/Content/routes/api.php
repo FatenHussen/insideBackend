@@ -12,7 +12,7 @@ use Modules\Content\Http\Controllers\Api\V1\BannerController;
 Route::get('public/banners', [BannerController::class, 'publicIndex'])->name('public.banners.index');
 Route::get('public/banners/{banner}/image', [BannerController::class, 'publicImage'])->whereUuid('banner')->name('public.banners.image');
 
-Route::prefix('admin/banners')->name('admin.banners.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/banners')->name('admin.banners.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [BannerController::class, 'adminIndex'])->middleware('permission:content.view,staff')->name('index');
     Route::post('', [BannerController::class, 'store'])->middleware('permission:content.manage,staff')->name('store');
     Route::get('{banner}', [BannerController::class, 'show'])->whereUuid('banner')->middleware('permission:content.view,staff')->name('show');

@@ -12,7 +12,7 @@ use Modules\Moderation\Http\Controllers\Api\V1\ReviewController;
 Route::post('mobile/listing-reports', [ReportController::class, 'store'])
     ->middleware(['auth:sanctum', 'customer.auth', 'throttle:20,1'])->name('mobile.listing-reports.store');
 
-Route::prefix('admin/reviews')->name('admin.reviews.')->middleware(['web', 'staff.auth'])->group(function (): void {
+Route::prefix('admin/reviews')->name('admin.reviews.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('summary', [ReviewController::class, 'summary'])->middleware('permission:listings.review,staff')->name('summary');
     Route::get('reports', [ReportController::class, 'index'])->middleware('permission:listing_reports.manage,staff')->name('reports.index');
     Route::post('reports/{report}/resolve', [ReportController::class, 'resolve'])->whereUuid('report')->middleware('permission:listing_reports.manage,staff')->name('reports.resolve');

@@ -35,6 +35,7 @@ class CustomerIdentityTest extends TestCase
 
     public function test_new_customer_can_request_and_verify_otp_without_exposing_the_code(): void
     {
+        $this->freezeTime();
         $device = fake()->uuid();
         $request = $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '0944 123 456', 'device_id' => $device])
             ->assertAccepted()
@@ -55,6 +56,9 @@ class CustomerIdentityTest extends TestCase
         ])->assertOk()->assertJsonPath('data.is_new_user', true);
 
         $this->assertIsString($response->json('data.token'));
+        // Device tokens follow the same bearer pattern as staff tokens, with a longer lifetime.
+        $response->assertJsonPath('data.token_type', 'Bearer')
+            ->assertJsonPath('data.expires_at', now()->addDays(90)->toIso8601String());
         $this->assertSame('+963*******56', $response->json('data.user.phone_masked'));
         $this->assertDatabaseHas('identity_users', ['phone' => '+963944123456', 'status' => 'active']);
         $this->assertDatabaseCount('consent_records', 2);

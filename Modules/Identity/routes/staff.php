@@ -4,11 +4,20 @@ use Illuminate\Support\Facades\Route;
 use Modules\Identity\Http\Controllers\Api\V1\StaffAuthController;
 use Modules\Identity\Http\Controllers\Api\V1\StaffCustomerController;
 
+/**
+ * Staff sign-in is stateless. The password step returns a challenge token
+ * (ability "mfa:pending") that the MFA endpoints accept as a bearer token;
+ * completing MFA returns the access token (ability "staff") used everywhere
+ * else under /admin. The per-account and per-IP lockouts in
+ * StaffAuthentication sit behind an additional per-IP request limit.
+ */
 Route::prefix('admin/auth')->name('admin.auth.')->controller(StaffAuthController::class)->group(function (): void {
-    Route::post('login', 'login')->name('login');
-    Route::post('mfa/enroll', 'enroll')->name('mfa.enroll');
-    Route::post('mfa/confirm', 'confirm')->name('mfa.confirm');
-    Route::post('mfa/verify', 'verify')->name('mfa.verify');
+    Route::middleware('throttle:staff-auth')->group(function (): void {
+        Route::post('login', 'login')->name('login');
+        Route::post('mfa/enroll', 'enroll')->name('mfa.enroll');
+        Route::post('mfa/confirm', 'confirm')->name('mfa.confirm');
+        Route::post('mfa/verify', 'verify')->name('mfa.verify');
+    });
 
     Route::middleware('staff.auth')->group(function (): void {
         Route::get('me', 'me')->name('me');

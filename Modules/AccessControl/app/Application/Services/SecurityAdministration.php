@@ -38,9 +38,10 @@ final class SecurityAdministration
         return $fresh;
     }
 
+    /** Ends every sign-in of the account: access tokens and any pending MFA challenge. */
     public function revoke(StaffUser $staff): void
     {
         $staff->increment('auth_version');
-        DB::table('staff_sessions')->where('user_id', $staff->getKey())->delete();
+        $staff->tokens()->delete();
     }
 }
