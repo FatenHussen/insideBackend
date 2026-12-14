@@ -73,7 +73,7 @@ return new class extends Migration
             $table->unsignedInteger('unit_count');
             $table->timestamps();
             $table->unique(['project_id', 'currency'], 'investment_price_ranges_currency_uq');
-            $table->index(['currency', 'min_price', 'max_price']);
+            $table->index(['currency', 'min_price', 'max_price'], 'inv_price_ranges_currency_price_idx');
         });
 
         Schema::create('investment_progress_updates', function (Blueprint $table): void {
@@ -153,7 +153,7 @@ return new class extends Migration
             $table->char('sha256', 64);
             $table->unsignedInteger('display_order')->default(0);
             $table->timestamps();
-            $table->index(['opportunity_id', 'kind', 'display_order']);
+            $table->index(['opportunity_id', 'kind', 'display_order'], 'inv_opportunity_files_kind_order_idx');
         });
 
         /** FR-INV-05: one registration per seeker per opportunity; reaches INSIDE only. */
