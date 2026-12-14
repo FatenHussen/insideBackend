@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $quantity
  * @property string $idempotency_key
  * @property CarbonImmutable $consumed_at
+ * @property CarbonImmutable|null $reversed_at
+ * @property string|null $reversal_reason
  */
 final class SubscriptionFeatureUsage extends Model
 {
@@ -26,6 +28,6 @@ final class SubscriptionFeatureUsage extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'integer', 'consumed_at' => 'immutable_datetime'];
+        return ['quantity' => 'integer', 'consumed_at' => 'immutable_datetime', 'reversed_at' => 'immutable_datetime'];
     }
 }

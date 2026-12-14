@@ -198,7 +198,13 @@ final class ListingSearch
     {
         // Featured placement is part of the package entitlement, so it leads
         // every ordering rather than being an opt-in sort.
-        $query->orderByRaw('case when featured_until is not null and featured_until > ? then 0 else 1 end', [$at]);
+        $query->orderByRaw('case when featured_until is not null and featured_until > ? and (featured_from is null or featured_from <= ?) then 0 else 1 end', [$at, $at]);
+
+        // Then office listings whose active package includes search priority.
+        $query->orderByRaw(
+            'case when organization_id in (select organization_id from subscriptions where status = ? and includes_search_priority = ? and (starts_at is null or starts_at <= ?) and (ends_at is null or ends_at > ?)) then 0 else 1 end',
+            ['active', true, $at, $at],
+        );
 
         match ($sort) {
             'price_asc' => $query->orderBy('price_amount'),

@@ -1,0 +1,134 @@
+<?php
+
+namespace Modules\Notifications\Tests\Feature;
+
+use App\Shared\Contracts\NotificationDispatcher;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Laravel\Sanctum\Sanctum;
+use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Notifications\Application\Services\NotificationTemplates;
+use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
+use Modules\Notifications\Infrastructure\Persistence\Models\NotificationDelivery;
+use Tests\TestCase;
+
+/** FR-NTF-05/06 inbox, preferences and devices; FR-ADM-09 campaigns. */
+class NotificationCenterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(AccessControlDatabaseSeeder::class);
+        app(NotificationTemplates::class)->register(['test.event' => [
+            'category' => 'operational', 'screen' => 'home',
+            'title_ar' => 'مرحبا :name', 'title_en' => 'Hello :name', 'body_ar' => 'نص', 'body_en' => 'Body',
+        ]]);
+    }
+
+    public function test_dispatch_is_deduplicated_rendered_and_private_to_its_recipient(): void
+    {
+        $user = User::factory()->create();
+        $dispatcher = app(NotificationDispatcher::class);
+        $dispatcher->toCustomer($user->id, 'test.event', ['name' => 'Sara'], 'key-1');
+        $dispatcher->toCustomer($user->id, 'test.event', ['name' => 'Sara'], 'key-1');
+
+        $this->assertSame(1, InboxNotification::query()->count());
+        // No provider configured: the push channel is skipped, never faked as sent.
+        $this->assertSame(NotificationDelivery::STATUS_SKIPPED, NotificationDelivery::query()->value('status'));
+
+        Sanctum::actingAs($user, ['customer']);
+        $id = $this->getJson('/api/v1/mobile/notifications')->assertOk()
+            ->assertJsonPath('data.unread_count', 1)
+            ->assertJsonPath('data.items.0.title.en', 'Hello Sara')->json('data.items.0.id');
+
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        $this->postJson('/api/v1/mobile/notifications/'.$id.'/read')->assertNotFound();
+
+        Sanctum::actingAs($user, ['customer']);
+        $this->postJson('/api/v1/mobile/notifications/'.$id.'/read')->assertOk();
+        $this->getJson('/api/v1/mobile/notifications')->assertJsonPath('data.unread_count', 0);
+    }
+
+    public function test_marketing_can_be_switched_off_but_operational_cannot(): void
+    {
+        $user = User::factory()->create(['marketing_opt_in' => true]);
+        Sanctum::actingAs($user, ['customer']);
+
+        $this->putJson('/api/v1/mobile/notifications/preferences', ['marketing_enabled' => false])->assertOk()
+            ->assertJsonPath('data.preferences.marketing_enabled', false)
+            ->assertJsonPath('data.preferences.operational_enabled', true);
+        $this->putJson('/api/v1/mobile/notifications/preferences', ['marketing_enabled' => true, 'operational_enabled' => false])->assertUnprocessable();
+
+        $this->postJson('/api/v1/mobile/notifications/devices', ['token' => str_repeat('a', 40), 'platform' => 'android'])->assertCreated();
+        $this->assertDatabaseCount('notification_device_tokens', 1);
+        $this->deleteJson('/api/v1/mobile/notifications/devices', ['token' => str_repeat('a', 40)])->assertOk();
+    }
+
+    public function test_campaign_preview_excludes_marketing_opt_outs_at_preview_and_send(): void
+    {
+        $optedIn = User::factory()->create(['marketing_opt_in' => true]);
+        $laterOptOut = User::factory()->create(['marketing_opt_in' => true]);
+        User::factory()->create(['marketing_opt_in' => false]);
+
+        $this->signIn('admin');
+        $this->postJson('/api/v1/admin/campaigns/preview', ['category' => 'marketing', 'audience' => []])->assertOk()
+            ->assertJsonPath('data.recipients_count', 2);
+
+        $id = $this->postJson('/api/v1/admin/campaigns', [
+            'category' => 'marketing', 'title_ar' => 'عرض', 'title_en' => 'Offer', 'body_ar' => 'نص العرض', 'body_en' => 'Offer body', 'audience' => [],
+        ])->assertCreated()->json('data.campaign.id');
+
+        // AC-2: an opt-out after the preview is honoured at send time.
+        $laterOptOut->forceFill(['marketing_opt_in' => false])->save();
+        $this->postJson('/api/v1/admin/campaigns/'.$id.'/send')->assertOk()->assertJsonPath('data.campaign.status', 'sent')
+            ->assertJsonPath('data.campaign.statistics.recipients', 1);
+        $this->assertSame(1, InboxNotification::query()->where('campaign_id', $id)->where('recipient_id', $optedIn->id)->count());
+
+        // Re-running the dispatcher never notifies twice.
+        Artisan::call('notifications:dispatch-campaigns');
+        $this->assertSame(1, InboxNotification::query()->where('campaign_id', $id)->count());
+        $this->postJson('/api/v1/admin/campaigns/'.$id.'/send')->assertConflict();
+    }
+
+    public function test_scheduled_campaigns_send_when_due_and_only_admins_manage_them(): void
+    {
+        User::factory()->create(['marketing_opt_in' => true]);
+        $this->signIn('reviewer');
+        $this->getJson('/api/v1/admin/campaigns')->assertForbidden();
+
+        $this->signIn('admin');
+        $id = $this->postJson('/api/v1/admin/campaigns', [
+            'category' => 'operational', 'title_ar' => 'صيانة', 'title_en' => 'Maintenance', 'body_ar' => 'نص', 'body_en' => 'Body', 'audience' => [],
+        ])->json('data.campaign.id');
+        $this->postJson('/api/v1/admin/campaigns/'.$id.'/send', ['scheduled_at' => now()->addHour()->toIso8601String()])->assertOk()
+            ->assertJsonPath('data.campaign.status', 'scheduled');
+
+        Artisan::call('notifications:dispatch-campaigns');
+        $this->assertDatabaseCount('notifications_inbox', 0);
+        $this->travel(2)->hours();
+        Artisan::call('notifications:dispatch-campaigns');
+        $this->assertDatabaseCount('notifications_inbox', 1);
+    }
+
+    public function test_staff_counters_aggregate_module_queues(): void
+    {
+        $this->signIn('reviewer');
+        $this->getJson('/api/v1/admin/notifications/counters')->assertOk()
+            ->assertJsonPath('data.counters.unread_notifications', 0)
+            ->assertJsonPath('data.counters.reviews_pending', 0);
+    }
+
+    private function signIn(string $role): void
+    {
+        $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $staff->assignRole($role);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($staff, 'staff')->withSession([
+            'staff.mfa_verified' => true, 'staff.auth_version' => $staff->auth_version, 'staff.last_activity' => now()->timestamp,
+        ]);
+    }
+}

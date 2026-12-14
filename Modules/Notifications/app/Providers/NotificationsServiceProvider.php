@@ -9,6 +9,7 @@ use Modules\Notifications\Application\Services\DatabaseNotificationDispatcher;
 use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\Notifications\Console\DispatchDueCampaigns;
 use Modules\Notifications\Domain\Contracts\PushGateway;
+use Modules\Notifications\Infrastructure\Integrations\DeregisterDevicesOnDeletion;
 use Modules\Notifications\Infrastructure\Integrations\UnavailablePushGateway;
 
 class NotificationsServiceProvider extends ServiceProvider
@@ -19,6 +20,7 @@ class NotificationsServiceProvider extends ServiceProvider
         $this->app->singleton(NotificationTemplates::class);
         $this->app->bind(NotificationDispatcher::class, DatabaseNotificationDispatcher::class);
         $this->app->bind(PushGateway::class, UnavailablePushGateway::class);
+        $this->app->tag([DeregisterDevicesOnDeletion::class], 'inside.customer_deletion_participants');
     }
 
     public function boot(): void

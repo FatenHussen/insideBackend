@@ -3,6 +3,7 @@
 namespace Modules\Subscriptions\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Contracts\NotificationDispatcher;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageV
 
 final class SubscriptionController extends Controller
 {
-    public function __construct(private SubscriptionLifecycle $lifecycle, private AuditRecorder $audit) {}
+    public function __construct(private SubscriptionLifecycle $lifecycle, private AuditRecorder $audit, private NotificationDispatcher $notifications) {}
 
     /**
      * Packages an office can subscribe to: published versions of active
@@ -109,6 +110,11 @@ final class SubscriptionController extends Controller
             'duration_days' => $data['duration_days'],
             'reason' => $data['reason'],
         ]);
+        // FR-NTF-03: the office is told its package is active.
+        $this->notifications->toCustomer($organization->owner_user_id, 'subscription.activated', [
+            'subscription_id' => $subscription->id,
+            'ends_at' => $subscription->ends_at?->toDateString(),
+        ], 'subscription.activated:'.$subscription->id);
 
         return ApiResponse::success($request, ['subscription' => (new SubscriptionResource($subscription))->resolve($request)], 201);
     }

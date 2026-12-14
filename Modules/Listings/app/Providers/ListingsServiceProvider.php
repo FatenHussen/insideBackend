@@ -2,17 +2,64 @@
 
 namespace Modules\Listings\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
+use Modules\Listings\Console\RunListingLifecycle;
+use Modules\Listings\Infrastructure\Integrations\ArchiveListingsOnDeletion;
+use Modules\Listings\Infrastructure\Integrations\ListingOwnerAudienceSource;
+use Modules\Listings\Infrastructure\Integrations\ListingWorkloadCounter;
+use Modules\Notifications\Application\Services\NotificationTemplates;
 
 class ListingsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->register(RouteServiceProvider::class);
+        $this->app->tag([ListingOwnerAudienceSource::class], 'inside.campaign_audience_sources');
+        $this->app->tag([ListingWorkloadCounter::class], 'inside.staff_workload_counters');
+        $this->app->tag([ArchiveListingsOnDeletion::class], 'inside.customer_deletion_participants');
     }
 
     public function boot(): void
     {
         $this->loadMigrationsFrom(module_path('Listings', 'database/migrations'));
+        $this->commands([RunListingLifecycle::class]);
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command('listings:run-lifecycle')->everyFifteenMinutes()->withoutOverlapping();
+        });
+
+        $this->app->make(NotificationTemplates::class)->register(self::notificationTemplates());
+    }
+
+    /**
+     * FR-NTF-02 publisher notifications: review result and availability.
+     *
+     * @return array<string, array{category: string, screen: string, title_ar: string, title_en: string, body_ar: string, body_en: string}>
+     */
+    private static function notificationTemplates(): array
+    {
+        return [
+            'listing.approved' => [
+                'category' => 'operational', 'screen' => 'my_listing',
+                'title_ar' => 'تم قبول إعلانك', 'title_en' => 'Your listing was approved',
+                'body_ar' => 'الإعلان :reference منشور الآن.', 'body_en' => 'Listing :reference is now published.',
+            ],
+            'listing.rejected' => [
+                'category' => 'operational', 'screen' => 'my_listing',
+                'title_ar' => 'لم يُقبل إعلانك', 'title_en' => 'Your listing was not approved',
+                'body_ar' => 'الإعلان :reference: :reason. يمكنك تعديله وإعادة إرساله.', 'body_en' => 'Listing :reference: :reason. You can edit and resubmit it.',
+            ],
+            'listing.changes_requested' => [
+                'category' => 'operational', 'screen' => 'my_listing',
+                'title_ar' => 'مطلوب تعديل على إعلانك', 'title_en' => 'Changes requested on your listing',
+                'body_ar' => 'الإعلان :reference: :reason.', 'body_en' => 'Listing :reference: :reason.',
+            ],
+            'listing.availability_question' => [
+                'category' => 'operational', 'screen' => 'listing_availability',
+                'title_ar' => 'هل ما زال العقار متاحًا؟', 'title_en' => 'Is the property still available?',
+                'body_ar' => 'أكّد إتاحة الإعلان :reference أو علّمه «بيع» أو «أُجّر».', 'body_en' => 'Confirm listing :reference is available, or mark it sold or rented.',
+            ],
+        ];
     }
 }

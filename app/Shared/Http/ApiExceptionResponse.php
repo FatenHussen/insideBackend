@@ -22,7 +22,10 @@ final class ApiExceptionResponse
          * into a generic 500.
          */
         if ($exception instanceof BusinessRuleViolation) {
-            return ApiResponse::error($request, $exception->errorCode(), $exception->safeMessage(), $exception->httpStatus());
+            // A violation may expose curated, client-safe details (e.g. a limit).
+            $details = method_exists($exception, 'details') ? $exception->details() : [];
+
+            return ApiResponse::error($request, $exception->errorCode(), $exception->safeMessage(), $exception->httpStatus(), is_array($details) ? $details : []);
         }
 
         $status = $response->getStatusCode();

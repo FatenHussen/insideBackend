@@ -3,6 +3,7 @@
 namespace Modules\Organizations\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Contracts\NotificationDispatcher;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,7 @@ use Modules\Identity\Application\Services\PhoneNormalizer;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Http\Resources\OrganizationResource;
+use Modules\Organizations\Http\Resources\VerificationRequestResource;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
 use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
@@ -24,7 +26,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class OrganizationController extends Controller
 {
-    public function __construct(private AuditRecorder $audit, private PhoneNormalizer $phoneNormalizer) {}
+    public function __construct(
+        private AuditRecorder $audit,
+        private PhoneNormalizer $phoneNormalizer,
+        private NotificationDispatcher $notifications,
+    ) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -138,14 +144,16 @@ final class OrganizationController extends Controller
             return $verification;
         });
 
-        return ApiResponse::success($request, ['verification' => $verification], 202);
+        return ApiResponse::success($request, ['verification' => $this->ownerVerification($request, $verification)], 202);
     }
 
     public function verification(Request $request, Organization $organization): JsonResponse
     {
         abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
 
-        return ApiResponse::success($request, ['verification' => VerificationRequest::where('organization_id', $organization->id)->latest('submission_version')->first()]);
+        $latest = VerificationRequest::where('organization_id', $organization->id)->latest('submission_version')->first();
+
+        return ApiResponse::success($request, ['verification' => $latest === null ? null : $this->ownerVerification($request, $latest)]);
     }
 
     public function publicShow(Request $request, Organization $organization): JsonResponse
@@ -194,7 +202,38 @@ final class OrganizationController extends Controller
             return $locked;
         }, 3);
 
+        $this->notifyOwnerOfDecision($result, $data['decision'], $data['reason'] ?? null);
+
         return ApiResponse::success($request, ['verification' => $result]);
+    }
+
+    /**
+     * The owner's view of a verification request: the reviewer's identity and
+     * lock state stay internal, while the reason for a rejection or a change
+     * request is returned so the office knows what to correct.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownerVerification(Request $request, VerificationRequest $verification): array
+    {
+        $reason = DB::table('organization_verification_decisions')
+            ->where('verification_request_id', $verification->id)
+            ->latest('created_at')
+            ->value('reason');
+
+        return (new VerificationRequestResource($verification))->resolve($request) + ['decision_reason' => $reason];
+    }
+
+    /** FR-NTF-03: the office learns the verification outcome without polling. */
+    private function notifyOwnerOfDecision(VerificationRequest $verification, string $decision, ?string $reason): void
+    {
+        $organization = Organization::query()->findOrFail($verification->organization_id);
+
+        $this->notifications->toCustomer($organization->owner_user_id, 'organization.verification_'.$decision, [
+            'target_id' => $organization->id,
+            'commercial_name' => $organization->commercial_name,
+            'reason' => $reason,
+        ], 'organization.verification:'.$verification->id);
     }
 
     /** @return array<string, mixed> */

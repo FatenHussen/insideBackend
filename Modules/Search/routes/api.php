@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Search\Http\Controllers\Api\V1\PublicListingController;
+use Modules\Search\Http\Controllers\Api\V1\PublicOfficeController;
 
 /**
  * M06 Search, D1 public read (FR-SRCH-01/02/03/04).
@@ -9,8 +10,15 @@ use Modules\Search\Http\Controllers\Api\V1\PublicListingController;
  * These routes read published listings only. Owner listing creation, revision
  * and review belong to M05 Listings and M07 Moderation and are not routed here.
  */
+/** FR-SRCH-10: stable public office page. */
+Route::get('public/offices/{slug}', [PublicOfficeController::class, 'show'])
+    ->where('slug', '[a-z0-9-]{1,191}')->name('public.offices.show');
+
 Route::prefix('public/listings')->name('public.listings.')->group(function (): void {
     Route::get('', [PublicListingController::class, 'index'])->name('index');
+    /** FR-SRCH-05: direct office contact, counted for metrics. */
+    Route::post('{listing}/contact', [PublicOfficeController::class, 'contact'])->whereUuid('listing')
+        ->middleware('throttle:60,1')->name('contact');
     Route::get('home', [PublicListingController::class, 'home'])->name('home');
     Route::get('{listing}', [PublicListingController::class, 'show'])->whereUuid('listing')->name('show');
     Route::get('{listing}/images/{image}', [PublicListingController::class, 'image'])

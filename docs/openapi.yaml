@@ -230,6 +230,1690 @@ paths:
       x-required-permissions: [exchange_rates.manage]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExchangeRateWrite'}}}}
       responses: {'201': {description: Historical rate appended}, '422': {description: Invalid pair/rate/effective date}, default: {$ref: '#/components/responses/ApiError'}}
+  # --- Phase 04 D1 operations (generated from the route table; see module tests for behaviour) ---
+  /api/v1/admin/banners:
+    get:
+      operationId: api.v1.admin.banners.index
+      summary: Admin banners index
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.banners.store
+      summary: Admin banners store
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/banners/{banner}:
+    get:
+      operationId: api.v1.admin.banners.show
+      summary: Admin banners show
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.view]
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.banners.update
+      summary: Admin banners update
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.banners.destroy
+      summary: Admin banners destroy
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/banners/{banner}/image:
+    get:
+      operationId: api.v1.admin.banners.image
+      summary: Admin banners image
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.view]
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.banners.image.replace
+      summary: Admin banners image replace
+      tags: [Content]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-reports/monthly:
+    get:
+      operationId: api.v1.admin.brokerage-reports.monthly
+      summary: Admin brokerage reports monthly
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_reports.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-reports/monthly/export:
+    get:
+      operationId: api.v1.admin.brokerage-reports.monthly.export
+      summary: Admin brokerage reports monthly export
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_reports.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-terms:
+    get:
+      operationId: api.v1.admin.brokerage-terms.index
+      summary: Admin brokerage terms index
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.brokerage-terms.store
+      summary: Admin brokerage terms store
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-terms/{version}:
+    get:
+      operationId: api.v1.admin.brokerage-terms.show
+      summary: Admin brokerage terms show
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.view]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.brokerage-terms.update
+      summary: Admin brokerage terms update
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.manage]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.brokerage-terms.destroy
+      summary: Admin brokerage terms destroy
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.manage]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-terms/{version}/consents:
+    get:
+      operationId: api.v1.admin.brokerage-terms.consents
+      summary: Admin brokerage terms consents
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.view]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-terms/{version}/publish:
+    post:
+      operationId: api.v1.admin.brokerage-terms.publish
+      summary: Admin brokerage terms publish
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.publish]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/campaigns:
+    get:
+      operationId: api.v1.admin.campaigns.index
+      summary: Admin campaigns index
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.campaigns.store
+      summary: Admin campaigns store
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/campaigns/preview:
+    post:
+      operationId: api.v1.admin.campaigns.preview
+      summary: Admin campaigns preview
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/campaigns/{campaign}:
+    get:
+      operationId: api.v1.admin.campaigns.show
+      summary: Admin campaigns show
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.view]
+      parameters:
+        - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.campaigns.update
+      summary: Admin campaigns update
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.manage]
+      parameters:
+        - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/campaigns/{campaign}/cancel:
+    post:
+      operationId: api.v1.admin.campaigns.cancel
+      summary: Admin campaigns cancel
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.manage]
+      parameters:
+        - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/campaigns/{campaign}/send:
+    post:
+      operationId: api.v1.admin.campaigns.send
+      summary: Admin campaigns send
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.send]
+      parameters:
+        - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/discounts:
+    get:
+      operationId: api.v1.admin.discounts.index
+      summary: Admin discounts index
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [discounts.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.discounts.store
+      summary: Admin discounts store
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [discounts.create]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/discounts/{discount}/revoke:
+    post:
+      operationId: api.v1.admin.discounts.revoke
+      summary: Admin discounts revoke
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [discounts.create]
+      parameters:
+        - {name: discount, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries:
+    get:
+      operationId: api.v1.admin.inquiries.index
+      summary: Admin inquiries index
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [inquiries.view|inquiries.view_all|inquiries.assign]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}:
+    get:
+      operationId: api.v1.admin.inquiries.show
+      summary: Admin inquiries show
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [inquiries.view|inquiries.view_all|inquiries.assign]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/assign:
+    post:
+      operationId: api.v1.admin.inquiries.assign
+      summary: Admin inquiries assign
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [inquiries.assign]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/commission:
+    post:
+      operationId: api.v1.admin.inquiries.commission.store
+      summary: Admin inquiries commission store
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [commissions.record]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/commission/collect:
+    post:
+      operationId: api.v1.admin.inquiries.commission.collect
+      summary: Admin inquiries commission collect
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [commissions.collect]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/deal:
+    post:
+      operationId: api.v1.admin.inquiries.deal.store
+      summary: Admin inquiries deal store
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [deals.create]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/notes:
+    post:
+      operationId: api.v1.admin.inquiries.notes.store
+      summary: Admin inquiries notes store
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [inquiries.update]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/owner/reveal:
+    post:
+      operationId: api.v1.admin.inquiries.owner.reveal
+      summary: Admin inquiries owner reveal
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [sensitive_data.reveal]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/seeker/reveal:
+    post:
+      operationId: api.v1.admin.inquiries.seeker.reveal
+      summary: Admin inquiries seeker reveal
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [sensitive_data.reveal]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/stage:
+    post:
+      operationId: api.v1.admin.inquiries.stage
+      summary: Admin inquiries stage
+      tags: [Brokerage]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [inquiries.update]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings:
+    get:
+      operationId: api.v1.admin.listings.index
+      summary: Admin listings index
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/contact-tasks:
+    get:
+      operationId: api.v1.admin.listings.contact-tasks.index
+      summary: Admin listings contact tasks index
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.follow_up]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/contact-tasks/{task}/resolve:
+    post:
+      operationId: api.v1.admin.listings.contact-tasks.resolve
+      summary: Admin listings contact tasks resolve
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.follow_up]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/settings:
+    get:
+      operationId: api.v1.admin.listings.settings.show
+      summary: Admin listings settings show
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    put:
+      operationId: api.v1.admin.listings.settings.update
+      summary: Admin listings settings update
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.settings.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/transfer-to-office:
+    post:
+      operationId: api.v1.admin.listings.transfer
+      summary: Admin listings transfer
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}:
+    get:
+      operationId: api.v1.admin.listings.show
+      summary: Admin listings show
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.view]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/hide:
+    post:
+      operationId: api.v1.admin.listings.hide
+      summary: Admin listings hide
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.manage]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/images/{image}/original:
+    get:
+      operationId: api.v1.admin.listings.images.original
+      summary: Admin listings images original
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.originals.view]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/unhide:
+    post:
+      operationId: api.v1.admin.listings.unhide
+      summary: Admin listings unhide
+      tags: [Listings]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.manage]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/metrics:
+    get:
+      operationId: api.v1.admin.metrics.show
+      summary: Admin metrics show
+      tags: [Analytics]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-10]
+      x-delivery-phase: D1
+      x-required-permissions: [analytics.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/metrics/export:
+    get:
+      operationId: api.v1.admin.metrics.export
+      summary: Admin metrics export
+      tags: [Analytics]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-10]
+      x-delivery-phase: D1
+      x-required-permissions: [analytics.export]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/notifications:
+    get:
+      operationId: api.v1.admin.notifications.index
+      summary: Admin notifications index
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/notifications/counters:
+    get:
+      operationId: api.v1.admin.notifications.counters
+      summary: Admin notifications counters
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/notifications/read-all:
+    post:
+      operationId: api.v1.admin.notifications.read-all
+      summary: Admin notifications read all
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/notifications/{notification}/read:
+    post:
+      operationId: api.v1.admin.notifications.read
+      summary: Admin notifications read
+      tags: [Notifications]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: notification, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages:
+    get:
+      operationId: api.v1.admin.packages.index
+      summary: Admin packages index
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.packages.store
+      summary: Admin packages store
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages/versions/{version}:
+    patch:
+      operationId: api.v1.admin.packages.versions.update
+      summary: Admin packages versions update
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.manage]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages/versions/{version}/publish:
+    post:
+      operationId: api.v1.admin.packages.versions.publish
+      summary: Admin packages versions publish
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.manage]
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages/{package}:
+    patch:
+      operationId: api.v1.admin.packages.update
+      summary: Admin packages update
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.manage]
+      parameters:
+        - {name: package, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages/{package}/versions:
+    post:
+      operationId: api.v1.admin.packages.versions.store
+      summary: Admin packages versions store
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.manage]
+      parameters:
+        - {name: package, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/promotions:
+    get:
+      operationId: api.v1.admin.promotions.index
+      summary: Admin promotions index
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [promotions.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.promotions.store
+      summary: Admin promotions store
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [promotions.activate_manually]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/promotions/{promotion}/cancel:
+    post:
+      operationId: api.v1.admin.promotions.cancel
+      summary: Admin promotions cancel
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [promotions.activate_manually]
+      parameters:
+        - {name: promotion, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests:
+    get:
+      operationId: api.v1.admin.requests.index
+      summary: Admin requests index
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.view|requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/settings:
+    get:
+      operationId: api.v1.admin.requests.settings.show
+      summary: Admin requests settings show
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [settings.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    put:
+      operationId: api.v1.admin.requests.settings.update
+      summary: Admin requests settings update
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [settings.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}:
+    get:
+      operationId: api.v1.admin.requests.show
+      summary: Admin requests show
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.view|requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/accept:
+    post:
+      operationId: api.v1.admin.requests.accept
+      summary: Admin requests accept
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.accept]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/assign:
+    post:
+      operationId: api.v1.admin.requests.assign
+      summary: Admin requests assign
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.assign]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/close:
+    post:
+      operationId: api.v1.admin.requests.close
+      summary: Admin requests close
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [offers.send]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/matches:
+    get:
+      operationId: api.v1.admin.requests.matches
+      summary: Admin requests matches
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.view|requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/merge:
+    post:
+      operationId: api.v1.admin.requests.merge
+      summary: Admin requests merge
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.merge]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/notes:
+    post:
+      operationId: api.v1.admin.requests.notes.store
+      summary: Admin requests notes store
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.view|requests.view_all]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/offers:
+    post:
+      operationId: api.v1.admin.requests.offers.store
+      summary: Admin requests offers store
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [offers.send]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/reject:
+    post:
+      operationId: api.v1.admin.requests.reject
+      summary: Admin requests reject
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [requests.reject]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/requests/{propertyRequest}/seeker-phone/reveal:
+    post:
+      operationId: api.v1.admin.requests.seeker-phone.reveal
+      summary: Admin requests seeker phone reveal
+      tags: [PropertyRequests]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: [sensitive_data.reveal]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews:
+    get:
+      operationId: api.v1.admin.reviews.index
+      summary: Admin reviews index
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/duplicates:
+    get:
+      operationId: api.v1.admin.reviews.duplicates.index
+      summary: Admin reviews duplicates index
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/duplicates/{candidate}/decision:
+    post:
+      operationId: api.v1.admin.reviews.duplicates.decision
+      summary: Admin reviews duplicates decision
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.reject]
+      parameters:
+        - {name: candidate, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/rejection-reasons:
+    get:
+      operationId: api.v1.admin.reviews.rejection-reasons.index
+      summary: Admin reviews rejection reasons index
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.reviews.rejection-reasons.store
+      summary: Admin reviews rejection reasons store
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [rejection_reasons.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/rejection-reasons/{reason}:
+    patch:
+      operationId: api.v1.admin.reviews.rejection-reasons.update
+      summary: Admin reviews rejection reasons update
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [rejection_reasons.manage]
+      parameters:
+        - {name: reason, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/reports:
+    get:
+      operationId: api.v1.admin.reviews.reports.index
+      summary: Admin reviews reports index
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listing_reports.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/reports/{report}/resolve:
+    post:
+      operationId: api.v1.admin.reviews.reports.resolve
+      summary: Admin reviews reports resolve
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listing_reports.manage]
+      parameters:
+        - {name: report, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/summary:
+    get:
+      operationId: api.v1.admin.reviews.summary
+      summary: Admin reviews summary
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/{task}:
+    get:
+      operationId: api.v1.admin.reviews.show
+      summary: Admin reviews show
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/{task}/claim:
+    post:
+      operationId: api.v1.admin.reviews.claim
+      summary: Admin reviews claim
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/{task}/decision:
+    post:
+      operationId: api.v1.admin.reviews.decision
+      summary: Admin reviews decision
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/{task}/release:
+    post:
+      operationId: api.v1.admin.reviews.release
+      summary: Admin reviews release
+      tags: [Moderation]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.review]
+      parameters:
+        - {name: task, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests:
+    get:
+      operationId: api.v1.admin.service-requests.index
+      summary: Admin service requests index
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}:
+    get:
+      operationId: api.v1.admin.service-requests.show
+      summary: Admin service requests show
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/assign:
+    post:
+      operationId: api.v1.admin.service-requests.assign
+      summary: Admin service requests assign
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.assign]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/claim:
+    post:
+      operationId: api.v1.admin.service-requests.claim
+      summary: Admin service requests claim
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/notes:
+    post:
+      operationId: api.v1.admin.service-requests.notes.store
+      summary: Admin service requests notes store
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/requester-phone/reveal:
+    post:
+      operationId: api.v1.admin.service-requests.requester-phone.reveal
+      summary: Admin service requests requester phone reveal
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, sensitive_data.reveal]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/status:
+    post:
+      operationId: api.v1.admin.service-requests.status
+      summary: Admin service requests status
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-types:
+    get:
+      operationId: api.v1.admin.service-types.index
+      summary: Admin service types index
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_catalog.manage|service_requests.view|service_requests.view_all]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.service-types.store
+      summary: Admin service types store
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_catalog.manage]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-types/{serviceType}:
+    patch:
+      operationId: api.v1.admin.service-types.update
+      summary: Admin service types update
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_catalog.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.service-types.destroy
+      summary: Admin service types destroy
+      tags: [Services]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_catalog.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/subscriptions:
+    get:
+      operationId: api.v1.admin.subscriptions.index
+      summary: Admin subscriptions index
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [subscriptions.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/subscriptions/manual-activation:
+    post:
+      operationId: api.v1.admin.subscriptions.manual-activation
+      summary: Admin subscriptions manual activation
+      tags: [Subscriptions]
+      security: [{StaffSession: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [subscriptions.activate_manually]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/brokerage-terms/accept:
+    post:
+      operationId: api.v1.mobile.brokerage-terms.accept
+      summary: Mobile brokerage terms accept
+      tags: [Brokerage]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/brokerage-terms/me:
+    get:
+      operationId: api.v1.mobile.brokerage-terms.me
+      summary: Mobile brokerage terms me
+      tags: [Brokerage]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/favorites:
+    get:
+      operationId: api.v1.mobile.favorites.index
+      summary: Mobile favorites index
+      tags: [Search]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/favorites/{listing}:
+    put:
+      operationId: api.v1.mobile.favorites.store
+      summary: Mobile favorites store
+      tags: [Search]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.favorites.destroy
+      summary: Mobile favorites destroy
+      tags: [Search]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/inquiries:
+    get:
+      operationId: api.v1.mobile.inquiries.index
+      summary: Mobile inquiries index
+      tags: [Brokerage]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.inquiries.store
+      summary: Mobile inquiries store
+      tags: [Brokerage]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listing-reports:
+    post:
+      operationId: api.v1.mobile.listing-reports.store
+      summary: Mobile listing reports store
+      tags: [Moderation]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings:
+    get:
+      operationId: api.v1.mobile.listings.index
+      summary: Mobile listings index
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.listings.store
+      summary: Mobile listings store
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/eligibility:
+    get:
+      operationId: api.v1.mobile.listings.eligibility
+      summary: Mobile listings eligibility
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}:
+    get:
+      operationId: api.v1.mobile.listings.show
+      summary: Mobile listings show
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/archive:
+    post:
+      operationId: api.v1.mobile.listings.archive
+      summary: Mobile listings archive
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/availability:
+    post:
+      operationId: api.v1.mobile.listings.availability
+      summary: Mobile listings availability
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/draft:
+    patch:
+      operationId: api.v1.mobile.listings.draft.update
+      summary: Mobile listings draft update
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/feature:
+    post:
+      operationId: api.v1.mobile.listings.feature
+      summary: Mobile listings feature
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.listings.feature.cancel
+      summary: Mobile listings feature cancel
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/images:
+    post:
+      operationId: api.v1.mobile.listings.images.store
+      summary: Mobile listings images store
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/images/order:
+    put:
+      operationId: api.v1.mobile.listings.images.order
+      summary: Mobile listings images order
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/images/{image}:
+    get:
+      operationId: api.v1.mobile.listings.images.show
+      summary: Mobile listings images show
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.listings.images.destroy
+      summary: Mobile listings images destroy
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/price-history:
+    get:
+      operationId: api.v1.mobile.listings.price-history
+      summary: Mobile listings price history
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/submit:
+    post:
+      operationId: api.v1.mobile.listings.submit
+      summary: Mobile listings submit
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications:
+    get:
+      operationId: api.v1.mobile.notifications.index
+      summary: Mobile notifications index
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications/devices:
+    post:
+      operationId: api.v1.mobile.notifications.devices.store
+      summary: Mobile notifications devices store
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.notifications.devices.destroy
+      summary: Mobile notifications devices destroy
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications/preferences:
+    get:
+      operationId: api.v1.mobile.notifications.preferences.show
+      summary: Mobile notifications preferences show
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    put:
+      operationId: api.v1.mobile.notifications.preferences.update
+      summary: Mobile notifications preferences update
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications/read-all:
+    post:
+      operationId: api.v1.mobile.notifications.read-all
+      summary: Mobile notifications read all
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications/{notification}/read:
+    post:
+      operationId: api.v1.mobile.notifications.read
+      summary: Mobile notifications read
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: notification, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests:
+    get:
+      operationId: api.v1.mobile.requests.index
+      summary: Mobile requests index
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.requests.store
+      summary: Mobile requests store
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}:
+    get:
+      operationId: api.v1.mobile.requests.show
+      summary: Mobile requests show
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.mobile.requests.update
+      summary: Mobile requests update
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}/close:
+    post:
+      operationId: api.v1.mobile.requests.close
+      summary: Mobile requests close
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}/continuation:
+    post:
+      operationId: api.v1.mobile.requests.continuation
+      summary: Mobile requests continuation
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}/matches:
+    get:
+      operationId: api.v1.mobile.requests.matches
+      summary: Mobile requests matches
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}/offers:
+    get:
+      operationId: api.v1.mobile.requests.offers.index
+      summary: Mobile requests offers index
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/requests/{propertyRequest}/offers/{offer}/response:
+    post:
+      operationId: api.v1.mobile.requests.offers.respond
+      summary: Mobile requests offers respond
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: offer, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/service-requests:
+    get:
+      operationId: api.v1.mobile.service-requests.index
+      summary: Mobile service requests index
+      tags: [Services]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.service-requests.store
+      summary: Mobile service requests store
+      tags: [Services]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/service-requests/{serviceRequest}:
+    get:
+      operationId: api.v1.mobile.service-requests.show
+      summary: Mobile service requests show
+      tags: [Services]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/service-requests/{serviceRequest}/cancel:
+    post:
+      operationId: api.v1.mobile.service-requests.cancel
+      summary: Mobile service requests cancel
+      tags: [Services]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/service-types:
+    get:
+      operationId: api.v1.mobile.service-types.index
+      summary: Mobile service types index
+      tags: [Services]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/discounts:
+    get:
+      operationId: api.v1.mobile.subscriptions.discounts
+      summary: Mobile subscriptions discounts
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/me:
+    get:
+      operationId: api.v1.mobile.subscriptions.mine
+      summary: Mobile subscriptions mine
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/packages:
+    get:
+      operationId: api.v1.mobile.subscriptions.packages
+      summary: Mobile subscriptions packages
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/trial:
+    post:
+      operationId: api.v1.mobile.subscriptions.trial.claim
+      summary: Mobile subscriptions trial claim
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/banners:
+    get:
+      operationId: api.v1.public.banners.index
+      summary: Public banners index
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/banners/{banner}/image:
+    get:
+      operationId: api.v1.public.banners.image
+      summary: Public banners image
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: Existing
+      x-required-permissions: []
+      parameters:
+        - {name: banner, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/brokerage-terms/current:
+    get:
+      operationId: api.v1.public.brokerage-terms.current
+      summary: Public brokerage terms current
+      tags: [Brokerage]
+      security: []
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings:
+    get:
+      operationId: api.v1.public.listings.index
+      summary: Public listings index
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/home:
+    get:
+      operationId: api.v1.public.listings.home
+      summary: Public listings home
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/{listing}:
+    get:
+      operationId: api.v1.public.listings.show
+      summary: Public listings show
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/{listing}/contact:
+    post:
+      operationId: api.v1.public.listings.contact
+      summary: Public listings contact
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/{listing}/images/{image}:
+    get:
+      operationId: api.v1.public.listings.images.show
+      summary: Public listings images show
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/offices/{slug}:
+    get:
+      operationId: api.v1.public.offices.show
+      summary: Public offices show
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/promotions:
+    get:
+      operationId: api.v1.public.promotions.index
+      summary: Public promotions index
+      tags: [Subscriptions]
+      security: []
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}

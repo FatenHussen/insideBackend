@@ -86,6 +86,61 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `ALLOWANCE_EXHAUSTED` | 409 | Featured credit or social quota is insufficient |
 | `UNKNOWN_FEATURE` | 422 | The requested feature is not a package entitlement |
 | `INVALID_QUANTITY` | 422 | A consumed quantity below one |
+| `DEAL_NOT_ALLOWED_AT_STAGE` | 409 | Brokerage: a deal can be recorded only at the negotiation stage |
+| `INQUIRY_INVALID_STAGE_TRANSITION` | 409 | Brokerage: skipped, backwards, repeated stage, or closing without a reason |
+| `SERVICE_REQUEST_INVALID_TRANSITION` | 409 | Services: the status move is not allowed from the current status |
+| `ASSIGNEE_NOT_ELIGIBLE` | 422 | PropertyRequests: The selected staff member cannot work on property requests. |
+| `CAMPAIGN_NOT_CANCELLABLE` | 409 | Notifications: A campaign that is sending or sent cannot be cancelled. |
+| `CAMPAIGN_NOT_DRAFT` | 409 | Notifications: Only a draft campaign can be edited or sent. |
+| `COMMISSION_ALREADY_COLLECTED` | 409 | Brokerage: This commission is already marked as collected. |
+| `COMMISSION_ALREADY_RECORDED` | 409 | Brokerage: A commission has already been recorded for this deal; corrections are not supported. |
+| `COMMISSION_NOT_RECORDED` | 409 | Brokerage: No commission has been recorded for this inquiry. |
+| `COMMISSION_REQUIRES_DEAL` | 409 | Brokerage: Record the deal before its commission. |
+| `DEAL_ALREADY_RECORDED` | 409 | Brokerage: A deal has already been recorded for this inquiry. |
+| `DUPLICATE_ALREADY_DECIDED` | 409 | Moderation: This duplicate candidate has already been decided. |
+| `IMAGE_LIMIT_REACHED` | 422 | Listings: A listing may have at most 20 images. |
+| `INQUIRY_ASSIGNEE_INELIGIBLE` | 422 | Brokerage: The selected staff member is not active or cannot follow up inquiries. |
+| `INQUIRY_CLOSED` | 409 | Brokerage: This inquiry is closed and can no longer change. |
+| `INQUIRY_DEAL_REQUIRES_RECORD` | 409 | Brokerage: Move an inquiry to the deal stage by recording the deal. |
+| `INQUIRY_LISTING_NOT_BROKERED` | 422 | Brokerage: Only listings published by an owner through INSIDE accept inquiries; contact the office directly. |
+| `INQUIRY_NOT_RECORDED` | 409 | Brokerage: The inquiry could not be recorded. Retry the request. |
+| `INQUIRY_OWN_LISTING` | 422 | Brokerage: You cannot inquire about your own listing. |
+| `INVALID_IMAGE` | 422 | Listings: The image could not be processed. |
+| `INVALID_LISTING_TRANSITION` | 409 | Listings: This action is not allowed in the listing's current state. |
+| `INVALID_REQUEST_TRANSITION` | 409 | PropertyRequests: This action is not allowed in the request's current status. |
+| `LISTING_ALREADY_FEATURED` | 409 | Listings: This listing already has an active or scheduled featuring. |
+| `LISTING_INCOMPLETE` | 422 | Listings: The listing is missing required information. |
+| `LISTING_LIMIT_REACHED` | 409 | Listings: You already have the maximum number of active listings. Convert to an office account to publish more. |
+| `LISTING_NOT_EDITABLE` | 409 | Listings: This listing cannot be edited in its current state. |
+| `LISTING_NOT_FEATURABLE` | 409 | Listings: Only a published office listing can be featured from package credit. |
+| `LISTING_NOT_OFFERABLE` | 422 | PropertyRequests: One or more selected properties are not publicly available. |
+| `LISTING_NOT_REPORTABLE` | 404 | Moderation: Only a published listing can be reported. |
+| `MERGE_DIFFERENT_SEEKER` | 422 | PropertyRequests: Only requests of the same seeker can be merged. |
+| `MERGE_SAME_REQUEST` | 422 | PropertyRequests: A request cannot be merged into itself. |
+| `MERGE_SOURCE_NOT_PENDING` | 409 | PropertyRequests: Only a request still pending review can be merged as a duplicate. |
+| `MERGE_TARGET_NOT_OPEN` | 409 | PropertyRequests: The target request is closed or rejected. |
+| `NO_AVAILABILITY_QUESTION` | 409 | Listings: There is no availability question to answer for this listing. |
+| `NO_PENDING_CONTINUATION_QUESTION` | 409 | PropertyRequests: There is no pending "still searching?" question for this request. |
+| `OFFERS_NOT_ALLOWED` | 409 | PropertyRequests: Offers can be sent only for an accepted open request. |
+| `OFFER_ALREADY_ANSWERED` | 409 | PropertyRequests: This offer already has a different response. |
+| `OFFER_UNAVAILABLE` | 409 | PropertyRequests: This property is no longer available. |
+| `OFFICE_NOT_ENTITLED` | 409 | Listings: The office needs to be verified and to hold an active package or trial to publish. |
+| `OPEN_REQUEST_LIMIT_REACHED` | 409 | PropertyRequests: You already have 3 open requests. Close one of them from "My requests" to send a new one. |
+| `REPORT_ALREADY_RESOLVED` | 409 | Moderation: This report has already been resolved. |
+| `REQUEST_NOT_EDITABLE` | 409 | PropertyRequests: A closed or rejected request can no longer be edited. |
+| `REVIEW_CLAIM_REQUIRED` | 409 | Moderation: Open (claim) the item before deciding; your claim may have expired. |
+| `REVIEW_TASK_CLOSED` | 409 | Moderation: This item has already been decided or is no longer current. |
+| `REVIEW_TASK_LOCKED` | 409 | Moderation: Another reviewer is working on this item. |
+| `REVISION_ALREADY_PENDING` | 409 | Listings: An edit of this listing is already waiting for review. |
+| `SERVICE_REQUEST_ALREADY_ASSIGNED` | 409 | Services: The service request is already assigned to a staff member. |
+| `SERVICE_REQUEST_CLAIM_REQUIRED` | 409 | Services: Claim the service request before acting on it. |
+| `SERVICE_REQUEST_CLOSED` | 409 | Services: The service request is already executed or cancelled. |
+| `SERVICE_REQUEST_INVALID_ASSIGNEE` | 422 | Services: The selected staff member cannot handle service requests. |
+| `SERVICE_REQUEST_NOT_CANCELLABLE` | 409 | Services: An executed or already cancelled service request cannot be cancelled. |
+| `SERVICE_TYPE_IN_USE` | 409 | Services: A service type with requests cannot be deleted; deactivate it instead. |
+| `STALE_REVISION` | 409 | Listings: The listing changed since this revision was submitted. |
+| `TERMS_VERSION_MISMATCH` | 422 | Listings: Accept the current version of the brokerage terms to submit. |
+| `UNKNOWN_REJECTION_REASON` | 422 | Moderation: Choose an active rejection reason. |
 
 ## React Dashboard connection and CORS
 

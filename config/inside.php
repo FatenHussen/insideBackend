@@ -10,6 +10,23 @@ return [
     'launch_at' => env('INSIDE_LAUNCH_AT'),
 
     /**
+     * INSIDE team contact for owner listings (FR-SRCH-06, FR-LST-02 AC-3).
+     * No number is invented: unset values are returned as null and the app
+     * hides the corresponding button.
+     */
+    'contact' => [
+        'phone' => env('INSIDE_CONTACT_PHONE'),
+        'whatsapp' => env('INSIDE_CONTACT_WHATSAPP'),
+    ],
+
+    /**
+     * Public web origin used to build shareable listing/office links
+     * (FR-SRCH-08). Deep linking into the installed app is configured by the
+     * mobile app against the same host.
+     */
+    'share_base_url' => env('INSIDE_SHARE_BASE_URL', env('APP_URL')),
+
+    /**
      * Design registry only. Runtime activation belongs to modules_statuses.json.
      * "requires" records planned synchronous code dependencies, not event flow.
      */
@@ -27,7 +44,7 @@ return [
             'id' => 'M04', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => [],
         ],
         'Listings' => [
-            'id' => 'M05', 'status' => 'implemented-partial', 'phases' => ['D1', 'D2'],
+            'id' => 'M05', 'status' => 'implemented-core', 'phases' => ['D1', 'D2'],
             'requires' => ['Identity', 'Catalog', 'Organizations', 'Subscriptions', 'Brokerage'],
         ],
         'Search' => [
@@ -35,11 +52,11 @@ return [
             'requires' => ['Listings', 'Catalog', 'Organizations', 'Subscriptions'],
         ],
         'Moderation' => [
-            'id' => 'M07', 'status' => 'planned', 'phases' => ['D1', 'D3'],
+            'id' => 'M07', 'status' => 'implemented-core', 'phases' => ['D1', 'D3'],
             'requires' => ['AccessControl', 'Listings', 'Organizations'],
         ],
         'PropertyRequests' => [
-            'id' => 'M08', 'status' => 'planned', 'phases' => ['D1'],
+            'id' => 'M08', 'status' => 'implemented-core', 'phases' => ['D1'],
             'requires' => ['Identity', 'Catalog', 'Search', 'AccessControl'],
         ],
         'Brokerage' => [
@@ -54,20 +71,20 @@ return [
             'requires' => ['Subscriptions', 'Settings'],
         ],
         'Services' => [
-            'id' => 'M12', 'status' => 'planned', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],
+            'id' => 'M12', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],
         ],
         'Investments' => [
             'id' => 'M13', 'status' => 'planned', 'phases' => ['D3'],
             'requires' => ['Identity', 'Organizations', 'Catalog'],
         ],
         'Notifications' => [
-            'id' => 'M14', 'status' => 'planned', 'phases' => ['D1'], 'requires' => ['Identity'],
+            'id' => 'M14', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity'],
         ],
         'Content' => [
-            'id' => 'M15', 'status' => 'planned', 'phases' => ['Existing', 'D3'], 'requires' => ['Subscriptions'],
+            'id' => 'M15', 'status' => 'implemented-core', 'phases' => ['Existing', 'D3'], 'requires' => ['Subscriptions'],
         ],
         'Analytics' => [
-            'id' => 'M16', 'status' => 'planned', 'phases' => ['D1', 'D2', 'D3'], 'requires' => [],
+            'id' => 'M16', 'status' => 'implemented-core', 'phases' => ['D1', 'D2', 'D3'], 'requires' => [],
         ],
         'Audit' => [
             'id' => 'M17', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity'],

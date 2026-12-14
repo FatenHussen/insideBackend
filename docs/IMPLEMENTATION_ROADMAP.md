@@ -8,7 +8,9 @@ Scope: inspect existing Laravel and preserve data; install compatible core packa
 
 Phase 02 completed the D1 Catalog and office-organization verification core plus effective-dated exchange rates.
 
-Phase 03 completed stage 4: the M09 Brokerage terms slice (immutable numbered versions, owner consent register, deletion refused once accepted) and the M10 Subscriptions D1 core (packages with immutable versions, the once-per-commercial-registration trial with its launch-date start rule, manual activation with reason and duration, office-scoped special discounts, idempotent quota/credit consumption, and idempotent scheduled expiry plus deduplicated 7-day/1-day reminders). The verified badge is now entitlement-driven rather than hardcoded. Listings, Search, Moderation, PropertyRequests, Payments and Investments remain gated to their own phases, and subscription pricing arithmetic stays blocked on GAP-011.
+Phase 03 completed stage 4: the M09 Brokerage terms slice (immutable numbered versions, owner consent register, deletion refused once accepted) and the M10 Subscriptions D1 core (packages with immutable versions, the once-per-commercial-registration trial with its launch-date start rule, manual activation with reason and duration, office-scoped special discounts, idempotent quota/credit consumption, and idempotent scheduled expiry plus deduplicated 7-day/1-day reminders). The verified badge is now entitlement-driven rather than hardcoded. Subscription pricing arithmetic stays blocked on GAP-011.
+
+Phase 04 completed stages 5–9 for D1: M05 Listings write slice, M07 Moderation, M06 Search completion, M08 PropertyRequests, M09 Brokerage inquiries/deals/commissions, M12 Services, M14 Notifications, M15 Content banners and M16 Analytics, plus the FR-AUTH-07 deletion integrations (listings archive, request closure, device removal). Stage 10 (D2 Payments/online subscriptions/social publication) stays blocked on official provider documentation and credentials (GAP-012) and on GAP-011; stage 11 (D3 Investments, office portal, paid placement) is not exposed early. Stage 12 production hardening remains open.
 
 **Stop here for Foundation review before full Identity.** A module registration or provider shell does not complete any business FR. No OTP sender, staff login, RBAC grant seed, business table, listing, subscription or payment endpoint is authorized as part of this checkpoint. Exact completed work/package versions/check results are recorded by the Foundation implementation report.
 
@@ -52,18 +54,18 @@ M14/M16/M17 infrastructure contracts are introduced early when first needed. Bus
 | M02 AccessControl | D1 staff grants/policies; D3 independent office permissions | Planned |
 | M03 Organizations | D1 office verification; D3 developer/investment linked capabilities | Planned |
 | M04 Catalog | D1 managed bilingual references/typed dynamic attributes | Planned |
-| M05 Listings | D1 revisions/availability/archive/office-credit features; D2 owner paid featuring | Read-model schema implemented; owner create/submit/revise, images and quotas pending |
-| M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | D1 public query/filter/sort and favorites implemented; office surfaces and reports pending |
-| M07 Moderation | D1 listing/office review; D3 projects/progress/opportunities | Planned |
-| M08 PropertyRequests | D1 private requests/matching/offers | Planned |
-| M09 Brokerage | D1 versioned terms first, inquiries/deals/commissions later | Terms slice implemented; inquiries/deals/commissions pending stage 7 |
+| M05 Listings | D1 revisions/availability/archive/office-credit features; D2 owner paid featuring | D1 implemented (stage 5): wizard drafts, revisions, 3–20 watermarked images, owner 3-active and office package quotas, terms consent, archive, 30/7-day availability cycle with office hide and owner contact tasks, package-driven visibility, credit featuring with pre-start refund, price history, staff transfer to office, deletion archive. D2 owner paid featuring absent |
+| M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | D1 implemented: public query/filter/sort (featured, then search-priority package, then requested order), favorites with hidden/archived state, office page, office contact with click metric, share links, INSIDE/office publisher presentation |
+| M07 Moderation | D1 listing/office review; D3 projects/progress/opportunities | D1 implemented: new/edited queues with 15-minute claims and token-checked single decisions, diff view, review time, editable rejection reasons, reports (one per user/reason), duplicate candidates. Office queue served by Organizations. D3 absent |
+| M08 PropertyRequests | D1 private requests/matching/offers | D1 implemented (stage 6); GAP-003 resolved as closure reason `merged` |
+| M09 Brokerage | D1 versioned terms first, inquiries/deals/commissions later | D1 implemented: terms, inquiries with recontact, sequential stages, deals, manual due/collected commissions, monthly per-employee report, audited reveals |
 | M10 Subscriptions | D1 manual/trial/credit rules; D2 online/social; D3 paid placements | D1 core implemented; D2 online/social and D3 placements pending |
 | M11 Payments | D1 ensure legacy methods absent; D2 official gateways | Planned; gateway routes disabled |
-| M12 Services | D1 service requests and support workflow | Planned |
+| M12 Services | D1 service requests and support workflow | D1 implemented: managed catalog (4 services, optional price, no payment), requests, claim/assign, status history, notes, one notification per change, audited reveal |
 | M13 Investments | D3 only; no money collection | Planned; disabled |
-| M14 Notifications | D1 provider boundary/in-app/push/jobs/campaigns; later phase event templates | Planned |
-| M15 Content | Existing FR-ADM-15 rebuild/parity plus phase-specific entitlement reads | Planned; parity gap |
-| M16 Analytics | D1 event capture and real metrics; later payment/investment metrics | Planned |
+| M14 Notifications | D1 provider boundary/in-app/push/jobs/campaigns; later phase event templates | D1 implemented: module-registered templates, deduplicated inbox, staff inbox and counters, preferences (marketing only), device tokens, queued push behind an unconfigured provider contract (GAP-008), campaigns with preview, schedule and send-time opt-out |
+| M15 Content | Existing FR-ADM-15 rebuild/parity plus phase-specific entitlement reads | Banners implemented (placements, schedule, safe links, images); legacy parity unverified (GAP-013) |
+| M16 Analytics | D1 event capture and real metrics; later payment/investment metrics | D1 implemented: idempotent event log, launch-clipped period metrics with comparison and targets, audited CSV export |
 | M17 Audit | D1 immutable auth/admin/sensitive access; all later modules append events | Planned |
 | M18 Settings | D1 typed config/launch/OTP/timeouts/FX history; later approved integrations | Planned |
 

@@ -8,6 +8,7 @@ use Illuminate\Database\Seeder;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Services\Database\Seeders\ServicesDatabaseSeeder;
 use Modules\Settings\Database\Seeders\AuthenticationConfigurationSeeder;
 
 /**
@@ -24,6 +25,7 @@ class DatabaseSeeder extends Seeder
             AccessControlDatabaseSeeder::class,
             GeographySeeder::class,
             PropertyReferenceSeeder::class,
+            ServicesDatabaseSeeder::class,
         ]);
     }
 }

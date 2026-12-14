@@ -69,6 +69,44 @@ class OrganizationVerificationTest extends TestCase
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->assertJsonPath('data.verification.submission_version', 2);
     }
 
+    public function test_owner_sees_the_decision_reason_and_is_notified_without_reviewer_details(): void
+    {
+        [$owner, $organizationId] = $this->office();
+        Sanctum::actingAs($owner, ['customer']);
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()
+            ->assertJsonPath('data.verification.status', 'pending')
+            ->assertJsonPath('data.verification.decision_reason', null)
+            ->assertJsonMissingPath('data.verification.locked_by')
+            ->json('data.verification.id');
+
+        $this->signInReviewer();
+        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'changes_requested', 'reason' => 'Upload a clearer licence scan'])->assertOk();
+
+        Sanctum::actingAs($owner, ['customer']);
+        $this->getJson('/api/v1/mobile/organizations/'.$organizationId.'/verification')->assertOk()
+            ->assertJsonPath('data.verification.status', 'changes_requested')
+            ->assertJsonPath('data.verification.decision_reason', 'Upload a clearer licence scan')
+            ->assertJsonMissingPath('data.verification.locked_by')
+            ->assertJsonMissingPath('data.verification.locked_at');
+        $this->getJson('/api/v1/mobile/notifications')->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.type', 'organization.verification_changes_requested')
+            ->assertJsonPath('data.items.0.category', 'operational')
+            ->assertJsonPath('data.items.0.data.screen', 'my_office')
+            ->assertJsonPath('data.items.0.data.target_id', $organizationId)
+            ->assertJsonPath('data.items.0.body.en', 'Verification of "Inside Office" needs changes: Upload a clearer licence scan');
+    }
+
+    public function test_verification_status_is_null_before_the_first_submission(): void
+    {
+        [$owner, $organizationId] = $this->office();
+        Sanctum::actingAs($owner, ['customer']);
+
+        $this->getJson('/api/v1/mobile/organizations/'.$organizationId.'/verification')->assertOk()
+            ->assertJsonPath('data.verification', null);
+    }
+
     public function test_verified_public_profile_never_exposes_sensitive_registration_or_documents(): void
     {
         [$owner, $organizationId] = $this->office();

@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property string $id
  * @property string $owner_user_id
+ * @property string $slug
  * @property string $commercial_name
+ * @property array<int, string>|null $contact_numbers
+ * @property string|null $address
  * @property string $commercial_registration_hash
  * @property string|null $logo_path
  * @property string $verification_status

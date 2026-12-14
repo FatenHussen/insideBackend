@@ -1,13 +1,16 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Brokerage\Http\Controllers\Api\V1\BrokerageReportController;
 use Modules\Brokerage\Http\Controllers\Api\V1\BrokerageTermsController;
+use Modules\Brokerage\Http\Controllers\Api\V1\InquiryAdministrationController;
+use Modules\Brokerage\Http\Controllers\Api\V1\SeekerInquiryController;
 
 /**
- * M09 Brokerage, D1 terms slice (FR-ADM-11, UC-17/UC-47).
- *
- * Inquiries, follow-up, deals and commissions are later stage-7 work and have
- * no placeholder routes here.
+ * M09 Brokerage, D1: terms versioning (FR-ADM-11, UC-17/UC-47) and the
+ * stage-7 inquiry, follow-up, deal and commission workflow (FR-SRCH-06,
+ * FR-ADM-03, UC-09/UC-39). Commission is collected offline only (BR-05); there
+ * is no electronic collection route.
  */
 Route::get('public/brokerage-terms/current', [BrokerageTermsController::class, 'publicCurrent'])->name('public.brokerage-terms.current');
 
@@ -24,4 +27,30 @@ Route::prefix('admin/brokerage-terms')->name('admin.brokerage-terms.')->middlewa
     Route::delete('{version}', [BrokerageTermsController::class, 'destroy'])->whereUuid('version')->middleware('permission:brokerage_terms.manage,staff')->name('destroy');
     Route::post('{version}/publish', [BrokerageTermsController::class, 'publish'])->whereUuid('version')->middleware('permission:brokerage_terms.publish,staff')->name('publish');
     Route::get('{version}/consents', [BrokerageTermsController::class, 'consents'])->whereUuid('version')->middleware('permission:brokerage_terms.view,staff')->name('consents');
+});
+
+/** FR-SRCH-06 / UC-09: a signed-in seeker contacts INSIDE about an owner listing. */
+Route::prefix('mobile/inquiries')->name('mobile.inquiries.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
+    Route::get('', [SeekerInquiryController::class, 'index'])->name('index');
+    Route::post('', [SeekerInquiryController::class, 'store'])->name('store');
+});
+
+/** FR-ADM-03 / UC-39: follow-up queue, stages, deal, commission and logged reveals. */
+Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['web', 'staff.auth'])->group(function (): void {
+    Route::get('', [InquiryAdministrationController::class, 'index'])->middleware('permission:inquiries.view|inquiries.view_all|inquiries.assign,staff')->name('index');
+    Route::get('{inquiry}', [InquiryAdministrationController::class, 'show'])->whereUuid('inquiry')->middleware('permission:inquiries.view|inquiries.view_all|inquiries.assign,staff')->name('show');
+    Route::post('{inquiry}/assign', [InquiryAdministrationController::class, 'assign'])->whereUuid('inquiry')->middleware('permission:inquiries.assign,staff')->name('assign');
+    Route::post('{inquiry}/stage', [InquiryAdministrationController::class, 'changeStage'])->whereUuid('inquiry')->middleware('permission:inquiries.update,staff')->name('stage');
+    Route::post('{inquiry}/notes', [InquiryAdministrationController::class, 'addNote'])->whereUuid('inquiry')->middleware('permission:inquiries.update,staff')->name('notes.store');
+    Route::post('{inquiry}/deal', [InquiryAdministrationController::class, 'recordDeal'])->whereUuid('inquiry')->middleware('permission:deals.create,staff')->name('deal.store');
+    Route::post('{inquiry}/commission', [InquiryAdministrationController::class, 'recordCommission'])->whereUuid('inquiry')->middleware('permission:commissions.record,staff')->name('commission.store');
+    Route::post('{inquiry}/commission/collect', [InquiryAdministrationController::class, 'collectCommission'])->whereUuid('inquiry')->middleware('permission:commissions.collect,staff')->name('commission.collect');
+    Route::post('{inquiry}/seeker/reveal', [InquiryAdministrationController::class, 'revealSeeker'])->whereUuid('inquiry')->middleware('permission:sensitive_data.reveal,staff')->name('seeker.reveal');
+    Route::post('{inquiry}/owner/reveal', [InquiryAdministrationController::class, 'revealOwner'])->whereUuid('inquiry')->middleware('permission:sensitive_data.reveal,staff')->name('owner.reveal');
+});
+
+/** FR-ADM-03 AC-3: monthly per-employee report; the CSV export is audited. */
+Route::prefix('admin/brokerage-reports')->name('admin.brokerage-reports.')->middleware(['web', 'staff.auth', 'permission:brokerage_reports.view,staff'])->group(function (): void {
+    Route::get('monthly', [BrokerageReportController::class, 'monthly'])->name('monthly');
+    Route::get('monthly/export', [BrokerageReportController::class, 'export'])->name('monthly.export');
 });

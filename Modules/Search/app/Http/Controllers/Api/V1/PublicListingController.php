@@ -70,6 +70,7 @@ final class PublicListingController extends Controller
 
         $featured = Listing::query()->publiclyVisible()->with('images')
             ->whereNotNull('featured_until')->where('featured_until', '>', now())
+            ->where(fn ($window) => $window->whereNull('featured_from')->orWhere('featured_from', '<=', now()))
             ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
 
         $recent = Listing::query()->publiclyVisible()->with('images')
@@ -90,30 +91,52 @@ final class PublicListingController extends Controller
         $record = Listing::query()->publiclyVisible()->find($listing);
         abort_if($record === null, 404);
 
-        $file = ListingImage::query()->where('listing_id', $record->id)->whereKey($image)->first();
+        // A pending edit's new images stay private until approved (FR-LST-05).
+        $file = ListingImage::query()->where('listing_id', $record->id)->where('revision_id', $record->approved_revision_id)->whereKey($image)->first();
         abort_if($file === null, 404);
 
-        $disk = Storage::disk($file->disk);
-        abort_unless($disk->exists($file->path), 404);
+        // Only the served variant (watermarked for owner listings) is public;
+        // the original stays on the private disk for the team.
+        $public = $file->publicFile();
+        $disk = Storage::disk($public['disk']);
+        abort_unless($disk->exists($public['path']), 404);
 
-        return $disk->response($file->path, null, ['Cache-Control' => 'public, max-age=86400']);
+        return $disk->response($public['path'], null, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    /** FR-SRCH-04: the seeker's saved listings. */
+    /**
+     * FR-SRCH-04/07: the seeker's saved listings. A saved listing that was
+     * later hidden or archived stays in the list with its state (FR-SRCH-07
+     * AC-1) but without its content, so nothing non-public leaks through it.
+     */
     public function favorites(Request $request): JsonResponse
     {
         $user = $this->customer($request);
 
-        $listings = Listing::query()->publiclyVisible()->with('images')
-            ->whereIn('id', ListingFavorite::query()->where('user_id', $user->id)->select('listing_id'))
-            ->orderByDesc('published_at')->orderBy('id')->paginate(20);
+        $page = ListingFavorite::query()->where('user_id', $user->id)
+            ->orderByDesc('favorited_at')->orderBy('id')->paginate(20);
+        $listings = Listing::query()->with('images')->whereIn('id', $page->getCollection()->pluck('listing_id'))->get()->keyBy('id');
 
-        $listings->getCollection()->each(fn (Listing $listing) => $listing->setAttribute('is_favorited', true));
+        $items = $page->getCollection()->map(function (ListingFavorite $favorite) use ($listings, $request): array {
+            $listing = $listings->get($favorite->listing_id);
+            if ($listing instanceof Listing && $listing->isPubliclyVisible()) {
+                $listing->setAttribute('is_favorited', true);
+
+                return ['availability' => 'available'] + (new PublicListingResource($listing))->resolve($request);
+            }
+
+            return [
+                'id' => $favorite->listing_id,
+                'reference' => $listing?->reference,
+                'availability' => $listing?->archived_at !== null ? 'archived' : 'unavailable',
+                'is_favorited' => true,
+            ];
+        })->values()->all();
 
         return ApiResponse::success($request, [
-            'items' => PublicListingResource::collection($listings->getCollection())->resolve($request),
-            'pagination' => ['current_page' => $listings->currentPage(), 'per_page' => $listings->perPage(),
-                'total' => $listings->total(), 'last_page' => $listings->lastPage()],
+            'items' => $items,
+            'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
+                'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
     }
 
@@ -149,9 +172,11 @@ final class PublicListingController extends Controller
      */
     private function markFavorites(Request $request, array $listings): void
     {
-        $user = $request->user();
+        // Public routes carry no auth middleware, so the default guard never
+        // reads the bearer token; the Sanctum guard is asked explicitly.
+        $user = $request->user('sanctum');
 
-        if (! $user instanceof User || $listings === []) {
+        if (! $user instanceof User || $user->status !== 'active' || $listings === []) {
             return;
         }
 

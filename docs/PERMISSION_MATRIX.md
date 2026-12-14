@@ -38,7 +38,7 @@ The executable allow-list is `Modules/AccessControl/app/Application/PermissionCa
 | discounts.view / discounts.create | Read / create and revoke office-specific discounts | admin, sales |
 | promotions.view / promotions.activate_manually | Read / create and cancel manual office promotions (FR-ADM-07 AC-2) | admin |
 
-There is no role-name bypass in Gate. Spatie permissions and resource policies authorize operations. Only the protected recovery-anchor invariant refers to the admin role. Planned `listings.*`, `requests.*`, `inquiries.*`, `analytics.*`, `campaigns.*`, `content.*`, `payments.*` and `investments.*` grants are not seeded because their modules do not exist yet.
+There is no role-name bypass in Gate. Spatie permissions and resource policies authorize operations. Only the protected recovery-anchor invariant refers to the admin role. D1 `listings.*`, `listing_reports.manage`, `rejection_reasons.manage`, `requests.*`, `offers.send`, `inquiries.*`, `deals.create`, `commissions.record/collect`, `brokerage_reports.view`, `service_requests.*`, `service_catalog.manage`, `campaigns.*`, `content.*` and `analytics.*` are active and seeded per the role matrix below (record scope: follow-up and support act only on records assigned to them unless they hold the matching `*.view_all`). `payments.*`, `social_publications.manage` and `investments.*` stay unseeded until D2/D3.
 ### Engineering protections
 
 - Every staff/role authority mutation writes the persistent `access_control_security_locks` mutex row inside a transaction. This serializes final authority and last-admin checks using freshly loaded identities.

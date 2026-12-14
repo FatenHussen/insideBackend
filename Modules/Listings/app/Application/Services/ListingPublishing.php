@@ -1,0 +1,535 @@
+<?php
+
+namespace Modules\Listings\Application\Services;
+
+use App\Shared\Contracts\AuditRecorder;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Modules\Brokerage\Application\Services\BrokerageTermsService;
+use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageTermsVersion;
+use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
+use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
+use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Domain\Events\ListingRevisionSubmitted;
+use Modules\Listings\Domain\Events\ListingWithdrawn;
+use Modules\Listings\Domain\Exceptions\ListingException;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
+
+/**
+ * Publisher-side listing workflow (FR-LST-01/03/05/07/08, UC-17/18/23).
+ *
+ * The wizard writes into a draft revision; submitting freezes it for review.
+ * Quota checks run when the wizard opens and again at submission, each under a
+ * lock on the stable parent row (the owner's identity row or the office row),
+ * because locking only existing listings would not serialise an empty set.
+ *
+ * @phpstan-import-type Payload from ListingRevision
+ */
+final class ListingPublishing
+{
+    /** FR-LST-08: individual accounts may hold three active listings. */
+    public const OWNER_ACTIVE_LIMIT = 3;
+
+    /** @var list<string> */
+    public const CURRENCIES = ['SYP', 'USD'];
+
+    public function __construct(
+        private ListingImageStore $images,
+        private ListingVisibility $visibility,
+        private ListingSettings $settings,
+        private BrokerageTermsService $terms,
+        private SubscriptionLifecycle $subscriptions,
+        private AuditRecorder $audit,
+    ) {}
+
+    /**
+     * FR-LST-03 AC-1 / FR-LST-08: whether the publisher may open the wizard.
+     *
+     * @return array{allowed: bool, publisher_type: string, active: int, limit: int|null, upgrade: string|null}
+     */
+    public function eligibility(User $user, string $publisherType): array
+    {
+        if ($publisherType === Listing::PUBLISHER_OFFICE) {
+            $organization = $this->ownedOrganization($user);
+            $subscription = $organization === null ? null : $this->subscriptions->entitledSubscriptionFor($organization->id);
+            if ($organization === null || ! $this->isActiveOffice($organization) || $subscription === null) {
+                return ['allowed' => false, 'publisher_type' => $publisherType, 'active' => 0, 'limit' => null, 'upgrade' => 'package'];
+            }
+            $active = $this->officeActiveCount($organization->id);
+
+            return ['allowed' => $active < $subscription->listing_limit, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => $subscription->listing_limit, 'upgrade' => $active < $subscription->listing_limit ? null : 'package'];
+        }
+
+        $active = $this->ownerActiveCount($user->id);
+
+        return ['allowed' => $active < self::OWNER_ACTIVE_LIMIT, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => self::OWNER_ACTIVE_LIMIT, 'upgrade' => $active < self::OWNER_ACTIVE_LIMIT ? null : 'office_account'];
+    }
+
+    /** Wizard step 1: type and purpose. Creates the listing and its first draft. */
+    public function createDraft(User $user, string $publisherType, string $propertyTypeId, string $purposeId): Listing
+    {
+        return DB::transaction(function () use ($user, $publisherType, $propertyTypeId, $purposeId): Listing {
+            $organization = null;
+            if ($publisherType === Listing::PUBLISHER_OFFICE) {
+                $organization = $this->lockOffice($user);
+                $this->assertOfficeQuota($organization, null);
+            } else {
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $this->assertOwnerQuota($user->id, null);
+            }
+
+            $listing = new Listing;
+            $listing->forceFill([
+                'reference' => $this->newReference(),
+                'owner_user_id' => $user->id,
+                'organization_id' => $organization?->id,
+                'publisher_type' => $publisherType,
+                'property_type_id' => $propertyTypeId,
+                'purpose_id' => $purposeId,
+                'status' => Listing::STATUS_DRAFT,
+                'revision_counter' => 1,
+            ])->save();
+
+            ListingRevision::query()->create([
+                'listing_id' => $listing->id,
+                'revision_number' => 1,
+                'status' => ListingRevision::STATUS_DRAFT,
+                'payload' => ['property_type_id' => $propertyTypeId, 'purpose_id' => $purposeId, 'attributes' => []],
+                'created_by_user_id' => $user->id,
+            ]);
+
+            return $listing;
+        });
+    }
+
+    /**
+     * The editable draft of a listing, created on demand: an edit of a
+     * published listing starts from the approved content (FR-LST-05), and a
+     * correction after rejection starts from the rejected revision (FR-LST-04).
+     */
+    public function draftFor(Listing $listing, User $user): ListingRevision
+    {
+        return DB::transaction(function () use ($listing, $user): ListingRevision {
+            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            if ($locked->archived_at !== null) {
+                throw ListingException::notEditable();
+            }
+
+            $draft = ListingRevision::query()->where('listing_id', $locked->id)->where('status', ListingRevision::STATUS_DRAFT)->first();
+            if ($draft instanceof ListingRevision) {
+                return $draft;
+            }
+            if ($locked->pending_revision_id !== null) {
+                throw ListingException::revisionAlreadyPending();
+            }
+
+            $source = ListingRevision::query()->where('listing_id', $locked->id)->orderByDesc('revision_number')->first();
+            $number = $locked->revision_counter + 1;
+            $draft = ListingRevision::query()->create([
+                'listing_id' => $locked->id,
+                'revision_number' => $number,
+                'status' => ListingRevision::STATUS_DRAFT,
+                'payload' => $source->payload ?? ['attributes' => []],
+                'created_by_user_id' => $user->id,
+            ]);
+            $locked->forceFill(['revision_counter' => $number])->save();
+
+            if ($source instanceof ListingRevision) {
+                $this->images->copyToRevision($source, $draft);
+            }
+
+            return $draft;
+        });
+    }
+
+    /**
+     * Wizard steps 1–2 and later edits: merge validated fields into the
+     * draft. Changing the type drops attribute values of the old type, since
+     * the details step shows only the chosen type's attributes (FR-LST-01 AC-1).
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function updateDraft(Listing $listing, User $user, array $fields): ListingRevision
+    {
+        $draft = $this->draftFor($listing, $user);
+
+        return DB::transaction(function () use ($draft, $fields): ListingRevision {
+            $locked = ListingRevision::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->isEditable()) {
+                throw ListingException::notEditable();
+            }
+
+            /** @var Payload $payload */
+            $payload = $locked->payload;
+            $typeChanged = isset($fields['property_type_id']) && $fields['property_type_id'] !== ($payload['property_type_id'] ?? null);
+
+            foreach (ListingRevision::CONTENT_FIELDS as $field) {
+                if (array_key_exists($field, $fields)) {
+                    $payload[$field] = $field === 'price_currency' && is_string($fields[$field]) ? strtoupper($fields[$field]) : $fields[$field];
+                }
+            }
+
+            $attributes = $typeChanged ? [] : ($payload['attributes'] ?? []);
+            if (isset($fields['attributes']) && is_array($fields['attributes'])) {
+                foreach ($fields['attributes'] as $definitionId => $value) {
+                    if ($value === null) {
+                        unset($attributes[(string) $definitionId]);
+                    } else {
+                        $attributes[(string) $definitionId] = $value;
+                    }
+                }
+            }
+            $payload['attributes'] = $attributes;
+
+            $locked->forceFill(['payload' => $payload])->save();
+
+            return $locked;
+        });
+    }
+
+    /** Wizard step 3 (FR-LST-02 AC-2): add one image to the draft. */
+    public function addImage(Listing $listing, User $user, UploadedFile $file): ListingImage
+    {
+        $draft = $this->draftFor($listing, $user);
+
+        return DB::transaction(function () use ($listing, $draft, $file): ListingImage {
+            $locked = ListingRevision::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            $count = ListingImage::query()->where('revision_id', $locked->id)->count();
+            if ($count >= ListingImage::MAXIMUM_PER_LISTING) {
+                throw ListingException::imageLimitReached();
+            }
+            $next = (int) ListingImage::query()->where('revision_id', $locked->id)->max('display_order') + 1;
+
+            return $this->images->store($listing, $locked, $file, $count === 0 ? 0 : $next);
+        });
+    }
+
+    public function removeImage(Listing $listing, User $user, string $imageId): void
+    {
+        $draft = $this->draftFor($listing, $user);
+        $image = ListingImage::query()->where('revision_id', $draft->id)->whereKey($imageId)->firstOrFail();
+        $this->images->remove($image);
+    }
+
+    /** @param list<string> $orderedImageIds The draft's image ids, cover first. */
+    public function reorderImages(Listing $listing, User $user, array $orderedImageIds): void
+    {
+        $draft = $this->draftFor($listing, $user);
+        $existing = ListingImage::query()->where('revision_id', $draft->id)->pluck('id')->all();
+        sort($existing);
+        $given = $orderedImageIds;
+        sort($given);
+        if ($existing !== $given) {
+            throw ListingException::incomplete(['image_ids' => ['The order must list every image of the draft exactly once.']]);
+        }
+
+        DB::transaction(function () use ($orderedImageIds): void {
+            foreach ($orderedImageIds as $position => $id) {
+                ListingImage::query()->whereKey($id)->update(['display_order' => $position]);
+            }
+        });
+    }
+
+    /**
+     * Wizard step 4 / edit submission. Freezes the draft and sends it to
+     * review. Owner listings require acceptance of the brokerage terms version
+     * in force (FR-LST-01 AC-3); the consent is linked to the revision.
+     */
+    public function submit(Listing $listing, User $user, ?string $acceptedTermsVersionId, ?string $ip, ?string $userAgent): ListingRevision
+    {
+        $now = CarbonImmutable::now();
+
+        $revision = DB::transaction(function () use ($listing, $user, $acceptedTermsVersionId, $ip, $userAgent, $now): ListingRevision {
+            if ($listing->publisher_type === Listing::PUBLISHER_OFFICE) {
+                $organization = $this->lockOffice($user);
+                if ($organization->id !== $listing->organization_id) {
+                    throw ListingException::notEditable();
+                }
+            } else {
+                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            }
+
+            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            if ($locked->archived_at !== null) {
+                throw ListingException::notEditable();
+            }
+            if ($locked->pending_revision_id !== null) {
+                throw ListingException::revisionAlreadyPending();
+            }
+            $draft = ListingRevision::query()->where('listing_id', $locked->id)->where('status', ListingRevision::STATUS_DRAFT)->lockForUpdate()->first();
+            if (! $draft instanceof ListingRevision) {
+                throw ListingException::invalidTransition();
+            }
+
+            $this->assertComplete($draft);
+
+            // A listing already counted as active is not counted twice.
+            $alreadyActive = in_array($locked->status, [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED], true);
+            if (! $alreadyActive) {
+                if ($locked->publisher_type === Listing::PUBLISHER_OFFICE) {
+                    $this->assertOfficeQuota(Organization::query()->findOrFail($locked->organization_id), $locked->id);
+                } else {
+                    $this->assertOwnerQuota($user->id, $locked->id);
+                }
+            }
+
+            $consentId = null;
+            if ($locked->publisher_type === Listing::PUBLISHER_OWNER) {
+                $current = $this->terms->currentPublished();
+                if (! $current instanceof BrokerageTermsVersion) {
+                    throw ListingException::termsNotPublished();
+                }
+                if ($acceptedTermsVersionId !== $current->id) {
+                    throw ListingException::termsVersionMismatch();
+                }
+                $consentId = $this->terms->recordConsent($current, $user->id, $ip, $userAgent, $now)->id;
+            }
+
+            $draft->forceFill(['status' => ListingRevision::STATUS_SUBMITTED, 'submitted_at' => $now, 'brokerage_consent_id' => $consentId])->save();
+
+            $updates = ['pending_revision_id' => $draft->id];
+            if ($locked->status !== Listing::STATUS_PUBLISHED) {
+                $updates['status'] = Listing::STATUS_PENDING_REVIEW;
+                $updates['first_submitted_at'] = $locked->first_submitted_at ?? $now;
+            }
+            $locked->forceFill($updates)->save();
+
+            $isEdit = $locked->approved_revision_id !== null;
+            $listingId = $locked->id;
+            $revisionId = $draft->id;
+            DB::afterCommit(fn () => event(new ListingRevisionSubmitted($listingId, $revisionId, $isEdit)));
+
+            return $draft;
+        });
+
+        $this->audit->record('listing.submitted', $user, 'listing', $listing->id, ['revision_id' => $revision->id, 'revision_number' => $revision->revision_number]);
+
+        return $revision;
+    }
+
+    /**
+     * FR-LST-07: sold or rented at any time moves the listing to the archive,
+     * out of search and matching, while it stays visible to its publisher.
+     */
+    public function archive(Listing $listing, User $user, string $reason): Listing
+    {
+        $archived = DB::transaction(function () use ($listing, $reason): Listing {
+            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            if ($locked->archived_at !== null || $locked->status !== Listing::STATUS_PUBLISHED) {
+                throw ListingException::invalidTransition();
+            }
+            $wasPublic = $locked->isPubliclyVisible();
+            $now = CarbonImmutable::now();
+
+            $locked->forceFill(['archived_at' => $now, 'archive_reason' => $reason, 'featured_until' => null, 'featured_from' => null])->save();
+            ListingAvailabilityCheck::query()->where('listing_id', $locked->id)->whereNull('responded_at')
+                ->update(['responded_at' => $now, 'response' => $reason, 'updated_at' => $now]);
+
+            if ($wasPublic) {
+                $listingId = $locked->id;
+                DB::afterCommit(fn () => event(new ListingWithdrawn($listingId, 'archived:'.$reason)));
+            }
+
+            return $locked;
+        });
+
+        $this->audit->record('listing.archived', $user, 'listing', $listing->id, ['reason' => $reason]);
+
+        return $archived;
+    }
+
+    /**
+     * FR-LST-06 AC-1/2: "available" restarts the 30-day count and brings back
+     * an office listing hidden for not answering; "sold"/"rented" archive it.
+     */
+    public function respondToAvailability(Listing $listing, User $user, string $response): Listing
+    {
+        if (in_array($response, [Listing::ARCHIVE_SOLD, Listing::ARCHIVE_RENTED], true)) {
+            return $this->archive($listing, $user, $response);
+        }
+
+        return DB::transaction(function () use ($listing): Listing {
+            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            if ($locked->archived_at !== null || $locked->status !== Listing::STATUS_PUBLISHED) {
+                throw ListingException::invalidTransition();
+            }
+            $now = CarbonImmutable::now();
+            $open = ListingAvailabilityCheck::query()->where('listing_id', $locked->id)->whereNull('responded_at')->lockForUpdate()->first();
+            if (! $open instanceof ListingAvailabilityCheck) {
+                throw ListingException::noAvailabilityQuestion();
+            }
+
+            $open->forceFill(['responded_at' => $now, 'response' => ListingAvailabilityCheck::RESPONSE_AVAILABLE])->save();
+            $locked->forceFill([
+                'availability_confirmed_at' => $now,
+                'availability_due_at' => $now->addDays($this->settings->get('availability_interval_days')),
+            ])->save();
+            $this->visibility->removeHideReason($locked, Listing::HIDDEN_AVAILABILITY, $now);
+
+            return $locked;
+        });
+    }
+
+    public function ownerActiveCount(string $userId, ?string $exceptListingId = null): int
+    {
+        return Listing::query()->where('owner_user_id', $userId)->where('publisher_type', Listing::PUBLISHER_OWNER)
+            ->whereNull('archived_at')
+            ->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED])
+            ->when($exceptListingId !== null, fn ($query) => $query->whereKeyNot($exceptListingId))
+            ->count();
+    }
+
+    /** FR-LST-03 AC-4: archived and hidden listings do not count. */
+    public function officeActiveCount(string $organizationId, ?string $exceptListingId = null): int
+    {
+        return Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
+            ->whereNull('archived_at')->whereNull('hidden_at')
+            ->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED])
+            ->when($exceptListingId !== null, fn ($query) => $query->whereKeyNot($exceptListingId))
+            ->count();
+    }
+
+    public function ownedOrganization(User $user): ?Organization
+    {
+        return Organization::query()->where('owner_user_id', $user->id)->first();
+    }
+
+    private function assertOwnerQuota(string $userId, ?string $exceptListingId): void
+    {
+        if ($this->ownerActiveCount($userId, $exceptListingId) >= self::OWNER_ACTIVE_LIMIT) {
+            throw ListingException::ownerLimitReached(self::OWNER_ACTIVE_LIMIT);
+        }
+    }
+
+    private function assertOfficeQuota(Organization $organization, ?string $exceptListingId): void
+    {
+        $subscription = $this->subscriptions->entitledSubscriptionFor($organization->id);
+        if ($subscription === null || ! $this->isActiveOffice($organization)) {
+            throw ListingException::officeNotEntitled();
+        }
+        if ($this->officeActiveCount($organization->id, $exceptListingId) >= $subscription->listing_limit) {
+            throw ListingException::officeLimitReached($subscription->listing_limit);
+        }
+    }
+
+    private function lockOffice(User $user): Organization
+    {
+        $organization = Organization::query()->where('owner_user_id', $user->id)->lockForUpdate()->first();
+        if (! $organization instanceof Organization || ! $this->isActiveOffice($organization)) {
+            throw ListingException::officeNotEntitled();
+        }
+
+        return $organization;
+    }
+
+    private function isActiveOffice(Organization $organization): bool
+    {
+        return $organization->verification_status === 'verified' && $organization->account_status === 'active';
+    }
+
+    /** Validates a frozen-to-be draft against the catalog and FR-LST-02. */
+    private function assertComplete(ListingRevision $draft): void
+    {
+        /** @var Payload $payload */
+        $payload = $draft->payload;
+        $errors = [];
+
+        foreach (['property_type_id', 'purpose_id', 'region_id', 'title_ar', 'price_amount', 'price_currency'] as $field) {
+            if (! isset($payload[$field]) || $payload[$field] === '') {
+                $errors[$field][] = 'This field is required before submission.';
+            }
+        }
+        if (isset($payload['price_currency']) && ! in_array($payload['price_currency'], self::CURRENCIES, true)) {
+            $errors['price_currency'][] = 'The currency must be SYP or USD.';
+        }
+        if (! empty($payload['neighborhood_id']) && ! empty($payload['region_id'])
+            && ! Neighborhood::query()->whereKey($payload['neighborhood_id'])->where('region_id', $payload['region_id'])->exists()) {
+            $errors['neighborhood_id'][] = 'The neighborhood does not belong to the selected region.';
+        }
+
+        $imageCount = ListingImage::query()->where('revision_id', $draft->id)->count();
+        if ($imageCount < ListingImage::MINIMUM_PER_LISTING || $imageCount > ListingImage::MAXIMUM_PER_LISTING) {
+            $errors['images'][] = 'A listing needs between 3 and 20 images.';
+        }
+
+        if (! empty($payload['property_type_id'])) {
+            $errors += $this->attributeErrors((string) $payload['property_type_id'], $payload['attributes'] ?? []);
+        }
+
+        if ($errors !== []) {
+            throw ListingException::incomplete($errors);
+        }
+    }
+
+    /**
+     * Type-specific attributes must be mapped to the chosen type, required
+     * ones present, and each value valid for its definition (FR-LST-01 AC-1).
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, list<string>>
+     */
+    private function attributeErrors(string $propertyTypeId, array $attributes): array
+    {
+        $errors = [];
+        $mappings = DB::table('catalog_property_type_attributes')->where('property_type_id', $propertyTypeId)->get()->keyBy('attribute_definition_id');
+        $definitions = AttributeDefinition::query()->whereIn('id', $mappings->keys())->where('is_active', true)->get()->keyBy('id');
+
+        foreach ($attributes as $definitionId => $value) {
+            $definition = $definitions->get($definitionId);
+            if (! $definition instanceof AttributeDefinition) {
+                $errors['attributes.'.$definitionId][] = 'This attribute does not apply to the selected property type.';
+
+                continue;
+            }
+            $message = $this->attributeValueError($definition, $value);
+            if ($message !== null) {
+                $errors['attributes.'.$definitionId][] = $message;
+            }
+        }
+
+        foreach ($mappings as $definitionId => $mapping) {
+            if ((bool) $mapping->is_required && $definitions->has($definitionId) && ! array_key_exists((string) $definitionId, $attributes)) {
+                $errors['attributes.'.$definitionId][] = 'This attribute is required for the selected property type.';
+            }
+        }
+
+        return $errors;
+    }
+
+    private function attributeValueError(AttributeDefinition $definition, mixed $value): ?string
+    {
+        return match ($definition->value_type) {
+            'numeric' => ! is_numeric($value) ? 'A number is required.'
+                : (($definition->getAttribute('numeric_min') !== null && (float) $value < (float) $definition->getAttribute('numeric_min'))
+                    || ($definition->getAttribute('numeric_max') !== null && (float) $value > (float) $definition->getAttribute('numeric_max'))
+                    ? 'The number is out of the allowed range.' : null),
+            'text' => ! is_string($value) ? 'Text is required.'
+                : (mb_strlen($value) > (int) ($definition->getAttribute('text_max_length') ?? 500)
+                    || mb_strlen($value) < (int) ($definition->getAttribute('text_min_length') ?? 0) ? 'The text length is not allowed.' : null),
+            'boolean' => is_bool($value) ? null : 'Yes or no is required.',
+            'select' => is_string($value) && AttributeOption::query()->whereKey($value)->where('attribute_definition_id', $definition->id)->where('is_active', true)->exists()
+                ? null : 'Choose one of the listed options.',
+            default => 'Unsupported attribute type.',
+        };
+    }
+
+    private function newReference(): string
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $reference = 'LST-'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+            if (! Listing::query()->where('reference', $reference)->exists()) {
+                return $reference;
+            }
+        }
+
+        return 'LST-'.strtoupper(Str::random(10));
+    }
+}

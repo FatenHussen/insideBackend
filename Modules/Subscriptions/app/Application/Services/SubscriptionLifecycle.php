@@ -216,6 +216,37 @@ final class SubscriptionLifecycle
     }
 
     /**
+     * FR-LST-09 AC-2: return a consumed unit. The usage row is marked reversed
+     * rather than deleted; reversing twice is a no-op.
+     */
+    public function reverseFeatureUsage(string $usageId, string $reason, ?CarbonImmutable $now = null): SubscriptionFeatureUsage
+    {
+        $now ??= CarbonImmutable::now();
+
+        return DB::transaction(function () use ($usageId, $reason, $now): SubscriptionFeatureUsage {
+            $usage = SubscriptionFeatureUsage::query()->whereKey($usageId)->lockForUpdate()->firstOrFail();
+            if ($usage->reversed_at === null) {
+                $usage->forceFill(['reversed_at' => $now, 'reversal_reason' => mb_substr($reason, 0, 200)])->save();
+            }
+
+            return $usage;
+        });
+    }
+
+    /** The subscription currently granting entitlement to an office, if any. */
+    public function entitledSubscriptionFor(string $organizationId, ?CarbonImmutable $at = null): ?Subscription
+    {
+        $at ??= CarbonImmutable::now();
+
+        return Subscription::query()
+            ->where('organization_id', $organizationId)
+            ->where('status', Subscription::STATUS_ACTIVE)
+            ->orderByDesc('starts_at')
+            ->get()
+            ->first(fn (Subscription $subscription): bool => $subscription->grantsEntitlement($at));
+    }
+
+    /**
      * Start scheduled prelaunch subscriptions whose launch day has arrived
      * (BR-14). Processing is idempotent: an already-started subscription is not
      * matched again.

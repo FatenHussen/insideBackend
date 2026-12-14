@@ -87,10 +87,10 @@ final class Subscription extends Model
             && ! ($this->ends_at !== null && $at->greaterThanOrEqualTo($this->ends_at));
     }
 
-    /** Total units of a feature already consumed under this subscription. */
+    /** Total units of a feature consumed under this subscription and not returned. */
     public function consumedUnits(string $feature): int
     {
-        return (int) $this->featureUsages()->where('feature', $feature)->sum('quantity');
+        return (int) $this->featureUsages()->where('feature', $feature)->whereNull('reversed_at')->sum('quantity');
     }
 
     public function allowanceFor(string $feature): int

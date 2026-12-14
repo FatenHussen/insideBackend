@@ -13,6 +13,7 @@ use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
 use Tests\TestCase;
 
 /**
@@ -272,6 +273,40 @@ class PublicListingSearchTest extends TestCase
 
         // An unauthenticated read carries no favorite flag at all.
         $this->getJson('/api/v1/public/listings')->assertOk();
+    }
+
+    /**
+     * The mobile app sends a real bearer token to the public routes, which
+     * carry no auth middleware. Sanctum::actingAs would mask a guard mismatch,
+     * so this issues a genuine personal access token instead.
+     */
+    public function test_public_reads_flag_favorites_for_a_real_bearer_token(): void
+    {
+        $listing = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $seeker = User::factory()->create();
+        ListingFavorite::query()->create(['user_id' => $seeker->id, 'listing_id' => $listing->id, 'favorited_at' => now()]);
+        $headers = ['Authorization' => 'Bearer '.$seeker->createToken('mobile-device', ['customer'])->plainTextToken];
+
+        $this->getJson('/api/v1/public/listings', $headers)->assertOk()
+            ->assertJsonPath('data.items.0.is_favorited', true);
+        $this->getJson('/api/v1/public/listings/'.$listing->id, $headers)->assertOk()
+            ->assertJsonPath('data.listing.is_favorited', true);
+        $this->getJson('/api/v1/public/listings/home', $headers)->assertOk()
+            ->assertJsonPath('data.recent.0.is_favorited', true);
+    }
+
+    public function test_public_reads_omit_the_favorite_flag_for_anonymous_invalid_or_suspended_callers(): void
+    {
+        $listing = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $suspended = User::factory()->create(['status' => 'suspended']);
+        $suspendedToken = $suspended->createToken('mobile-device', ['customer'])->plainTextToken;
+
+        $this->getJson('/api/v1/public/listings')->assertOk()
+            ->assertJsonMissingPath('data.items.0.is_favorited');
+        $this->getJson('/api/v1/public/listings', ['Authorization' => 'Bearer 999|not-a-real-token'])->assertOk()
+            ->assertJsonMissingPath('data.items.0.is_favorited');
+        $this->getJson('/api/v1/public/listings/'.$listing->id, ['Authorization' => 'Bearer '.$suspendedToken])->assertOk()
+            ->assertJsonMissingPath('data.listing.is_favorited');
     }
 
     /** @param array<string, mixed> $overrides */

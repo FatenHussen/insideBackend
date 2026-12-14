@@ -88,9 +88,9 @@ final class Listing extends Model
 
     public const PUBLISHER_OFFICE = 'office';
 
-    public const HIDDEN_AVAILABILITY = 'availability_unconfirmed';
+    public const HIDDEN_AVAILABILITY = 'availability';
 
-    public const HIDDEN_SUBSCRIPTION = 'subscription_inactive';
+    public const HIDDEN_SUBSCRIPTION = 'subscription';
 
     public const HIDDEN_MODERATION = 'moderation';
 
