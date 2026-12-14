@@ -6,15 +6,18 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Modules\Listings\Console\RunListingLifecycle;
 use Modules\Listings\Infrastructure\Integrations\ArchiveListingsOnDeletion;
+use Modules\Listings\Infrastructure\Integrations\ListingOfficeDirectory;
 use Modules\Listings\Infrastructure\Integrations\ListingOwnerAudienceSource;
 use Modules\Listings\Infrastructure\Integrations\ListingWorkloadCounter;
 use Modules\Notifications\Application\Services\NotificationTemplates;
+use Modules\Subscriptions\Domain\Contracts\OfficeListingDirectory;
 
 class ListingsServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->register(RouteServiceProvider::class);
+        $this->app->bind(OfficeListingDirectory::class, ListingOfficeDirectory::class);
         $this->app->tag([ListingOwnerAudienceSource::class], 'inside.campaign_audience_sources');
         $this->app->tag([ListingWorkloadCounter::class], 'inside.staff_workload_counters');
         $this->app->tag([ArchiveListingsOnDeletion::class], 'inside.customer_deletion_participants');

@@ -197,6 +197,24 @@ final class DashboardCatalog
                 'view' => ['analytics.view'],
                 'actions' => ['export' => ['analytics.export']],
             ],
+            'social_publications' => [
+                'label' => 'Social publication requests',
+                'module' => 'Subscriptions',
+                'view' => ['social_publications.manage'],
+                'actions' => ['manage' => ['social_publications.manage']],
+            ],
+            'investments' => [
+                'label' => 'Projects and investment opportunities',
+                'module' => 'Investments',
+                'view' => ['investments.view'],
+                'actions' => [
+                    'review' => ['investments.review'],
+                    'publish_inside' => ['investments.publish_inside'],
+                    'export_interests' => ['investment_interests.export'],
+                    'manage_disclaimer' => ['investment_disclaimer.manage'],
+                    'review_capabilities' => ['organizations.capabilities.review'],
+                ],
+            ],
             'audit' => [
                 'label' => 'Action and access log',
                 'module' => 'Audit',

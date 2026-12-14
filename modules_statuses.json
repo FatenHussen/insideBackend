@@ -14,5 +14,6 @@
     "Search": true,
     "Moderation": true,
     "PropertyRequests": true,
-    "Analytics": true
+    "Analytics": true,
+    "Investments": true
 }

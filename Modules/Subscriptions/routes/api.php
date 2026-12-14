@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Subscriptions\Http\Controllers\Api\V1\PackageController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\PromotionController;
+use Modules\Subscriptions\Http\Controllers\Api\V1\SocialPublicationController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SpecialDiscountController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionController;
 
@@ -49,3 +50,21 @@ Route::prefix('admin/promotions')->name('admin.promotions.')->middleware(['web',
     Route::post('', [PromotionController::class, 'store'])->middleware('permission:promotions.activate_manually,staff')->name('store');
     Route::post('{promotion}/cancel', [PromotionController::class, 'cancel'])->whereUuid('promotion')->middleware('permission:promotions.activate_manually,staff')->name('cancel');
 });
+
+/**
+ * D2 — FR-OFC-08 / FR-ADM-13 social publication on INSIDE accounts. Built but
+ * closed until the D2 gate opens (config inside.features.social_publication).
+ */
+Route::prefix('mobile/social-publications')->name('mobile.social-publications.')
+    ->middleware(['feature:social_publication', 'auth:sanctum', 'customer.auth'])->group(function (): void {
+        Route::get('', [SocialPublicationController::class, 'mine'])->name('index');
+        Route::post('', [SocialPublicationController::class, 'store'])->name('store');
+        Route::post('{publication}/cancel', [SocialPublicationController::class, 'cancel'])->whereUuid('publication')->name('cancel');
+    });
+
+Route::prefix('admin/social-publications')->name('admin.social-publications.')
+    ->middleware(['feature:social_publication', 'web', 'staff.auth', 'permission:social_publications.manage,staff'])->group(function (): void {
+        Route::get('', [SocialPublicationController::class, 'adminIndex'])->name('index');
+        Route::post('{publication}/schedule', [SocialPublicationController::class, 'schedule'])->whereUuid('publication')->name('schedule');
+        Route::post('{publication}/publish', [SocialPublicationController::class, 'publish'])->whereUuid('publication')->name('publish');
+    });

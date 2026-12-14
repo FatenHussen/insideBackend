@@ -27,6 +27,19 @@ return [
     'share_base_url' => env('INSIDE_SHARE_BASE_URL', env('APP_URL')),
 
     /**
+     * Delivery-phase gates. D2/D3 capabilities are built but stay unreachable
+     * (404) until the business opens the phase, so nothing ships ahead of its
+     * SRS delivery boundary. Enable per environment only after the phase's
+     * release gate in IMPLEMENTATION_ROADMAP is met.
+     */
+    'features' => [
+        // D2 — FR-OFC-08 / FR-ADM-13: office social publication requests.
+        'social_publication' => (bool) env('INSIDE_FEATURE_SOCIAL_PUBLICATION', false),
+        // D3 — FR-INV-01..06 / FR-ADM-14: developers, investment companies, projects and opportunities.
+        'investments' => (bool) env('INSIDE_FEATURE_INVESTMENTS', false),
+    ],
+
+    /**
      * Design registry only. Runtime activation belongs to modules_statuses.json.
      * "requires" records planned synchronous code dependencies, not event flow.
      */

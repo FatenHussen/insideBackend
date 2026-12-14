@@ -64,6 +64,16 @@ class SubscriptionsServiceProvider extends ServiceProvider
                 'title_ar' => 'انتهت باقتك', 'title_en' => 'Your package has ended',
                 'body_ar' => 'أُخفيت عقاراتك حتى تجديد الباقة، ولم يُحذف شيء.', 'body_en' => 'Your listings are hidden until you renew; nothing was deleted.',
             ],
+            'social_publication.scheduled' => [
+                'category' => 'operational', 'screen' => 'social_publications',
+                'title_ar' => 'تمت جدولة نشر عقارك', 'title_en' => 'Your listing post is scheduled',
+                'body_ar' => 'سيُنشر العقار :listing_reference على حسابات Inside في :scheduled_for.', 'body_en' => 'Listing :listing_reference will be posted on INSIDE accounts on :scheduled_for.',
+            ],
+            'social_publication.published' => [
+                'category' => 'operational', 'screen' => 'social_publications',
+                'title_ar' => 'نُشر عقارك على حسابات Inside', 'title_en' => 'Your listing was posted by INSIDE',
+                'body_ar' => 'نُشر العقار :listing_reference. الرابط: :post_url', 'body_en' => 'Listing :listing_reference was posted: :post_url',
+            ],
         ];
     }
 }

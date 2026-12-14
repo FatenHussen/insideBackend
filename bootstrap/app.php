@@ -2,6 +2,7 @@
 
 use App\Shared\Http\ApiExceptionResponse;
 use App\Shared\Http\Middleware\AssignRequestId;
+use App\Shared\Http\Middleware\EnsureFeatureEnabled;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff.auth' => StaffSessionAuthenticated::class,
             'customer.auth' => CustomerAuthenticated::class,
             'permission' => PermissionMiddleware::class,
+            'feature' => EnsureFeatureEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

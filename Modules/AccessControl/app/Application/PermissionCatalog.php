@@ -86,6 +86,13 @@ final class PermissionCatalog
             'content.manage' => 'Content',
             'analytics.view' => 'Analytics',
             'analytics.export' => 'Analytics',
+            'social_publications.manage' => 'Subscriptions',
+            'investments.view' => 'Investments',
+            'investments.review' => 'Investments',
+            'investments.publish_inside' => 'Investments',
+            'investment_interests.export' => 'Investments',
+            'investment_disclaimer.manage' => 'Investments',
+            'organizations.capabilities.review' => 'Organizations',
         ];
     }
 

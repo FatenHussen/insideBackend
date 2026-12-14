@@ -33,6 +33,8 @@ class AccessControlDatabaseSeeder extends Seeder
             'organizations.reject', 'organizations.documents.view',
             'listings.view', 'listings.originals.view', 'listings.review', 'listings.approve', 'listings.reject',
             'listing_reports.manage',
+            // FR-ADM-14 / INS-ROL-107: D3 project, progress and opportunity review.
+            'investments.view', 'investments.review', 'organizations.capabilities.review',
         ]);
         /**
          * FR-ADM-06 assigns special discount offers to the sales department.
@@ -53,6 +55,8 @@ class AccessControlDatabaseSeeder extends Seeder
             'organizations.view', 'packages.view', 'subscriptions.view',
             // FR-ADM-08: support claims, updates and annotates service requests.
             'service_requests.view', 'service_requests.update',
+            // FR-ADM-13: D2 social publication queue.
+            'social_publications.manage',
         ]);
         /**
          * Follow-up may reveal numbers, but only on records assigned to them

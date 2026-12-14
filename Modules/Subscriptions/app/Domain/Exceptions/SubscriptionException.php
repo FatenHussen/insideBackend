@@ -76,6 +76,21 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
         return new self('UNKNOWN_FEATURE', 'The requested feature is not part of a package entitlement.', 422);
     }
 
+    public static function listingNotPublishable(): self
+    {
+        return new self('LISTING_NOT_PUBLISHABLE', 'Only published listings of this office can be selected.', 422);
+    }
+
+    public static function listingAlreadyRequested(): self
+    {
+        return new self('LISTING_ALREADY_REQUESTED', 'This listing was already selected for publication this month.', 409);
+    }
+
+    public static function socialPublicationTransition(): self
+    {
+        return new self('SOCIAL_PUBLICATION_INVALID_TRANSITION', 'This publication request cannot change to that state.', 409);
+    }
+
     public static function invalidQuantity(): self
     {
         return new self('INVALID_QUANTITY', 'The consumed quantity must be at least one.', 422);

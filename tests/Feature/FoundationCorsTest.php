@@ -46,4 +46,22 @@ class FoundationCorsTest extends TestCase
             ->assertHeaderContains('Access-Control-Allow-Methods', 'GET')
             ->assertHeaderContains('Access-Control-Allow-Headers', 'x-request-id');
     }
+
+    /** The dashboard's HTTP client sends X-Requested-With and X-XSRF-TOKEN on the staff login. */
+    public function test_allows_dashboard_login_preflight_with_csrf_and_requested_with_headers(): void
+    {
+        config(['cors.allowed_origins' => ['https://admin.inside.test']]);
+
+        $response = $this->options('/api/v1/admin/auth/login', [], [
+            'Origin' => 'https://admin.inside.test',
+            'Access-Control-Request-Method' => 'POST',
+            'Access-Control-Request-Headers' => 'x-requested-with,x-xsrf-token,content-type,accept',
+        ]);
+
+        $response->assertNoContent()
+            ->assertHeader('Access-Control-Allow-Origin', 'https://admin.inside.test')
+            ->assertHeader('Access-Control-Allow-Credentials', 'true')
+            ->assertHeaderContains('Access-Control-Allow-Headers', 'x-requested-with')
+            ->assertHeaderContains('Access-Control-Allow-Headers', 'x-xsrf-token');
+    }
 }

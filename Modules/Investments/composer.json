@@ -1,0 +1,17 @@
+{
+    "name": "inside/investments",
+    "description": "INSIDE Investments module",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Investments\\": "app/",
+            "Modules\\Investments\\Database\\Factories\\": "database/factories/",
+            "Modules\\Investments\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Investments\\Tests\\": "tests/"
+        }
+    }
+}

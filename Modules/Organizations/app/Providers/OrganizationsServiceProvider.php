@@ -6,6 +6,7 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Entitlements\NoOrganizationEntitlements;
+use Modules\Organizations\Infrastructure\Integrations\CapabilityWorkloadCounter;
 
 class OrganizationsServiceProvider extends ServiceProvider
 {
@@ -17,6 +18,7 @@ class OrganizationsServiceProvider extends ServiceProvider
          * replaces this binding when that module is enabled.
          */
         $this->app->bindIf(OrganizationEntitlements::class, NoOrganizationEntitlements::class);
+        $this->app->tag([CapabilityWorkloadCounter::class], 'inside.staff_workload_counters');
     }
 
     public function boot(): void
@@ -52,6 +54,24 @@ class OrganizationsServiceProvider extends ServiceProvider
                 'title_ar' => 'مطلوب تعديل على طلب التوثيق', 'title_en' => 'Changes requested for verification',
                 'body_ar' => 'يحتاج طلب توثيق «:commercial_name» إلى تعديل: :reason',
                 'body_en' => 'Verification of ":commercial_name" needs changes: :reason',
+            ],
+            'organization.capability_approved' => [
+                'category' => 'operational', 'screen' => 'my_office',
+                'title_ar' => 'تم تفعيل الحساب', 'title_en' => 'Account capability activated',
+                'body_ar' => 'تم توثيق «:commercial_name» وتفعيل الحساب المطلوب.',
+                'body_en' => '":commercial_name" is verified and the requested capability is active.',
+            ],
+            'organization.capability_rejected' => [
+                'category' => 'operational', 'screen' => 'my_office',
+                'title_ar' => 'لم يُقبل طلب التفعيل', 'title_en' => 'Capability request not accepted',
+                'body_ar' => 'لم يُقبل طلب «:commercial_name». السبب: :reason',
+                'body_en' => 'The request for ":commercial_name" was not accepted. Reason: :reason',
+            ],
+            'organization.capability_changes_requested' => [
+                'category' => 'operational', 'screen' => 'my_office',
+                'title_ar' => 'مطلوب تعديل على طلب التفعيل', 'title_en' => 'Changes requested for your capability request',
+                'body_ar' => 'يحتاج طلب «:commercial_name» إلى تعديل: :reason',
+                'body_en' => 'The request for ":commercial_name" needs changes: :reason',
             ],
         ];
     }

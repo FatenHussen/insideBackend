@@ -1,8 +1,11 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Organizations\Http\Controllers\Api\V1\CapabilityController;
 use Modules\Organizations\Http\Controllers\Api\V1\OrganizationController;
+use Modules\Organizations\Http\Controllers\Api\V1\StaffCapabilityController;
 use Modules\Organizations\Http\Controllers\Api\V1\StaffOrganizationController;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 Route::get('public/organizations/{organization}', [OrganizationController::class, 'publicShow'])->whereUuid('organization')->name('public.organizations.show');
 Route::get('public/organizations/{organization}/logo', [OrganizationController::class, 'logo'])->whereUuid('organization')->name('public.organizations.logo');
@@ -26,3 +29,27 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
     Route::post('{organization}/suspend', [StaffOrganizationController::class, 'suspend'])->whereUuid('organization')->middleware('permission:organizations.manage,staff')->name('suspend');
     Route::post('{organization}/reactivate', [StaffOrganizationController::class, 'reactivate'])->whereUuid('organization')->middleware('permission:organizations.manage,staff')->name('reactivate');
 });
+
+/**
+ * FR-INV-01 / UC-30 (D3): developer and investment-company capabilities,
+ * verified separately from the office. Closed until the investments gate opens.
+ */
+Route::prefix('mobile/organizations/{organization}/capabilities')->name('mobile.organizations.capabilities.')
+    ->whereUuid('organization')->middleware(['feature:investments', 'auth:sanctum', 'customer.auth'])
+    ->controller(CapabilityController::class)->group(function (): void {
+        Route::get('', 'index')->name('index');
+        Route::post('', 'store')->name('store');
+        Route::post('{type}/documents', 'uploadDocument')->whereIn('type', OrganizationCapability::VERIFIABLE_TYPES)->name('documents.store');
+        Route::post('{type}/submit', 'submit')->whereIn('type', OrganizationCapability::VERIFIABLE_TYPES)->name('submit');
+    });
+
+Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['feature:investments', 'web', 'staff.auth'])
+    ->controller(StaffCapabilityController::class)->group(function (): void {
+        Route::get('capability-requests', 'index')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.index');
+        Route::get('capability-requests/{capabilityRequest}', 'show')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.show');
+        Route::post('capability-requests/{capabilityRequest}/decision', 'decide')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.decision');
+        Route::get('capability-documents/{capabilityDocument}', 'document')->whereUuid('capabilityDocument')->middleware('permission:organizations.capabilities.review,staff')->name('capability-documents.show');
+        Route::get('document-requirements', 'requirements')->middleware('permission:organizations.capabilities.review,staff')->name('document-requirements.index');
+        Route::post('document-requirements', 'storeRequirement')->middleware('permission:organizations.manage,staff')->name('document-requirements.store');
+        Route::patch('document-requirements/{requirement}', 'updateRequirement')->whereUuid('requirement')->middleware('permission:organizations.manage,staff')->name('document-requirements.update');
+    });
