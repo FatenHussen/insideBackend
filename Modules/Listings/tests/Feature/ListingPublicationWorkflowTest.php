@@ -242,6 +242,10 @@ class ListingPublicationWorkflowTest extends TestCase
         $this->assertDatabaseCount('listing_availability_checks', 1);
         $this->assertSame(1, InboxNotification::query()
             ->where('recipient_id', $owner->id)->where('type', 'listing.availability_question')->count());
+        // The card in the notification list shows the listing by its title.
+        $question = InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'listing.availability_question')->firstOrFail();
+        $this->assertSame(Listing::query()->findOrFail($id)->title_ar, $question->data['title']);
+        $this->assertNotEmpty($question->data['title']);
 
         $this->travel(8)->days();
         Artisan::call('listings:run-lifecycle');

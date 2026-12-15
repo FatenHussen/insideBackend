@@ -60,6 +60,32 @@ class ProjectUnitAvailabilityTest extends TestCase
             ->assertJsonPath('data.project.units.0.availability', 'reserved');
     }
 
+    public function test_the_starting_price_counts_available_units_and_a_resave_keeps_their_state(): void
+    {
+        [$developer] = $this->developer();
+        $units = [
+            ['unit_code' => 'A-1', 'details' => 'Two rooms', 'area_sqm' => '90', 'price_amount' => '120000', 'price_currency' => 'USD'],
+            ['unit_code' => 'A-2', 'details' => 'Three rooms', 'area_sqm' => '130', 'price_amount' => '180000', 'price_currency' => 'USD'],
+        ];
+        $id = $this->draftProject($developer, ['units' => $units]);
+        $path = '/api/v1/mobile/investments/developer/projects/'.$id;
+        $cheapest = (string) $this->getJson($path)->assertOk()->assertJsonPath('data.project.starting_price.amount', '120000.0000')
+            ->json('data.project.units.0.id');
+
+        // A sold unit no longer sets the "starting from" price, though the price range still covers it.
+        $this->patchJson($path.'/units/'.$cheapest, ['availability' => 'sold'])->assertOk()
+            ->assertJsonPath('data.project.starting_price', ['amount' => '180000.0000', 'currency' => 'USD'])
+            ->assertJsonPath('data.project.price_ranges.0.min_price', '120000.0000');
+
+        // Re-saving the draft's units without availability keeps each unit code's state.
+        $this->patchJson($path, ['units' => $units])->assertOk()
+            ->assertJsonPath('data.project.units.0.availability', 'sold')
+            ->assertJsonPath('data.project.units.1.availability', 'available');
+
+        $this->patchJson($path.'/units/'.$this->getJson($path)->json('data.project.units.1.id'), ['availability' => 'reserved'])->assertOk()
+            ->assertJsonPath('data.project.starting_price', null);
+    }
+
     public function test_staff_keep_an_inside_project_units_current(): void
     {
         $this->signInStaff('admin');

@@ -138,7 +138,8 @@ class PublicListingPresentationTest extends TestCase
         $specifications = $this->getJson('/api/v1/public/listings/'.$listing->id)->assertOk()->json('data.listing.specifications');
 
         $this->assertSame(
-            ['finishing', 'ownership_type', 'direction', 'internet_4g', 'has_balcony', 'has_pool', 'ac_units'],
+            // Grouped, then in the property type's display order; a balcony answered "no" is not listed.
+            ['finishing', 'ownership_type', 'direction', 'internet_4g', 'ac_units', 'has_pool'],
             array_column($specifications, 'code'),
         );
         $this->assertSame([
@@ -146,10 +147,10 @@ class PublicListingPresentationTest extends TestCase
             'value_label_ar' => 'سوبر ديلوكس', 'value_label_en' => 'Super deluxe', 'unit' => null,
             'display_group' => 'specification', 'icon_key' => 'finishing',
         ], $specifications[0]);
-        $this->assertSame(4, $specifications[6]['value']);
-        $this->assertSame('facility', $specifications[6]['display_group']);
-        $this->assertNull($specifications[6]['value_label_ar']);
-        $this->assertFalse($specifications[4]['value']);
+        $this->assertSame(4, $specifications[4]['value']);
+        $this->assertSame('facility', $specifications[4]['display_group']);
+        $this->assertNull($specifications[4]['value_label_ar']);
+        $this->assertTrue($specifications[5]['value']);
         $this->assertSame('wifi', $specifications[3]['icon_key']);
 
         // Cards stay light: no specifications in search results.

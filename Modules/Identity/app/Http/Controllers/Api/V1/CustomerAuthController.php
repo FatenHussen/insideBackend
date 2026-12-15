@@ -5,6 +5,7 @@ namespace Modules\Identity\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,16 @@ final class CustomerAuthController extends Controller
             ->orderByDesc('last_seen_at')->limit(100)
             ->get(['id', 'device_identifier', 'name', 'last_seen_at', 'revoked_at']);
 
-        return ApiResponse::success($request, ['devices' => $devices->toArray()]);
+        // Dates are stored in UTC; the API speaks ISO-8601 everywhere.
+        $iso = fn (mixed $value): ?string => is_string($value) ? CarbonImmutable::parse($value, 'UTC')->toISOString() : null;
+
+        return ApiResponse::success($request, ['devices' => $devices->map(fn (object $device): array => [
+            'id' => $device->id,
+            'device_identifier' => $device->device_identifier,
+            'name' => $device->name,
+            'last_seen_at' => $iso($device->last_seen_at),
+            'revoked_at' => $iso($device->revoked_at),
+        ])->values()->all()]);
     }
 
     public function revokeDevice(Request $request, string $id): JsonResponse

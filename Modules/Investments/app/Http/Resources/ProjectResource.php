@@ -115,7 +115,7 @@ final class ProjectResource extends JsonResource
                 'max_price' => $range->max_price,
                 'unit_count' => $range->unit_count,
             ])->values()->all(),
-            'starting_price' => $this->startingPrice($priceRanges),
+            'starting_price' => $this->startingPrice($units),
             'cover_image_url' => $renders[0]['url'] ?? $currentState[0]['url'] ?? null,
             'media' => [
                 'current_state' => $currentState,
@@ -236,17 +236,30 @@ final class ProjectResource extends JsonResource
     }
 
     /**
-     * The "starting from" price on the project card: the lowest unit price in
-     * US dollars when the project has dollar-priced units, else in the first
-     * remaining currency.
+     * The "starting from" price on the project card: the lowest price among
+     * units still available, in US dollars when any available unit is priced
+     * in dollars, else in the first remaining currency. Null once nothing is
+     * left to sell. Prices compare as exact decimals.
      *
-     * @param  Collection<int, ProjectPriceRange>  $ranges
+     * @param  Collection<int, ProjectUnit>  $units
      * @return array{amount: string, currency: string}|null
      */
-    private function startingPrice(Collection $ranges): ?array
+    private function startingPrice(Collection $units): ?array
     {
-        $range = $ranges->firstWhere('currency', 'USD') ?? $ranges->first();
+        $available = $units->filter(fn (ProjectUnit $unit): bool => ($unit->availability ?? ProjectUnit::AVAILABILITY_AVAILABLE) === ProjectUnit::AVAILABILITY_AVAILABLE);
+        $currency = $available->contains(fn (ProjectUnit $unit): bool => $unit->price_currency === 'USD') ? 'USD' : $available->first()?->price_currency;
+        if ($currency === null) {
+            return null;
+        }
 
-        return $range === null ? null : ['amount' => $range->min_price, 'currency' => $range->currency];
+        $lowest = null;
+        foreach ($available->where('price_currency', $currency) as $unit) {
+            $price = (string) $unit->price_amount;
+            if ($lowest === null || bccomp($price, $lowest, 4) < 0) {
+                $lowest = $price;
+            }
+        }
+
+        return $lowest === null ? null : ['amount' => $lowest, 'currency' => $currency];
     }
 }

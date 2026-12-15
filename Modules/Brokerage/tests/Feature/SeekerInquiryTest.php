@@ -172,8 +172,9 @@ class SeekerInquiryTest extends TestCase
         $this->actingAsCustomer($seeker);
         $response = $this->getJson('/api/v1/mobile/inquiries')->assertOk();
 
-        $this->assertSame([$inquiryId], array_column($response->json('data.items.data'), 'id'));
-        $response->assertJsonPath('data.items.data.0.handled_by', $followUp->full_name);
+        $this->assertSame([$inquiryId], array_column($response->json('data.items'), 'id'));
+        $this->assertSame(['current_page' => 1, 'per_page' => 25, 'total' => 1, 'last_page' => 1], $response->json('data.pagination'));
+        $response->assertJsonPath('data.items.0.handled_by', $followUp->full_name);
         $content = (string) $response->getContent();
         $this->assertStringNotContainsString($otherId, $content);
         $this->assertStringNotContainsString('Owner prefers evening calls', $content);
@@ -181,7 +182,7 @@ class SeekerInquiryTest extends TestCase
         $this->assertStringNotContainsString($owner->id, $content);
         $this->assertStringNotContainsString($owner->display_name, $content);
         $this->assertStringNotContainsString($owner->phone, $content);
-        $response->assertJsonMissingPath('data.items.data.0.timeline');
-        $response->assertJsonMissingPath('data.items.data.0.assigned_staff');
+        $response->assertJsonMissingPath('data.items.0.timeline');
+        $response->assertJsonMissingPath('data.items.0.assigned_staff');
     }
 }

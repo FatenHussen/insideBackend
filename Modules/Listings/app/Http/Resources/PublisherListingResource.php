@@ -20,6 +20,8 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
  * availability question (FR-LST-06).
  *
  * `display_status` is the "My listings" tab key ({@see ListingDisplayStatus}).
+ * `published` carries what the card shows for approved content: price with
+ * the monthly period for rent, type, purpose, place, area and rooms.
  * The review reason label is read from the moderation reason list by code;
  * Moderation depends on Listings, so the list is read by table rather than
  * through Moderation's model.
@@ -28,6 +30,13 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
  */
 final class PublisherListingResource extends JsonResource
 {
+    /**
+     * Catalog labels the "My listings" card shows for approved content.
+     *
+     * @var list<string>
+     */
+    public const CARD_RELATIONS = ['propertyType', 'purpose', 'region', 'neighborhood'];
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -65,7 +74,28 @@ final class PublisherListingResource extends JsonResource
             'published' => $listing->approved_revision_id === null ? null : [
                 'title' => $listing->title_ar,
                 'title_en' => $listing->title_en,
-                'price' => ['amount' => $listing->price_amount, 'currency' => $listing->price_currency],
+                'price' => [
+                    'amount' => $listing->price_amount,
+                    'currency' => $listing->price_currency,
+                    'period' => $listing->purpose?->code === 'rent' ? 'monthly' : null,
+                ],
+                'property_type' => $listing->propertyType === null ? null : [
+                    'id' => $listing->propertyType->id, 'code' => $listing->propertyType->code,
+                    'name_ar' => $listing->propertyType->name_ar, 'name_en' => $listing->propertyType->name_en,
+                ],
+                'purpose' => $listing->purpose === null ? null : [
+                    'id' => $listing->purpose->id, 'code' => $listing->purpose->code,
+                    'name_ar' => $listing->purpose->name_ar, 'name_en' => $listing->purpose->name_en,
+                ],
+                'region' => $listing->region === null ? null : [
+                    'id' => $listing->region->id, 'name_ar' => $listing->region->name_ar, 'name_en' => $listing->region->name_en,
+                ],
+                'neighborhood' => $listing->neighborhood === null ? null : [
+                    'id' => $listing->neighborhood->id, 'name_ar' => $listing->neighborhood->name_ar, 'name_en' => $listing->neighborhood->name_en,
+                ],
+                'area_sqm' => $listing->area_sqm,
+                'rooms' => $listing->rooms,
+                'bathrooms' => $listing->bathrooms,
                 'published_at' => $listing->published_at?->toISOString(),
             ],
             'working_revision' => $working === null ? null : [

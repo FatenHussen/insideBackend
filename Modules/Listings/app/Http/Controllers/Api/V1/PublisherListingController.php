@@ -64,6 +64,7 @@ final class PublisherListingController extends Controller
             ->when(($filters['section'] ?? 'all') === 'archived', fn ($query) => $query->whereNotNull('archived_at'))
             ->when(($filters['section'] ?? 'all') === 'active', fn ($query) => $query->whereNull('archived_at')->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED]))
             ->when(($filters['section'] ?? 'all') === 'drafts', fn ($query) => $query->whereNull('archived_at')->whereIn('status', [Listing::STATUS_DRAFT, Listing::STATUS_REJECTED, Listing::STATUS_CHANGES_REQUESTED]))
+            ->with(PublisherListingResource::CARD_RELATIONS)
             ->latest('updated_at')->orderBy('id')->paginate(20);
 
         $counts = [];

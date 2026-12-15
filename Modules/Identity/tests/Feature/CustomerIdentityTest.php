@@ -198,6 +198,20 @@ class CustomerIdentityTest extends TestCase
         $this->assertNull(DB::table('user_devices')->where('id', $deviceId)->value('revoked_at'));
     }
 
+    public function test_the_device_list_reports_dates_in_iso_format(): void
+    {
+        $user = User::factory()->create();
+        DB::table('user_devices')->insert([
+            'id' => fake()->uuid(), 'user_id' => $user->id, 'device_identifier' => fake()->uuid(),
+            'last_seen_at' => '2026-12-15 09:30:00', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Sanctum::actingAs($user, ['customer']);
+
+        $this->getJson('/api/v1/mobile/auth/devices')->assertOk()
+            ->assertJsonPath('data.devices.0.last_seen_at', '2026-12-15T09:30:00.000000Z')
+            ->assertJsonPath('data.devices.0.revoked_at', null);
+    }
+
     public function test_deletion_confirmation_marks_pending_and_revokes_tokens_without_claiming_completion(): void
     {
         $user = User::factory()->create(['phone' => '+963944123456']);

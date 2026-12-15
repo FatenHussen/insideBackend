@@ -9,6 +9,7 @@ use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyTypeAttribute;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingAttributeValue;
@@ -167,30 +168,54 @@ final class PublicListingResource extends JsonResource
 
     /**
      * The listing's type-specific values with their labels, grouped as the
-     * page shows them: specifications, then features, then facilities. A
-     * deactivated attribute leaves the page together with the form.
+     * page shows them: specifications, then features, then facilities.
+     * Within a group the property type's admin display order applies, then
+     * the Arabic label. A feature or facility answered "no" is left out, since
+     * the page lists only what the property has; a deactivated attribute
+     * leaves the page together with the form.
      *
      * @return list<Specification>
      */
     private function specifications(Listing $listing): array
     {
         $groupOrder = array_flip(AttributeDefinition::DISPLAY_GROUPS);
+        $typeOrder = $this->attributeOrder($listing);
         $rows = [];
+        $positions = [];
 
         foreach ($listing->attributeValues as $value) {
             $definition = $value->definition;
-            if ($definition instanceof AttributeDefinition && $definition->is_active) {
-                $row = $this->specification($value, $definition);
-                if ($row !== null) {
-                    $rows[] = $row;
-                }
+            if (! $definition instanceof AttributeDefinition || ! $definition->is_active) {
+                continue;
             }
+            $row = $this->specification($value, $definition);
+            if ($row === null || ($row['value'] === false && $row['display_group'] !== AttributeDefinition::GROUP_SPECIFICATION)) {
+                continue;
+            }
+            $rows[] = $row;
+            $positions[$definition->code] = $typeOrder[$definition->id] ?? PHP_INT_MAX;
         }
 
         usort($rows, fn (array $first, array $second): int => (($groupOrder[$first['display_group']] ?? PHP_INT_MAX) <=> ($groupOrder[$second['display_group']] ?? PHP_INT_MAX))
+            ?: ($positions[$first['code']] <=> $positions[$second['code']])
             ?: strcmp($first['label_ar'], $second['label_ar']));
 
         return $rows;
+    }
+
+    /**
+     * Attribute definition id → display order configured on the listing's
+     * property type. One query, and only for the detail page.
+     *
+     * @return array<string, int>
+     */
+    private function attributeOrder(Listing $listing): array
+    {
+        return PropertyTypeAttribute::query()
+            ->where('property_type_id', $listing->property_type_id)
+            ->pluck('display_order', 'attribute_definition_id')
+            ->map(fn (mixed $order): int => (int) $order)
+            ->all();
     }
 
     /** @return Specification|null */

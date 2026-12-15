@@ -159,6 +159,21 @@ class SubscriptionChangeTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'subscription.downgrade_cancelled']);
     }
 
+    public function test_a_downgrade_left_pending_is_not_shown_once_the_package_ends(): void
+    {
+        [$owner] = $this->officeOnProfessional();
+        $this->actingAsCustomer($owner);
+        $this->postJson('/api/v1/mobile/subscriptions/scheduled-change', ['package_version_id' => $this->versions['basic']])->assertCreated();
+
+        $this->travelTo(now()->addDays(31));
+        Artisan::call('subscriptions:process-lifecycle');
+
+        $this->actingAsCustomer($owner);
+        $this->getJson('/api/v1/mobile/subscriptions/me')->assertOk()
+            ->assertJsonPath('data.subscription.status', 'expired')
+            ->assertJsonPath('data.subscription.scheduled_change', null);
+    }
+
     public function test_an_office_without_a_running_package_cannot_schedule_a_downgrade(): void
     {
         $this->signInAdmin();

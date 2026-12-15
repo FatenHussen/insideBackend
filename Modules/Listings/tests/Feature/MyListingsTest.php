@@ -226,9 +226,21 @@ class MyListingsTest extends TestCase
         $this->postJson('/api/v1/mobile/listings/'.$id.'/submit', ['accepted_terms_version_id' => $this->terms->id])->assertOk()
             ->assertJsonPath('data.listing.display_status', 'published')
             ->assertJsonPath('data.listing.has_pending_revision', true);
-        $this->getJson('/api/v1/mobile/listings?status=published')->assertOk()
+        $card = $this->getJson('/api/v1/mobile/listings?status=published')->assertOk()
             ->assertJsonPath('data.items.0.id', $id)
-            ->assertJsonPath('data.summary.counts.pending_review', 0);
+            ->assertJsonPath('data.summary.counts.pending_review', 0)
+            ->json('data.items.0.published');
+
+        // The card reads the approved content, not the edit under review.
+        $region = Region::query()->where('code', 'damascus-mazzeh')->firstOrFail();
+        $this->assertSame(['amount' => '110000.0000', 'currency' => 'USD', 'period' => null], $card['price']);
+        $this->assertSame('apartment', $card['property_type']['code']);
+        $this->assertSame('sale', $card['purpose']['code']);
+        $this->assertSame(['id' => $region->id, 'name_ar' => $region->name_ar, 'name_en' => $region->name_en], $card['region']);
+        $this->assertNull($card['neighborhood']);
+        $this->assertSame(3, $card['rooms']);
+        $this->assertNotNull($card['area_sqm']);
+        $this->assertNotNull($card['published_at']);
     }
 
     public function test_an_open_availability_question_shows_the_days_left_to_answer(): void

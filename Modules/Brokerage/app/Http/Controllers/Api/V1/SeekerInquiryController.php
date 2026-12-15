@@ -49,11 +49,19 @@ final class SeekerInquiryController extends Controller
             ->with('assignedStaff')
             ->orderByDesc('last_contacted_at')
             ->paginate(25);
-        $inquiries->setCollection($inquiries->getCollection()->map(
-            fn (BrokerageInquiry $inquiry): array => (new SeekerInquiryResource($inquiry))->resolve($request)
-        ));
 
-        return ApiResponse::success($request, ['items' => $inquiries]);
+        // The same items + pagination shape as every other mobile list.
+        return ApiResponse::success($request, [
+            'items' => $inquiries->getCollection()
+                ->map(fn (BrokerageInquiry $inquiry): array => (new SeekerInquiryResource($inquiry))->resolve($request))
+                ->values()->all(),
+            'pagination' => [
+                'current_page' => $inquiries->currentPage(),
+                'per_page' => $inquiries->perPage(),
+                'total' => $inquiries->total(),
+                'last_page' => $inquiries->lastPage(),
+            ],
+        ]);
     }
 
     /**

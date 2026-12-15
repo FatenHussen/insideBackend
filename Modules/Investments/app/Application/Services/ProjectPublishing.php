@@ -227,23 +227,29 @@ final class ProjectPublishing
     }
 
     /**
-     * A unit sent without an availability is available.
+     * A unit sent without an availability keeps the one its unit code had
+     * before the edit, so re-saving a draft never turns a sold unit back into
+     * an available one; a new unit is available.
      *
      * @param  list<array{unit_code?: string|null, details: string, rooms?: int|string|null, area_sqm: string|int|float, price_amount: string|int|float, price_currency: string, availability?: string}>  $units
      */
     private function replaceUnits(Project $project, array $units): void
     {
+        /** @var array<string, string> $previous */
+        $previous = ProjectUnit::query()->where('project_id', $project->id)->whereNotNull('unit_code')
+            ->pluck('availability', 'unit_code')->filter()->all();
         ProjectUnit::query()->where('project_id', $project->id)->delete();
         foreach ($units as $index => $unit) {
+            $code = isset($unit['unit_code']) ? (string) $unit['unit_code'] : null;
             ProjectUnit::query()->create([
                 'project_id' => $project->id,
-                'unit_code' => isset($unit['unit_code']) ? (string) $unit['unit_code'] : null,
+                'unit_code' => $code,
                 'details' => $unit['details'],
                 'rooms' => isset($unit['rooms']) ? (int) $unit['rooms'] : null,
                 'area_sqm' => (string) $unit['area_sqm'],
                 'price_amount' => (string) $unit['price_amount'],
                 'price_currency' => strtoupper($unit['price_currency']),
-                'availability' => $unit['availability'] ?? ProjectUnit::AVAILABILITY_AVAILABLE,
+                'availability' => $unit['availability'] ?? ($code !== null ? ($previous[$code] ?? null) : null) ?? ProjectUnit::AVAILABILITY_AVAILABLE,
                 'display_order' => $index + 1,
             ]);
         }

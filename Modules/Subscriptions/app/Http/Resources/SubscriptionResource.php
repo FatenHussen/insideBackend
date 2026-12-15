@@ -76,14 +76,15 @@ final class SubscriptionResource extends JsonResource
 
     /**
      * The downgrade waiting for renewal (D2), so the package card can show
-     * "moving to X on <date>" and offer to cancel it.
+     * "moving to X on <date>" and offer to cancel it. Renewal is not automated
+     * yet, so a change left pending on an ended subscription is not shown.
      *
      * @return array<string, mixed>|null
      */
     private function scheduledChange(Subscription $subscription): ?array
     {
         $change = $subscription->pendingChange;
-        if ($change === null) {
+        if ($change === null || $subscription->status !== Subscription::STATUS_ACTIVE) {
             return null;
         }
         $target = $change->targetVersion;
