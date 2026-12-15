@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $title_ar
  * @property string|null $title_en
+ * @property string|null $subtitle_ar
+ * @property string|null $subtitle_en
+ * @property string|null $cta_label_ar
+ * @property string|null $cta_label_en
  * @property string $image_path
  * @property string $placement
  * @property string $link_type
@@ -66,7 +70,7 @@ final class Banner extends Model
 
     /** @var list<string> */
     public const AUDITED_FIELDS = [
-        'title_ar', 'title_en', 'image_path', 'placement', 'link_type', 'link_screen',
+        'title_ar', 'title_en', 'subtitle_ar', 'subtitle_en', 'cta_label_ar', 'cta_label_en', 'image_path', 'placement', 'link_type', 'link_screen',
         'link_target_id', 'link_url', 'starts_at', 'ends_at', 'is_active', 'display_order',
     ];
 

@@ -168,7 +168,8 @@ class OpportunityInterestTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'investment.interest_phone_revealed', 'actor_id' => $admin->id, 'target_id' => $interestId]);
 
         $export = $this->get('/api/v1/admin/investments/interests/export?opportunity_id='.$id.'&purpose=Monthly+follow-up');
-        $export->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $export->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->assertHeader('X-Export-Row-Count', '1')->assertHeader('X-Export-Truncated', 'false');
         $csv = $export->streamedContent();
         $this->assertStringContainsString('seeker_phone', $csv);
         $this->assertStringContainsString($seeker->phone, $csv);

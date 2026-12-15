@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 
 /**
@@ -130,6 +134,30 @@ final class Listing extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'organization_id');
+    }
+
+    /** @return BelongsTo<PropertyType, $this> */
+    public function propertyType(): BelongsTo
+    {
+        return $this->belongsTo(PropertyType::class, 'property_type_id');
+    }
+
+    /** @return BelongsTo<PropertyPurpose, $this> */
+    public function purpose(): BelongsTo
+    {
+        return $this->belongsTo(PropertyPurpose::class, 'purpose_id');
+    }
+
+    /** @return BelongsTo<Region, $this> */
+    public function region(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'region_id');
+    }
+
+    /** @return BelongsTo<Neighborhood, $this> */
+    public function neighborhood(): BelongsTo
+    {
+        return $this->belongsTo(Neighborhood::class, 'neighborhood_id');
     }
 
     /** @return HasMany<ListingRevision, $this> */

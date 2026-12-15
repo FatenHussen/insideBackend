@@ -10,7 +10,8 @@ use Modules\Search\Http\Controllers\Api\V1\PublicOfficeController;
  * These routes read published listings only. Owner listing creation, revision
  * and review belong to M05 Listings and M07 Moderation and are not routed here.
  */
-/** FR-SRCH-10: stable public office page. */
+/** FR-SRCH-10: the office directory, then the stable public office page. */
+Route::get('public/offices', [PublicOfficeController::class, 'index'])->name('public.offices.index');
 Route::get('public/offices/{slug}', [PublicOfficeController::class, 'show'])
     ->where('slug', '[a-z0-9-]{1,191}')->name('public.offices.show');
 
@@ -20,6 +21,9 @@ Route::prefix('public/listings')->name('public.listings.')->group(function (): v
     Route::post('{listing}/contact', [PublicOfficeController::class, 'contact'])->whereUuid('listing')
         ->middleware('throttle:60,1')->name('contact');
     Route::get('home', [PublicListingController::class, 'home'])->name('home');
+    /** FR-SRCH-08: open a listing by the number on its card or share message. */
+    Route::get('reference/{reference}', [PublicListingController::class, 'showByReference'])
+        ->where('reference', '[A-Za-z0-9-]{1,32}')->name('reference.show');
     Route::get('{listing}', [PublicListingController::class, 'show'])->whereUuid('listing')->name('show');
     Route::get('{listing}/images/{image}', [PublicListingController::class, 'image'])
         ->whereUuid('listing')->whereUuid('image')->name('images.show');

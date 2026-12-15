@@ -46,6 +46,8 @@ final class StaffServiceRequestResource extends JsonResource
                 'full_name' => $this->assignee->full_name,
             ],
             'assigned_at' => $this->assigned_at?->toISOString(),
+            'contacted_at' => $this->contacted_at?->toISOString(),
+            'scheduled_at' => $this->scheduled_at?->toISOString(),
             'executed_at' => $this->executed_at?->toISOString(),
             'cancelled_at' => $this->cancelled_at?->toISOString(),
             'cancelled_by' => $this->cancelled_by_type,

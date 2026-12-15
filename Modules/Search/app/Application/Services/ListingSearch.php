@@ -32,6 +32,27 @@ final class ListingSearch
     /** Ordering options the search screen offers. */
     public const SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'area_desc'];
 
+    /** Catalog purpose codes the home screen splits its sections by. */
+    public const PURPOSE_SALE = 'sale';
+
+    public const PURPOSE_RENT = 'rent';
+
+    /**
+     * What a public listing card reads, eager-loaded so a page costs a fixed
+     * number of queries however many listings it holds.
+     *
+     * @var list<string>
+     */
+    public const CARD_RELATIONS = ['images', 'organization', 'propertyType', 'purpose', 'region.parent', 'neighborhood'];
+
+    /**
+     * The detail page also renders the type-specific attribute values with
+     * their definitions and option labels.
+     *
+     * @var list<string>
+     */
+    public const DETAIL_RELATIONS = [...self::CARD_RELATIONS, 'attributeValues.definition.options'];
+
     /**
      * @param  array<string, mixed>  $filters
      * @return LengthAwarePaginator<int, Listing>
@@ -52,7 +73,7 @@ final class ListingSearch
     {
         $at ??= CarbonImmutable::now();
 
-        $query = Listing::query()->publiclyVisible($at)->with(['images', 'organization']);
+        $query = Listing::query()->publiclyVisible($at)->with(self::CARD_RELATIONS);
 
         $this->applyCatalogFilters($query, $filters);
         $this->applyLocationFilters($query, $filters);

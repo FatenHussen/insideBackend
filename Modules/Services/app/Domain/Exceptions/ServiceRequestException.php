@@ -65,4 +65,9 @@ final class ServiceRequestException extends RuntimeException implements Business
     {
         return new self('SERVICE_TYPE_IN_USE', 'A service type with requests cannot be deleted; deactivate it instead.', 409);
     }
+
+    public static function scheduleRequired(): self
+    {
+        return new self('SERVICE_REQUEST_SCHEDULE_REQUIRED', 'Scheduling a service request needs the appointment date and time.', 422);
+    }
 }

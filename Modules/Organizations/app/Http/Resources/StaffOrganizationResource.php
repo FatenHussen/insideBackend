@@ -4,6 +4,7 @@ namespace Modules\Organizations\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 
 /**
@@ -33,6 +34,11 @@ final class StaffOrganizationResource extends JsonResource
             'profile_version' => $organization->profile_version,
             'verified_at' => $organization->getAttribute('verified_at')?->toISOString(),
             'created_at' => $organization->getAttribute('created_at')?->toISOString(),
+            'region' => app(RegionDirectory::class)->summary($organization->region_id),
+            'whatsapp_number' => $organization->whatsapp_number,
+            'has_cover' => $organization->cover_path !== null,
+            /** Onboarding may leave the number out; such an office cannot be submitted for verification yet. */
+            'has_commercial_registration_number' => $organization->commercial_registration_hash !== null,
         ];
     }
 }

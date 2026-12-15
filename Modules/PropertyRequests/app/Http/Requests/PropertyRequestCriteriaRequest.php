@@ -12,14 +12,18 @@ use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
 
 /**
  * FR-REQ-01 criteria shared by submission and edit. Mandatory: purpose, type,
- * region or neighborhood, and the budget with its currency (AC-3). Rent
- * duration is accepted only with the purpose "rent" (AC-2). Server-owned
- * fields can never be supplied by the client.
+ * region or neighborhood, and the maximum budget with its currency (AC-3).
+ * The request form asks only for a ceiling, so an omitted or empty minimum
+ * budget means no lower bound (0). Rent duration is accepted only with the
+ * purpose "rent" (AC-2). Server-owned fields can never be supplied by the
+ * client.
  */
 abstract class PropertyRequestCriteriaRequest extends FormRequest
 {
     /** Exact decimal with at most 16 integer and 4 fractional digits (decimal(20,4)). */
     private const AMOUNT_PATTERN = '/^\d{1,16}(\.\d{1,4})?$/';
+
+    private const NO_MINIMUM_BUDGET = '0';
 
     public function authorize(): bool
     {
@@ -28,6 +32,21 @@ abstract class PropertyRequestCriteriaRequest extends FormRequest
 
     /** The request being edited, or null on submission. */
     abstract protected function current(): ?PropertyRequest;
+
+    /**
+     * A submission without a minimum budget, or an edit that clears it,
+     * stores 0; an edit that leaves it out keeps the stored value.
+     */
+    protected function prepareForValidation(): void
+    {
+        $minimum = $this->input('budget_min');
+        $cleared = $this->has('budget_min') && ($minimum === null || $minimum === '');
+        $omittedOnSubmission = ! $this->has('budget_min') && $this->isMethod('POST');
+
+        if ($cleared || $omittedOnSubmission) {
+            $this->merge(['budget_min' => self::NO_MINIMUM_BUDGET]);
+        }
+    }
 
     /** @return array<string, array<int, mixed>> */
     protected function criteriaRules(bool $partial): array
@@ -39,7 +58,7 @@ abstract class PropertyRequestCriteriaRequest extends FormRequest
             'property_type_id' => [$presence, 'uuid', Rule::exists('catalog_property_types', 'id')->where('is_active', true)],
             'region_id' => [$partial ? 'sometimes' : 'required_without:neighborhood_id', 'nullable', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
             'neighborhood_id' => [$partial ? 'sometimes' : 'required_without:region_id', 'nullable', 'uuid', Rule::exists('catalog_neighborhoods', 'id')->where('is_active', true)],
-            'budget_min' => [$presence, 'numeric', 'regex:'.self::AMOUNT_PATTERN],
+            'budget_min' => ['sometimes', 'numeric', 'regex:'.self::AMOUNT_PATTERN],
             'budget_max' => [$presence, 'numeric', 'regex:'.self::AMOUNT_PATTERN, 'gt:0'],
             'budget_currency' => [$presence, 'string', Rule::in(PropertyRequest::CURRENCIES)],
             'rooms' => ['sometimes', 'nullable', 'integer', 'between:0,50'],

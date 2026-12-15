@@ -3,6 +3,7 @@
 namespace Modules\Search\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -25,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class PublicListingController extends Controller
 {
+    use MarksFavorites;
+
     public function __construct(private ListingSearch $search) {}
 
     public function index(ListingSearchRequest $request): JsonResponse
@@ -47,18 +50,24 @@ final class PublicListingController extends Controller
 
     public function show(Request $request, string $listing): JsonResponse
     {
-        $record = Listing::query()->publiclyVisible()->with(['images', 'organization'])->find($listing);
-        // A non-public listing is indistinguishable from a missing one.
-        abort_if($record === null, 404);
-
-        $this->markFavorites($request, [$record]);
-
-        return ApiResponse::success($request, ['listing' => (new PublicListingResource($record))->resolve($request)]);
+        return $this->detail($request, Listing::query()->publiclyVisible()->with(ListingSearch::DETAIL_RELATIONS)->find($listing));
     }
 
     /**
-     * The home screen's sections: featured listings, then the newest for each
-     * purpose. Each section reads the same public scope.
+     * FR-SRCH-08: the listing number printed on a card or in a shared message
+     * opens the same detail page. References are issued in upper case, so the
+     * lookup is case-insensitive without defeating the unique index.
+     */
+    public function showByReference(Request $request, string $reference): JsonResponse
+    {
+        return $this->detail($request, Listing::query()->publiclyVisible()->with(ListingSearch::DETAIL_RELATIONS)
+            ->where('reference', mb_strtoupper($reference))->first());
+    }
+
+    /**
+     * The home screen's sections: featured listings, the newest overall (or
+     * of one purpose), and the newest for sale and for rent. Each section
+     * reads the same public scope.
      */
     public function home(Request $request): JsonResponse
     {
@@ -67,21 +76,28 @@ final class PublicListingController extends Controller
             'limit' => ['sometimes', 'integer', 'between:1,20'],
         ]);
         $limit = (int) ($validated['limit'] ?? 6);
+        $newest = fn (): Builder => Listing::query()->publiclyVisible()->with(ListingSearch::CARD_RELATIONS)
+            ->orderByDesc('published_at')->orderBy('id')->limit($limit);
 
-        $featured = Listing::query()->publiclyVisible()->with(['images', 'organization'])
+        $featured = Listing::query()->publiclyVisible()->with(ListingSearch::CARD_RELATIONS)
             ->whereNotNull('featured_until')->where('featured_until', '>', now())
             ->where(fn ($window) => $window->whereNull('featured_from')->orWhere('featured_from', '<=', now()))
             ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
 
-        $recent = Listing::query()->publiclyVisible()->with(['images', 'organization'])
+        $recent = $newest()
             ->when(isset($validated['purpose_id']), fn ($query) => $query->where('purpose_id', $validated['purpose_id']))
-            ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
+            ->get();
 
-        $this->markFavorites($request, [...$featured->all(), ...$recent->all()]);
+        $sale = $newest()->whereHas('purpose', fn ($purpose) => $purpose->where('code', ListingSearch::PURPOSE_SALE))->get();
+        $rent = $newest()->whereHas('purpose', fn ($purpose) => $purpose->where('code', ListingSearch::PURPOSE_RENT))->get();
+
+        $this->markFavorites($request, [...$featured->all(), ...$recent->all(), ...$sale->all(), ...$rent->all()]);
 
         return ApiResponse::success($request, [
             'featured' => PublicListingResource::collection($featured)->resolve($request),
             'recent' => PublicListingResource::collection($recent)->resolve($request),
+            'sale' => PublicListingResource::collection($sale)->resolve($request),
+            'rent' => PublicListingResource::collection($rent)->resolve($request),
         ]);
     }
 
@@ -107,7 +123,9 @@ final class PublicListingController extends Controller
     /**
      * FR-SRCH-04/07: the seeker's saved listings. A saved listing that was
      * later hidden or archived stays in the list with its state (FR-SRCH-07
-     * AC-1) but without its content, so nothing non-public leaks through it.
+     * AC-1), its title and catalog labels, but without its price, images or
+     * description. Its cover stays null because the image route serves
+     * publicly visible listings only.
      */
     public function favorites(Request $request): JsonResponse
     {
@@ -115,7 +133,7 @@ final class PublicListingController extends Controller
 
         $page = ListingFavorite::query()->where('user_id', $user->id)
             ->orderByDesc('favorited_at')->orderBy('id')->paginate(20);
-        $listings = Listing::query()->with(['images', 'organization'])->whereIn('id', $page->getCollection()->pluck('listing_id'))->get()->keyBy('id');
+        $listings = Listing::query()->with(ListingSearch::CARD_RELATIONS)->whereIn('id', $page->getCollection()->pluck('listing_id'))->get()->keyBy('id');
 
         $items = $page->getCollection()->map(function (ListingFavorite $favorite) use ($listings, $request): array {
             $listing = $listings->get($favorite->listing_id);
@@ -125,11 +143,18 @@ final class PublicListingController extends Controller
                 return ['availability' => 'available'] + (new PublicListingResource($listing))->resolve($request);
             }
 
+            $labels = $listing instanceof Listing ? PublicListingResource::catalogLabels($listing) : null;
+
             return [
                 'id' => $favorite->listing_id,
                 'reference' => $listing?->reference,
                 'availability' => $listing?->archived_at !== null ? 'archived' : 'unavailable',
                 'is_favorited' => true,
+                'title' => $listing?->title_ar,
+                'cover_image_url' => null,
+                'location' => $labels['location'] ?? null,
+                'property_type' => $labels['property_type'] ?? null,
+                'purpose' => $labels['purpose'] ?? null,
             ];
         })->values()->all();
 
@@ -163,30 +188,14 @@ final class PublicListingController extends Controller
         return ApiResponse::success($request, ['favorited' => false]);
     }
 
-    /**
-     * Flags which of these listings the caller has saved, in one query. An
-     * unauthenticated caller leaves the flag absent rather than false, so the
-     * public payload does not imply a signed-out user has no favorites.
-     *
-     * @param  list<Listing>  $listings
-     */
-    private function markFavorites(Request $request, array $listings): void
+    private function detail(Request $request, ?Listing $record): JsonResponse
     {
-        // Public routes carry no auth middleware, so the default guard never
-        // reads the bearer token; the Sanctum guard is asked explicitly.
-        $user = $request->user('sanctum');
+        // A non-public listing is indistinguishable from a missing one.
+        abort_if($record === null, 404);
 
-        if (! $user instanceof User || $user->status !== 'active' || $listings === []) {
-            return;
-        }
+        $this->markFavorites($request, [$record]);
 
-        $favorited = ListingFavorite::query()->where('user_id', $user->id)
-            ->whereIn('listing_id', array_map(fn (Listing $listing): string => $listing->id, $listings))
-            ->pluck('listing_id')->all();
-
-        foreach ($listings as $listing) {
-            $listing->setAttribute('is_favorited', in_array($listing->id, $favorited, true));
-        }
+        return ApiResponse::success($request, ['listing' => (new PublicListingResource($record))->resolve($request)]);
     }
 
     private function customer(Request $request): User

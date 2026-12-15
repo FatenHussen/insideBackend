@@ -101,13 +101,22 @@ final class CampaignService
         return $sent;
     }
 
-    /** @return array{recipients: int, opened: int} */
+    /**
+     * Recipients are the customers resolved at send time; a recipient is
+     * skipped when the delivery-time checks refuse them (marketing opt-out or
+     * an account that is no longer active), so only delivered ones got the
+     * notification.
+     *
+     * @return array{recipients: int, delivered: int, skipped: int, opened: int}
+     */
     public function statistics(NotificationCampaign $campaign): array
     {
-        $recipients = CampaignRecipient::query()->where('campaign_id', $campaign->id)->count();
+        $recipients = CampaignRecipient::query()->where('campaign_id', $campaign->id);
+        $resolved = (clone $recipients)->count();
+        $delivered = (clone $recipients)->whereNotNull('notification_id')->count();
         $opened = InboxNotification::query()->where('campaign_id', $campaign->id)->whereNotNull('read_at')->count();
 
-        return ['recipients' => $recipients, 'opened' => $opened];
+        return ['recipients' => $resolved, 'delivered' => $delivered, 'skipped' => $resolved - $delivered, 'opened' => $opened];
     }
 
     private function sendTo(NotificationCampaign $campaign, CarbonImmutable $now): void
@@ -129,11 +138,14 @@ final class CampaignService
                 foreach ($users as $user) {
                     $userId = (string) $user->id;
                     $notification = $this->dispatcher->deliverContent($userId, 'campaign', $content, $data, 'campaign:'.$campaign->id, $campaign->id);
+                    // A resumed dispatch finds the notification an interrupted run already created.
+                    $notificationId = $notification?->id ?? InboxNotification::query()->where('campaign_id', $campaign->id)
+                        ->where('recipient_type', InboxNotification::RECIPIENT_CUSTOMER)->where('recipient_id', $userId)->value('id');
                     CampaignRecipient::query()->insertOrIgnore([
                         'id' => (string) str()->uuid(),
                         'campaign_id' => $campaign->id,
                         'user_id' => $userId,
-                        'notification_id' => $notification?->id,
+                        'notification_id' => $notificationId,
                         'delivered_at' => $now,
                     ]);
                 }

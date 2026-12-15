@@ -86,6 +86,8 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `ALLOWANCE_EXHAUSTED` | 409 | Featured credit or social quota is insufficient |
 | `UNKNOWN_FEATURE` | 422 | The requested feature is not a package entitlement |
 | `INVALID_QUANTITY` | 422 | A consumed quantity below one |
+| `PACKAGE_VERSION_NOT_DRAFT` | 409 | Editing or publishing a package version that is not a draft |
+| `PROMOTION_NOT_CANCELLABLE` | 409 | Cancelling a promotion that has already ended or been cancelled |
 | `CAPABILITY_DOCUMENTS_MISSING` | 422 | Organizations: Upload every required document before submitting. |
 | `CAPABILITY_DOCUMENT_TYPE_UNKNOWN` | 422 | Organizations: This document is not required for the selected capability. |
 | `CAPABILITY_NOT_ACTIVE` | 403 | Investments: An active verified account of this type is required. |
@@ -174,7 +176,7 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 
 ## React Dashboard connection and CORS
 
-`CORS_ALLOWED_ORIGINS` is an explicit comma-separated origin allowlist. Local defaults are `http://localhost:5173,http://127.0.0.1:5173`; set the actual deployed dashboard origin before deployment. CORS applies to `api/*` and `sanctum/csrf-cookie`, allows credentials for the future staff session flow, and exposes `X-Request-ID`. Wildcard credentialed origins are not configured. CORS controls browser access; it is not authorization.
+`CORS_ALLOWED_ORIGINS` is an explicit comma-separated origin allowlist. Local defaults are `http://localhost:5173,http://127.0.0.1:5173`; set the actual deployed dashboard origin before deployment. CORS applies to `api/*` and does not allow credentials: staff and customers authenticate with bearer tokens only, so no cookie or CSRF header is accepted. It exposes `X-Request-ID`, `Content-Disposition` (download file names), `Retry-After` (429 waits), `X-Export-Row-Count` and `X-Export-Truncated` (CSV exports). Wildcard origins are not configured. CORS controls browser access; it is not authorization.
 
 ```javascript
 const response = await fetch('http://127.0.0.1:8000/api/v1/health', {

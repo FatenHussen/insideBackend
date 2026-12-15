@@ -28,18 +28,30 @@ final class ReviewController extends Controller
 {
     public function __construct(private ReviewQueue $queue, private AuditRecorder $audit, private AnalyticsRecorder $analytics) {}
 
-    /** Queue sizes for the review dashboard. */
+    /**
+     * Queue sizes for the review dashboard. The reported and office queues
+     * are governed by their own grants, so a reviewer without one receives no
+     * counter for it rather than a zero, as in the sidebar counters.
+     */
     public function summary(Request $request): JsonResponse
     {
+        /** @var StaffUser $staff */
+        $staff = $request->user('staff');
         $open = ReviewTask::query()->where('status', ReviewTask::STATUS_OPEN);
 
-        return ApiResponse::success($request, ['queues' => [
+        $queues = [
             'new' => (clone $open)->where('queue', ReviewTask::QUEUE_NEW)->count(),
             'edited' => (clone $open)->where('queue', ReviewTask::QUEUE_EDITED)->count(),
             'duplicates' => DuplicateCandidate::query()->where('status', DuplicateCandidate::STATUS_OPEN)->count(),
-            'reported' => ListingReport::query()->where('status', ListingReport::STATUS_OPEN)->distinct()->count('listing_id'),
-            'offices' => DB::table('organization_verification_requests')->where('status', 'pending')->count(),
-        ]]);
+        ];
+        if ($staff->can('listing_reports.manage')) {
+            $queues['reported'] = ListingReport::query()->where('status', ListingReport::STATUS_OPEN)->distinct()->count('listing_id');
+        }
+        if ($staff->can('organizations.review')) {
+            $queues['offices'] = DB::table('organization_verification_requests')->where('status', 'pending')->count();
+        }
+
+        return ApiResponse::success($request, ['queues' => $queues]);
     }
 
     public function index(Request $request): JsonResponse

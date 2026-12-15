@@ -5,6 +5,7 @@ use Modules\Subscriptions\Http\Controllers\Api\V1\PackageController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\PromotionController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SocialPublicationController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SpecialDiscountController;
+use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionChangeController;
 use Modules\Subscriptions\Http\Controllers\Api\V1\SubscriptionController;
 
 /**
@@ -67,4 +68,17 @@ Route::prefix('admin/social-publications')->name('admin.social-publications.')
         Route::get('', [SocialPublicationController::class, 'adminIndex'])->name('index');
         Route::post('{publication}/schedule', [SocialPublicationController::class, 'schedule'])->whereUuid('publication')->name('schedule');
         Route::post('{publication}/publish', [SocialPublicationController::class, 'publish'])->whereUuid('publication')->name('publish');
+    });
+
+/**
+ * D2 — BR-30/UC-26 package changes: the upgrade/renewal/downgrade quote and a
+ * downgrade scheduled for the next renewal. Built but closed until the gate
+ * opens (config inside.features.subscription_changes); payment itself is the
+ * external gateway's and has no route here.
+ */
+Route::prefix('mobile/subscriptions')->name('mobile.subscriptions.')
+    ->middleware(['feature:subscription_changes', 'auth:sanctum', 'customer.auth'])->group(function (): void {
+        Route::get('change-quote', [SubscriptionChangeController::class, 'quote'])->name('change-quote');
+        Route::post('scheduled-change', [SubscriptionChangeController::class, 'scheduleDowngrade'])->name('scheduled-change.store');
+        Route::delete('scheduled-change', [SubscriptionChangeController::class, 'cancelScheduledChange'])->name('scheduled-change.destroy');
     });

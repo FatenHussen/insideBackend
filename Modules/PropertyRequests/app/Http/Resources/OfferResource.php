@@ -11,7 +11,7 @@ use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequestOf
  * An offer from INSIDE. When its listing has left the public scope the offer
  * is shown as unavailable, without the listing card and without response
  * actions (UC-14 E1). The dashboard view also carries the listing id and the
- * sending employee.
+ * sending employee's id; both views show that employee's first name.
  *
  * @mixin PropertyRequestOffer
  */
@@ -52,8 +52,10 @@ final class OfferResource extends JsonResource
             'is_available' => $available,
             'can_respond' => $available && $offer->response === null && $this->requestAcceptsResponses && ! $this->forStaff,
             'response' => $offer->response,
+            'response_reason_code' => $offer->response_reason_code,
             'response_reason' => $offer->response_reason,
             'responded_at' => $offer->responded_at?->toISOString(),
+            'sender' => self::sender($offer),
             'listing' => $available && $offer->listing instanceof Listing ? (new MatchedListingResource($offer->listing))->resolve($request) : null,
         ];
 
@@ -63,5 +65,19 @@ final class OfferResource extends JsonResource
         }
 
         return $data;
+    }
+
+    /**
+     * "ملاحظة سارة من فريق Inside": the seeker sees only the first name of the
+     * employee who sent the offer, never their full name or id.
+     *
+     * @return array{first_name: string}|null
+     */
+    private static function sender(PropertyRequestOffer $offer): ?array
+    {
+        $words = preg_split('/\s+/u', trim((string) $offer->sender?->full_name), 2);
+        $firstName = is_array($words) ? $words[0] : '';
+
+        return $firstName === '' ? null : ['first_name' => $firstName];
     }
 }

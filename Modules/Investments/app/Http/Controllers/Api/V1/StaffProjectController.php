@@ -13,6 +13,7 @@ use Modules\Investments\Http\Requests\ProjectRequest;
 use Modules\Investments\Http\Resources\ProjectResource;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -54,7 +55,7 @@ final class StaffProjectController extends Controller
     {
         $file = ProjectMedia::query()->where('project_id', $project->id)->whereKey($media)->firstOrFail();
 
-        return $this->streamFile($file->disk, $file->path, 'private, no-store');
+        return $this->streamFile($file->disk, $file->path, 'private, no-store', $file->original_name);
     }
 
     public function store(ProjectRequest $request): JsonResponse
@@ -94,6 +95,16 @@ final class StaffProjectController extends Controller
         $this->projects->removeMedia($project, $media, $this->staff($request));
 
         return ApiResponse::success($request, ['removed' => true]);
+    }
+
+    /** Keeps an INSIDE project's unit availability current, before or after publication. */
+    public function updateUnit(Request $request, Project $project, string $unit): JsonResponse
+    {
+        $this->assertInside($project);
+        $data = $request->validate(['availability' => ['required', Rule::in(ProjectUnit::AVAILABILITIES)]]);
+        $this->projects->setUnitAvailability($project, $unit, $data['availability'], $this->staff($request));
+
+        return $this->respond($request, $project->refresh());
     }
 
     public function publish(Request $request, Project $project): JsonResponse

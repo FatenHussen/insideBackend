@@ -7,6 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Route;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
+use Modules\PropertyRequests\Application\Services\CatalogLabels;
 
 /**
  * The public-safe card of a matched or offered listing. Only fields the public
@@ -14,15 +15,20 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
  * number (BR-34, FR-SRCH-08). Contact goes through the listing's own public
  * contact action (UC-14 A2).
  *
+ * The catalog ids come with their names, and a rent price is per month.
+ *
  * @mixin Listing
  */
 final class MatchedListingResource extends JsonResource
 {
+    private const RENT_PURPOSE_CODE = 'rent';
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Listing $listing */
         $listing = $this->resource;
+        $labels = app(CatalogLabels::class)->for($listing);
 
         return [
             'id' => $listing->id,
@@ -32,11 +38,16 @@ final class MatchedListingResource extends JsonResource
             'price' => [
                 'amount' => $listing->price_amount,
                 'currency' => $listing->price_currency,
+                'period' => ($labels['purpose']['code'] ?? null) === self::RENT_PURPOSE_CODE ? 'monthly' : null,
             ],
             'property_type_id' => $listing->property_type_id,
             'purpose_id' => $listing->purpose_id,
             'region_id' => $listing->region_id,
             'neighborhood_id' => $listing->neighborhood_id,
+            'property_type' => $labels['property_type'],
+            'purpose' => $labels['purpose'],
+            'region' => $labels['region'],
+            'neighborhood' => $labels['neighborhood'],
             'attributes' => [
                 'rooms' => $listing->rooms,
                 'bathrooms' => $listing->bathrooms,

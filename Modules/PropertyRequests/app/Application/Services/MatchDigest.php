@@ -47,13 +47,13 @@ final class MatchDigest
                         return false;
                     }
 
-                    $matchIds = $this->pendingMatches($now)
+                    $matches = $this->pendingMatches($now)
                         ->whereHas('request', fn (Builder $request) => $request->where('seeker_user_id', $seekerId))
-                        ->pluck('property_request_matches.id')
-                        ->all();
-                    if ($matchIds === []) {
+                        ->get(['property_request_matches.id', 'property_request_matches.request_id']);
+                    if ($matches->isEmpty()) {
                         return false;
                     }
+                    $matchIds = $matches->modelKeys();
 
                     PropertyRequestMatchDigest::query()->create([
                         'seeker_user_id' => $seekerId,
@@ -63,9 +63,9 @@ final class MatchDigest
                     ]);
                     PropertyRequestMatch::query()->whereKey($matchIds)->update(['notified_at' => $now, 'updated_at' => $now]);
 
-                    $this->notifications->toCustomer((string) $seekerId, 'request.matches_digest', [
-                        'count' => count($matchIds),
-                    ], 'request.matches_digest:'.$seekerId.':'.$date);
+                    $this->notifications->toCustomer((string) $seekerId, 'request.matches_digest',
+                        ['count' => count($matchIds)] + $this->requestLinks($matches->pluck('request_id')->unique()->sort()->values()->all()),
+                        'request.matches_digest:'.$seekerId.':'.$date);
 
                     return true;
                 });
@@ -79,6 +79,24 @@ final class MatchDigest
         }
 
         return $sent;
+    }
+
+    /**
+     * Where the digest opens: every request it covers, and the request itself
+     * (with its reference) when it covers exactly one.
+     *
+     * @param  list<string>  $requestIds
+     * @return array{request_ids: list<string>, request_id?: string, reference?: string}
+     */
+    private function requestLinks(array $requestIds): array
+    {
+        $links = ['request_ids' => $requestIds];
+        if (count($requestIds) === 1) {
+            $links['request_id'] = $requestIds[0];
+            $links['reference'] = (string) PropertyRequest::query()->whereKey($requestIds[0])->value('reference');
+        }
+
+        return $links;
     }
 
     /**

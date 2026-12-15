@@ -65,9 +65,11 @@ final class ProcessSubscriptionLifecycle extends Command
             return;
         }
 
+        // is_trial lets the app word a trial ending differently from a paid package.
         $notifications->toCustomer($ownerId, $type, [
             'subscription_id' => $subscriptionId,
             'ends_at' => $subscription->ends_at?->toDateString(),
+            'is_trial' => $subscription->origin === Subscription::ORIGIN_TRIAL,
         ], $type.':'.$subscriptionId);
     }
 }

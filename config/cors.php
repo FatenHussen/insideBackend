@@ -14,7 +14,12 @@ return [
     ))),
     'allowed_origins_patterns' => [],
     'allowed_headers' => ['Accept', 'Authorization', 'Content-Type', 'X-Request-ID', 'X-Requested-With'],
-    'exposed_headers' => ['X-Request-ID'],
+    /**
+     * Readable by the dashboard script: the correlation id, the file name of
+     * a download, the wait after a 429, and the row count and truncation
+     * flag of CSV exports.
+     */
+    'exposed_headers' => ['X-Request-ID', 'Content-Disposition', 'Retry-After', 'X-Export-Row-Count', 'X-Export-Truncated'],
     'max_age' => 600,
     'supports_credentials' => false,
 ];

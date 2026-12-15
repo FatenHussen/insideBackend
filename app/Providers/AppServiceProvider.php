@@ -8,6 +8,7 @@ use Laravel\Sanctum\Sanctum;
 use Modules\Audit\Application\Services\DatabaseAuditRecorder;
 use Modules\Identity\Domain\Contracts\AuthenticationSettings;
 use Modules\Identity\Domain\Contracts\SmsProviderInterface;
+use Modules\Identity\Infrastructure\Integrations\HttpGatewaySmsProvider;
 use Modules\Identity\Infrastructure\Integrations\UnavailableSmsProvider;
 use Modules\Identity\Infrastructure\Persistence\Models\PersonalAccessToken;
 use Modules\Settings\Application\Services\AuthenticationSettingsService;
@@ -21,7 +22,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(AuditRecorder::class, DatabaseAuditRecorder::class);
         $this->app->singleton(AuthenticationSettings::class, AuthenticationSettingsService::class);
-        $this->app->bind(SmsProviderInterface::class, UnavailableSmsProvider::class);
+        // OTP SMS: the operator gateway only when explicitly configured; otherwise sending is refused.
+        $this->app->bind(SmsProviderInterface::class, fn ($app): SmsProviderInterface => config('identity.sms.driver') === 'http'
+            ? $app->make(HttpGatewaySmsProvider::class)
+            : new UnavailableSmsProvider);
     }
 
     /**

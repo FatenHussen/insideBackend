@@ -2,6 +2,7 @@
 
 namespace Modules\Subscriptions\Http\Resources;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
@@ -12,7 +13,10 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
  *
  * Counters are derived from the frozen snapshot columns, not from the live
  * package version, so a later package edit cannot change what this office was
- * promised.
+ * promised. Price, package and duration likewise come from the snapshot, and
+ * from the subscribed version only when the snapshot lacks them. The period
+ * figures (`days_remaining`, `period_progress`) describe the current
+ * starts_at → ends_at window for the "current package" card.
  */
 final class SubscriptionResource extends JsonResource
 {
@@ -21,11 +25,15 @@ final class SubscriptionResource extends JsonResource
     {
         /** @var Subscription $subscription */
         $subscription = $this->resource;
+        $now = CarbonImmutable::now();
+        $priceAmount = $this->snapshotValue($subscription, 'price_amount');
+        $durationDays = $this->snapshotValue($subscription, 'duration_days');
 
         return [
             'id' => $subscription->id,
             'organization_id' => $subscription->organization_id,
             'package_version_id' => $subscription->package_version_id,
+            'package_id' => $this->snapshotValue($subscription, 'package_id'),
             'origin' => $subscription->origin,
             'status' => $subscription->status,
             'grants_entitlement' => $subscription->grantsEntitlement(),
@@ -33,6 +41,13 @@ final class SubscriptionResource extends JsonResource
             'ends_at' => $subscription->ends_at?->toISOString(),
             'activated_at' => $subscription->activated_at?->toISOString(),
             'expired_at' => $subscription->expired_at?->toISOString(),
+            'price' => $priceAmount === null ? null : [
+                'amount' => (string) $priceAmount,
+                'currency' => $this->snapshotValue($subscription, 'price_currency'),
+            ],
+            'duration_days' => $durationDays === null ? null : (int) $durationDays,
+            'days_remaining' => $subscription->ends_at === null ? null : max(0, (int) ceil($now->diffInSeconds($subscription->ends_at) / 86400)),
+            'period_progress' => $this->periodProgress($subscription, $now),
             'package' => [
                 'name_ar' => $subscription->package_snapshot['name_ar'] ?? null,
                 'name_en' => $subscription->package_snapshot['name_en'] ?? null,
@@ -55,6 +70,55 @@ final class SubscriptionResource extends JsonResource
                 'verified_badge' => $subscription->includes_verified_badge,
                 'search_priority' => $subscription->includes_search_priority,
             ],
+            'scheduled_change' => $this->scheduledChange($subscription),
         ];
+    }
+
+    /**
+     * The downgrade waiting for renewal (D2), so the package card can show
+     * "moving to X on <date>" and offer to cancel it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function scheduledChange(Subscription $subscription): ?array
+    {
+        $change = $subscription->pendingChange;
+        if ($change === null) {
+            return null;
+        }
+        $target = $change->targetVersion;
+
+        return [
+            'id' => $change->id,
+            'kind' => 'downgrade',
+            'package_version_id' => $change->target_package_version_id,
+            'package_id' => $target?->package_id,
+            'name_ar' => $target?->name_ar,
+            'name_en' => $target?->name_en,
+            'listing_limit' => $target?->listing_limit,
+            'effective_at' => $change->effective_at->toISOString(),
+            'requested_at' => $change->created_at?->toISOString(),
+        ];
+    }
+
+    /** A frozen snapshot value, or the subscribed version's when the snapshot lacks it. */
+    private function snapshotValue(Subscription $subscription, string $key): mixed
+    {
+        return $subscription->package_snapshot[$key] ?? $subscription->packageVersion?->getAttribute($key);
+    }
+
+    /** The elapsed fraction (0–1) of the subscription period, or null without a period. */
+    private function periodProgress(Subscription $subscription, CarbonImmutable $now): ?float
+    {
+        if ($subscription->starts_at === null || $subscription->ends_at === null) {
+            return null;
+        }
+
+        $length = $subscription->starts_at->diffInSeconds($subscription->ends_at);
+        if ($length <= 0) {
+            return 1.0;
+        }
+
+        return round(min(1.0, max(0.0, $subscription->starts_at->diffInSeconds($now) / $length)), 4);
     }
 }

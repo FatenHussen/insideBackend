@@ -70,7 +70,7 @@ final class StaffInquiryResource extends JsonResource
         return str_repeat('*', max(0, strlen($phone) - 3)).substr($phone, -3);
     }
 
-    /** @return array{id: string, display_name: string, phone_masked: string} */
+    /** @return array{id: string, display_name: string|null, phone_masked: string} */
     private function person(User $user): array
     {
         return ['id' => $user->id, 'display_name' => $user->display_name, 'phone_masked' => self::maskPhone($user->phone)];

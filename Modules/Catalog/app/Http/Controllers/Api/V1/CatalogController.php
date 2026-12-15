@@ -22,12 +22,32 @@ final class CatalogController extends Controller
 {
     public function __construct(private AuditRecorder $audit) {}
 
+    /**
+     * Active catalog rows for the public pickers. The area picker narrows
+     * regions by governorate (`parent_id`), level (`kind`) and a name search
+     * (`q`); neighborhoods narrow by region and name. Absent or empty filters
+     * leave the list as it was.
+     */
     public function publicIndex(Request $request, string $resource): JsonResponse
     {
         $model = $this->model($resource);
+        $search = ['sometimes', 'nullable', 'string', 'min:2', 'max:100'];
+        $filters = $request->validate(match ($resource) {
+            'regions' => ['parent_id' => ['sometimes', 'nullable', 'uuid'], 'kind' => ['sometimes', 'nullable', 'string', Rule::in(Region::KINDS)], 'q' => $search],
+            'neighborhoods' => ['region_id' => ['sometimes', 'nullable', 'uuid'], 'q' => $search],
+            default => [],
+        });
+
         $query = $model::query()->where('is_active', true)->orderBy('display_order')->orderBy('name_ar');
-        if ($resource === 'neighborhoods' && $request->filled('region_id')) {
-            $query->where('region_id', $request->validate(['region_id' => ['uuid']])['region_id']);
+        foreach (['parent_id', 'kind', 'region_id'] as $column) {
+            if (isset($filters[$column])) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+        if (isset($filters['q'])) {
+            // LIKE wildcards in the term are literal, so a search cannot widen itself.
+            $term = '%'.addcslashes(trim((string) $filters['q']), '%_\\').'%';
+            $query->where(fn ($names) => $names->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term));
         }
 
         return ApiResponse::success($request, ['items' => $query->limit(500)->get()]);
@@ -47,7 +67,16 @@ final class CatalogController extends Controller
     {
         $model = $this->model($resource);
 
-        return ApiResponse::success($request, ['items' => $model::query()->orderBy('display_order')->paginate(50)]);
+        /**
+         * Attribute definitions have no display_order column: their order lives
+         * on the property-type mapping. SQLite would read the unknown column as
+         * a string literal, so only MySQL/MariaDB exposed the failure.
+         */
+        $query = $resource === 'attributes'
+            ? $model::query()->orderBy('code')
+            : $model::query()->orderBy('display_order')->orderBy('code');
+
+        return ApiResponse::success($request, ['items' => $query->paginate(50)]);
     }
 
     public function store(Request $request, string $resource): JsonResponse
@@ -139,7 +168,7 @@ final class CatalogController extends Controller
             'neighborhoods' => $common + ['region_id' => [$presence, 'uuid', 'exists:catalog_regions,id'], 'name_ar' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_ar')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)], 'name_en' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_en')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)]],
             'property-types' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:3000'], 'icon_key' => ['nullable', 'string', 'max:120']],
             'property-purposes' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160']],
-            'attributes' => $common + ['label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160'], 'value_type' => [$presence, Rule::in(['numeric', 'text', 'select', 'boolean'])], 'unit' => ['nullable', 'string', 'max:40'], 'numeric_min' => ['nullable', 'numeric'], 'numeric_max' => ['nullable', 'numeric', 'gte:numeric_min'], 'text_min_length' => ['nullable', 'integer', 'min:0'], 'text_max_length' => ['nullable', 'integer', 'gte:text_min_length', 'max:10000']],
+            'attributes' => $common + ['label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160'], 'value_type' => [$presence, Rule::in(['numeric', 'text', 'select', 'boolean'])], 'unit' => ['nullable', 'string', 'max:40'], 'numeric_min' => ['nullable', 'numeric'], 'numeric_max' => ['nullable', 'numeric', 'gte:numeric_min'], 'text_min_length' => ['nullable', 'integer', 'min:0'], 'text_max_length' => ['nullable', 'integer', 'gte:text_min_length', 'max:10000'], 'display_group' => ['sometimes', 'string', Rule::in(AttributeDefinition::DISPLAY_GROUPS)], 'icon_key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_.-]+$/']],
             'attribute-options' => $common + ['attribute_definition_id' => [$presence, 'uuid', 'exists:catalog_attribute_definitions,id'], 'label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160']],
             default => [],
         };

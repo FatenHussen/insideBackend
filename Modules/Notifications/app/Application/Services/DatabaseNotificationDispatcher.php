@@ -20,11 +20,18 @@ final class DatabaseNotificationDispatcher implements NotificationDispatcher
 {
     public function __construct(private NotificationTemplates $templates) {}
 
+    /**
+     * A list value (such as the request ids a digest covers) is stored for
+     * deep linking; it is never a template placeholder or a push field.
+     *
+     * @param  array<string, scalar|list<scalar>|null>  $data
+     */
     public function toCustomer(string $userId, string $type, array $data = [], ?string $dedupeKey = null): void
     {
         $this->deliver(InboxNotification::RECIPIENT_CUSTOMER, $userId, $type, $this->templates->render($type, $data), $data, $dedupeKey);
     }
 
+    /** @param  array<string, scalar|list<scalar>|null>  $data */
     public function toStaff(string $staffId, string $type, array $data = [], ?string $dedupeKey = null): void
     {
         $this->deliver(InboxNotification::RECIPIENT_STAFF, $staffId, $type, $this->templates->render($type, $data), $data, $dedupeKey);
@@ -43,7 +50,7 @@ final class DatabaseNotificationDispatcher implements NotificationDispatcher
 
     /**
      * @param  Template  $content
-     * @param  array<string, scalar|null>  $data
+     * @param  array<string, scalar|list<scalar>|null>  $data
      */
     private function deliver(string $recipientType, string $recipientId, string $type, array $content, array $data, ?string $dedupeKey, ?string $campaignId = null): ?InboxNotification
     {

@@ -52,8 +52,10 @@ class SeekerRequestTest extends TestCase
     {
         $this->actingAsSeeker($this->seeker());
 
+        // The minimum budget is optional: the request form asks only for a ceiling.
         $this->postJson('/api/v1/mobile/requests', [])->assertUnprocessable()
-            ->assertJsonValidationErrors(['purpose_id', 'property_type_id', 'region_id', 'neighborhood_id', 'budget_min', 'budget_max', 'budget_currency'], 'error.details');
+            ->assertJsonValidationErrors(['purpose_id', 'property_type_id', 'region_id', 'neighborhood_id', 'budget_max', 'budget_currency'], 'error.details')
+            ->assertJsonMissingValidationErrors(['budget_min'], 'error.details');
 
         $invalid = [
             'region_id' => ['region_id' => null],

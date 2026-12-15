@@ -81,7 +81,7 @@ final class SocialPublicationController extends Controller
             ->orderBy('created_at')->orderBy('id')->paginate(25);
 
         return ApiResponse::success($request, [
-            'items' => $page->getCollection()->map(fn (SocialPublicationRequest $item): array => $this->payload($item) + ['organization_id' => $item->organization_id])->values()->all(),
+            'items' => $page->getCollection()->map(fn (SocialPublicationRequest $item): array => $this->staffPayload($item))->values()->all(),
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
     }
@@ -93,7 +93,7 @@ final class SocialPublicationController extends Controller
         $updated = $this->publications->schedule($publication, $staff->id, CarbonImmutable::parse($data['scheduled_for']), $data['note'] ?? null);
         $this->audit->record('social_publication.scheduled', $staff, 'social_publication_request', $updated->id, ['scheduled_for' => $updated->scheduled_for?->toISOString()]);
 
-        return ApiResponse::success($request, ['item' => $this->payload($updated)]);
+        return ApiResponse::success($request, ['item' => $this->staffPayload($updated)]);
     }
 
     public function publish(Request $request, SocialPublicationRequest $publication): JsonResponse
@@ -103,7 +103,7 @@ final class SocialPublicationController extends Controller
         $updated = $this->publications->publish($publication, $staff->id, $data['post_url']);
         $this->audit->record('social_publication.published', $staff, 'social_publication_request', $updated->id, ['post_url' => $updated->post_url]);
 
-        return ApiResponse::success($request, ['item' => $this->payload($updated)]);
+        return ApiResponse::success($request, ['item' => $this->staffPayload($updated)]);
     }
 
     /** @return array<string, mixed> */
@@ -119,6 +119,21 @@ final class SocialPublicationController extends Controller
             'post_url' => $item->post_url,
             'published_at' => $item->published_at?->toISOString(),
             'created_at' => $item->created_at->toISOString(),
+        ];
+    }
+
+    /**
+     * The staff view adds the office, the handling employee and the internal
+     * scheduling note, none of which is shown to the office.
+     *
+     * @return array<string, mixed>
+     */
+    private function staffPayload(SocialPublicationRequest $item): array
+    {
+        return $this->payload($item) + [
+            'organization_id' => $item->organization_id,
+            'handled_by' => $item->handled_by,
+            'staff_note' => $item->staff_note,
         ];
     }
 

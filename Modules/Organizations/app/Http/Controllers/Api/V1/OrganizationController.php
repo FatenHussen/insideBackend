@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Modules\Identity\Application\Services\PhoneNormalizer;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Domain\Exceptions\OrganizationException;
 use Modules\Organizations\Http\Resources\OrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
@@ -26,6 +27,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class OrganizationController extends Controller
 {
+    /** @var array<string, array{0: string, 1: string}> upload field => [path column, storage directory] */
+    private const IMAGES = ['logo' => ['logo_path', 'organization-logos'], 'cover' => ['cover_path', 'organization-covers']];
+
     public function __construct(
         private AuditRecorder $audit,
         private PhoneNormalizer $phoneNormalizer,
@@ -36,19 +40,15 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         $data = $this->profileData($request, true);
-        $registrationHash = hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']));
-        if (Organization::where('commercial_registration_hash', $registrationHash)->exists()) {
-            throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
-        }
+        /** Onboarding may leave the contact numbers out; the owner's verified phone is used until they are set. */
+        $data['contact_numbers'] ??= [$user->phone];
+        $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null);
         try {
-            $organization = DB::transaction(function () use ($user, $data, $registrationHash): Organization {
+            $organization = DB::transaction(function () use ($user, $data): Organization {
                 abort_if(Organization::where('owner_user_id', $user->id)->exists(), 409);
-                $registration = $data['commercial_registration_number'];
-                unset($data['commercial_registration_number'], $data['logo']);
+                unset($data['logo'], $data['cover']);
                 $organization = (new Organization)->forceFill($data + [
                     'owner_user_id' => $user->id, 'slug' => Str::slug($data['commercial_name']).'-'.Str::lower(Str::random(8)),
-                    'commercial_registration_number' => $registration,
-                    'commercial_registration_hash' => $registrationHash,
                     'verification_status' => 'draft', 'account_status' => 'active',
                 ]);
                 $organization->save();
@@ -60,16 +60,16 @@ final class OrganizationController extends Controller
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['commercial_registration_number' => 'The organization or commercial registration is already in use.']);
         }
-        $this->storeLogo($request, $organization);
+        $this->storeImages($request, $organization);
 
-        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization->refresh()))->resolve($request)], 201);
+        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization->refresh()))->forOwner()->resolve($request)], 201);
     }
 
     public function mine(Request $request): JsonResponse
     {
         $organization = Organization::where('owner_user_id', $this->customer($request)->id)->firstOrFail();
 
-        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization))->resolve($request)]);
+        return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization))->forOwner()->resolve($request)]);
     }
 
     public function update(Request $request, Organization $organization): JsonResponse
@@ -79,16 +79,21 @@ final class OrganizationController extends Controller
         abort_unless($organization->account_status === 'active', 403);
         abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
         $data = $this->profileData($request, false);
-        DB::transaction(function () use ($user, $organization, $data): void {
-            $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->owner_user_id === $user->id, 404);
-            unset($data['logo']);
-            $locked->fill($data);
-            $locked->profile_version++;
-            $locked->save();
-            $this->audit->record('organization.profile_updated', $user, 'organization', (string) $locked->id);
-        });
-        $this->storeLogo($request, $organization);
+        $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null, $organization->id);
+        try {
+            DB::transaction(function () use ($user, $organization, $data): void {
+                $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+                abort_unless($locked->owner_user_id === $user->id, 404);
+                unset($data['logo'], $data['cover']);
+                $locked->fill($data);
+                $locked->profile_version++;
+                $locked->save();
+                $this->audit->record('organization.profile_updated', $user, 'organization', (string) $locked->id);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
+        }
+        $this->storeImages($request, $organization);
 
         return $this->mine($request);
     }
@@ -128,6 +133,9 @@ final class OrganizationController extends Controller
             $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->account_status === 'active', 403);
             abort_unless(in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+            if ($locked->commercial_registration_hash === null) {
+                throw OrganizationException::registrationNumberRequired();
+            }
             $documents = OrganizationDocument::where('organization_id', $locked->id)->whereNull('replaced_at')->get();
             if ($documents->where('document_type', 'commercial_registration')->isEmpty()) {
                 throw ValidationException::withMessages(['documents' => 'A current commercial registration or license document is required.']);
@@ -165,9 +173,23 @@ final class OrganizationController extends Controller
 
     public function logo(Organization $organization): StreamedResponse
     {
-        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified' && $organization->logo_path, 404);
+        return $this->publicImage($organization, $organization->logo_path);
+    }
 
-        return Storage::disk('public')->response($organization->logo_path, headers: ['X-Content-Type-Options' => 'nosniff']);
+    public function cover(Organization $organization): StreamedResponse
+    {
+        return $this->publicImage($organization, $organization->cover_path);
+    }
+
+    /** The owner sees the uploaded logo during onboarding, before the office is verified. */
+    public function ownerLogo(Request $request, Organization $organization): StreamedResponse
+    {
+        return $this->ownerImage($request, $organization, $organization->logo_path);
+    }
+
+    public function ownerCover(Request $request, Organization $organization): StreamedResponse
+    {
+        return $this->ownerImage($request, $organization, $organization->cover_path);
     }
 
     public function document(Request $request, OrganizationDocument $document): StreamedResponse
@@ -236,22 +258,48 @@ final class OrganizationController extends Controller
         ], 'organization.verification:'.$verification->id);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The commercial registration number may wait until verification, so it is
+     * optional here; when given, its hash is stored for the uniqueness check
+     * and a null number keeps a null hash.
+     *
+     * @return array<string, mixed>
+     */
     private function profileData(Request $request, bool $creating): array
     {
+        $image = ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
         $data = $request->validate([
             'commercial_name' => [$creating ? 'required' : 'sometimes', 'string', 'min:2', 'max:200'],
-            'commercial_registration_number' => [$creating ? 'required' : 'prohibited', 'string', 'min:2', 'max:200'],
+            'commercial_registration_number' => ['sometimes', 'nullable', 'string', 'min:2', 'max:200'],
             'address' => [$creating ? 'required' : 'sometimes', 'string', 'max:1000'],
-            'contact_numbers' => [$creating ? 'required' : 'sometimes', 'array', 'min:1', 'max:5'], 'contact_numbers.*' => ['string', 'max:40'],
-            'description' => ['nullable', 'string', 'max:5000'], 'logo' => ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'contact_numbers' => ['sometimes', 'array', 'min:1', 'max:5'], 'contact_numbers.*' => ['string', 'max:40'],
+            'region_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
+            'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'description' => ['nullable', 'string', 'max:5000'], 'logo' => $image, 'cover' => $image,
             'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
         ]);
         if (isset($data['contact_numbers'])) {
             $data['contact_numbers'] = array_map(fn (string $phone): string => $this->phoneNormalizer->normalize($phone), $data['contact_numbers']);
         }
+        if (isset($data['whatsapp_number'])) {
+            $data['whatsapp_number'] = $this->normalizeWhatsApp($data['whatsapp_number']);
+        }
+        if (array_key_exists('commercial_registration_number', $data)) {
+            $data['commercial_registration_hash'] = $data['commercial_registration_number'] === null
+                ? null
+                : hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']));
+        }
 
         return $data;
+    }
+
+    private function normalizeWhatsApp(string $value): string
+    {
+        try {
+            return $this->phoneNormalizer->normalize($value);
+        } catch (ValidationException) {
+            throw ValidationException::withMessages(['whatsapp_number' => 'A valid international phone number is required.']);
+        }
     }
 
     private function normalizeRegistration(string $value): string
@@ -259,12 +307,54 @@ final class OrganizationController extends Controller
         return mb_strtoupper((string) preg_replace('/\s+/u', ' ', trim($value)));
     }
 
-    private function storeLogo(Request $request, Organization $organization): void
+    /** Offices without a registration number yet never collide with each other. */
+    private function assertRegistrationAvailable(?string $registrationHash, ?string $ignoredOrganizationId = null): void
     {
-        if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('organization-logos/'.$organization->id, 'public');
-            $organization->forceFill(['logo_path' => $path])->save();
+        if ($registrationHash === null) {
+            return;
         }
+        $taken = Organization::where('commercial_registration_hash', $registrationHash)
+            ->when($ignoredOrganizationId !== null, fn ($query) => $query->whereKeyNot($ignoredOrganizationId))
+            ->exists();
+        if ($taken) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
+        }
+    }
+
+    /** Logo and cover follow the same upload rules and are kept on the public disk. */
+    private function storeImages(Request $request, Organization $organization): void
+    {
+        foreach (self::IMAGES as $input => [$column, $directory]) {
+            if ($request->hasFile($input)) {
+                $organization->forceFill([$column => $request->file($input)->store($directory.'/'.$organization->id, 'public')]);
+            }
+        }
+        if ($organization->isDirty()) {
+            $organization->save();
+        }
+    }
+
+    /** Public images follow the public office page: active and verified offices only. */
+    private function publicImage(Organization $organization, ?string $path): StreamedResponse
+    {
+        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified', 404);
+
+        return $this->image($path, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function ownerImage(Request $request, Organization $organization, ?string $path): StreamedResponse
+    {
+        abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
+
+        return $this->image($path, ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** @param array<string, string> $headers */
+    private function image(?string $path, array $headers): StreamedResponse
+    {
+        abort_unless(is_string($path) && $path !== '' && Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response($path, headers: $headers);
     }
 
     private function customer(Request $request): User

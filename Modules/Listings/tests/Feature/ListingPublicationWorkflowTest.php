@@ -268,8 +268,13 @@ class ListingPublicationWorkflowTest extends TestCase
         $this->postJson('/api/v1/mobile/listings/'.$id.'/availability', ['response' => 'available'])->assertOk();
         $due = Listing::query()->findOrFail($id)->availability_due_at;
         $this->assertTrue($due !== null && $due->greaterThan(CarbonImmutable::now()->addDays(29)));
-        // Nothing left to answer.
-        $this->postJson('/api/v1/mobile/listings/'.$id.'/availability', ['response' => 'available'])->assertConflict();
+        // With no question left open, "available" is a confirmation ahead of
+        // the next question: it restarts the count again rather than failing.
+        $this->travel(5)->days();
+        $this->postJson('/api/v1/mobile/listings/'.$id.'/availability', ['response' => 'available'])->assertOk()
+            ->assertJsonPath('data.listing.availability_question', null);
+        $this->assertDatabaseHas('listings', ['id' => $id, 'availability_due_at' => CarbonImmutable::now()->addDays(30)->toDateTimeString()]);
+        $this->assertDatabaseCount('listing_availability_checks', 1);
 
         $this->postJson('/api/v1/mobile/listings/'.$id.'/availability', ['response' => 'rented'])->assertOk();
         $this->assertDatabaseHas('listings', ['id' => $id, 'archive_reason' => 'rented']);

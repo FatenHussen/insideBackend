@@ -122,7 +122,8 @@ class ManualPromotionTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'promotion.cancelled', 'target_id' => $promotionId]);
 
         // A retry must not record a second cancellation.
-        $this->postJson('/api/v1/admin/promotions/'.$promotionId.'/cancel', ['reason' => 'Duplicate attempt'])->assertStatus(409);
+        $this->postJson('/api/v1/admin/promotions/'.$promotionId.'/cancel', ['reason' => 'Duplicate attempt'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'PROMOTION_NOT_CANCELLABLE');
 
         // The placement is free again once cancelled.
         $this->postJson('/api/v1/admin/promotions', ['reason' => 'Replacement window'] + $payload)->assertCreated();

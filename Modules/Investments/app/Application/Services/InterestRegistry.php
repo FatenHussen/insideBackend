@@ -111,21 +111,24 @@ final class InterestRegistry
      * FR-ADM-14 AC-1: the opportunity's registrations as a spreadsheet. The
      * export carries phone numbers, so each exported registration is written
      * to the access log and the export to the action log before any row
-     * leaves the server.
+     * leaves the server. An export cut at the row limit says so in its
+     * headers and its action-log entry, as the audit export does.
      */
     public function export(StaffUser $staff, Opportunity $opportunity, string $purpose): StreamedResponse
     {
-        $interests = Interest::query()->where('opportunity_id', $opportunity->id)->orderBy('created_at')->orderBy('id')
-            ->limit(self::EXPORT_LIMIT)->get();
+        $query = Interest::query()->where('opportunity_id', $opportunity->id);
+        $total = (clone $query)->count();
+        $truncated = $total > self::EXPORT_LIMIT;
+        $interests = $query->orderBy('created_at')->orderBy('id')->limit(self::EXPORT_LIMIT)->get();
         $seekers = User::query()->whereIn('id', $interests->pluck('user_id'))->get()->keyBy('id');
         $versions = DB::table('investment_disclaimer_versions')->whereIn('id', $interests->pluck('disclaimer_version_id'))->pluck('version_number', 'id');
 
-        DB::transaction(function () use ($staff, $opportunity, $interests, $purpose): void {
+        DB::transaction(function () use ($staff, $opportunity, $interests, $purpose, $truncated): void {
             foreach ($interests as $interest) {
                 $this->logAccess($staff, $interest->id, $purpose, ['opportunity_id' => $opportunity->id, 'via' => 'export']);
             }
             $this->audit->record('investment.interests_exported', $staff, 'investment_opportunity', $opportunity->id, [
-                'row_count' => $interests->count(), 'purpose' => $purpose,
+                'row_count' => $interests->count(), 'truncated' => $truncated, 'purpose' => $purpose,
             ]);
         });
 
@@ -153,6 +156,8 @@ final class InterestRegistry
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'no-store',
             'X-Content-Type-Options' => 'nosniff',
+            'X-Export-Row-Count' => (string) $interests->count(),
+            'X-Export-Truncated' => $truncated ? 'true' : 'false',
         ]);
     }
 

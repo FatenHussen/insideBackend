@@ -13,6 +13,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use OTPHP\InternalClock;
 use OTPHP\TOTP;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 #[Group('staff-authentication')]
@@ -315,6 +316,7 @@ class StaffAuthenticationTest extends TestCase
         return ['secret' => $secret, 'recovery_codes' => $response->json('data.recovery_codes'), 'token' => $response->json('data.token')];
     }
 
+    /** @return TestResponse<Response> */
     private function confirm(string $challenge, string $secret): TestResponse
     {
         return $this->withToken($challenge)->postJson('/api/v1/admin/auth/mfa/confirm', ['code' => $this->code($secret)])->assertOk();

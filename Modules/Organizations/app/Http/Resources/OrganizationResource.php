@@ -4,17 +4,34 @@ namespace Modules\Organizations\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 
 final class OrganizationResource extends JsonResource
 {
+    private bool $ownerView = false;
+
+    /**
+     * The owner's own view: images resolve through the owner routes, which
+     * serve them in any verification state, so onboarding can show an upload
+     * straight away. Public views keep the verified-only public routes.
+     */
+    public function forOwner(): self
+    {
+        $this->ownerView = true;
+
+        return $this;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
-        return [
+        $images = $this->ownerView ? 'api.v1.mobile.organizations.' : 'api.v1.public.organizations.';
+
+        $organization = [
             'id' => $this->resource->id, 'slug' => $this->resource->slug,
             'commercial_name' => $this->resource->commercial_name,
-            'logo_url' => $this->resource->logo_path ? route('api.v1.public.organizations.logo', $this->resource->id) : null,
+            'logo_url' => $this->resource->logo_path ? route($images.'logo', $this->resource->id) : null,
             'address' => $this->resource->address, 'contact_numbers' => $this->resource->contact_numbers,
             'description' => $this->resource->description,
             'verification_status' => $this->resource->verification_status,
@@ -26,6 +43,15 @@ final class OrganizationResource extends JsonResource
              */
             'verified_badge_eligible' => $this->resource->verification_status === 'verified'
                 && app(OrganizationEntitlements::class)->includesVerifiedBadge((string) $this->resource->id),
+            'region' => app(RegionDirectory::class)->summary($this->resource->region_id),
+            'whatsapp_number' => $this->resource->whatsapp_number,
+            'cover_url' => $this->resource->cover_path ? route($images.'cover', $this->resource->id) : null,
         ];
+        if ($this->ownerView) {
+            /** The number itself is never returned; the owner only learns whether verification can be requested. */
+            $organization['has_commercial_registration_number'] = $this->resource->commercial_registration_hash !== null;
+        }
+
+        return $organization;
     }
 }

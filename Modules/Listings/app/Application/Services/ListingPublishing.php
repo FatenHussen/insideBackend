@@ -13,6 +13,7 @@ use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Domain\Events\ListingArchived;
 use Modules\Listings\Domain\Events\ListingRevisionSubmitted;
 use Modules\Listings\Domain\Events\ListingWithdrawn;
 use Modules\Listings\Domain\Exceptions\ListingException;
@@ -48,6 +49,7 @@ final class ListingPublishing
         private BrokerageTermsService $terms,
         private SubscriptionLifecycle $subscriptions,
         private AuditRecorder $audit,
+        private ListingTitleGenerator $titles,
     ) {}
 
     /**
@@ -73,10 +75,13 @@ final class ListingPublishing
         return ['allowed' => $active < self::OWNER_ACTIVE_LIMIT, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => self::OWNER_ACTIVE_LIMIT, 'upgrade' => $active < self::OWNER_ACTIVE_LIMIT ? null : 'office_account'];
     }
 
-    /** Wizard step 1: type and purpose. Creates the listing and its first draft. */
-    public function createDraft(User $user, string $publisherType, string $propertyTypeId, string $purposeId): Listing
+    /**
+     * Wizard step 1: type and purpose. Creates the listing and its first
+     * draft, optionally recording the wizard step the publisher reached.
+     */
+    public function createDraft(User $user, string $publisherType, string $propertyTypeId, string $purposeId, ?int $wizardStep = null): Listing
     {
-        return DB::transaction(function () use ($user, $publisherType, $propertyTypeId, $purposeId): Listing {
+        return DB::transaction(function () use ($user, $publisherType, $propertyTypeId, $purposeId, $wizardStep): Listing {
             $organization = null;
             if ($publisherType === Listing::PUBLISHER_OFFICE) {
                 $organization = $this->lockOffice($user);
@@ -103,6 +108,7 @@ final class ListingPublishing
                 'revision_number' => 1,
                 'status' => ListingRevision::STATUS_DRAFT,
                 'payload' => ['property_type_id' => $propertyTypeId, 'purpose_id' => $purposeId, 'attributes' => []],
+                'wizard_step' => $wizardStep,
                 'created_by_user_id' => $user->id,
             ]);
 
@@ -154,6 +160,8 @@ final class ListingPublishing
      * Wizard steps 1–2 and later edits: merge validated fields into the
      * draft. Changing the type drops attribute values of the old type, since
      * the details step shows only the chosen type's attributes (FR-LST-01 AC-1).
+     * The wizard step is stored on the revision beside the payload, so it is
+     * never part of the content a reviewer compares.
      *
      * @param  array<string, mixed>  $fields
      */
@@ -189,7 +197,11 @@ final class ListingPublishing
             }
             $payload['attributes'] = $attributes;
 
-            $locked->forceFill(['payload' => $payload])->save();
+            $updates = ['payload' => $payload];
+            if (array_key_exists('wizard_step', $fields)) {
+                $updates['wizard_step'] = $fields['wizard_step'];
+            }
+            $locked->forceFill($updates)->save();
 
             return $locked;
         });
@@ -241,7 +253,9 @@ final class ListingPublishing
     /**
      * Wizard step 4 / edit submission. Freezes the draft and sends it to
      * review. Owner listings require acceptance of the brokerage terms version
-     * in force (FR-LST-01 AC-3); the consent is linked to the revision.
+     * in force (FR-LST-01 AC-3); the consent is linked to the revision. A
+     * missing title is generated from the catalog choices first
+     * ({@see ListingTitleGenerator}).
      */
     public function submit(Listing $listing, User $user, ?string $acceptedTermsVersionId, ?string $ip, ?string $userAgent): ListingRevision
     {
@@ -269,6 +283,7 @@ final class ListingPublishing
                 throw ListingException::invalidTransition();
             }
 
+            $this->fillMissingTitle($draft);
             $this->assertComplete($draft);
 
             // A listing already counted as active is not counted twice.
@@ -333,10 +348,11 @@ final class ListingPublishing
             ListingAvailabilityCheck::query()->where('listing_id', $locked->id)->whereNull('responded_at')
                 ->update(['responded_at' => $now, 'response' => $reason, 'updated_at' => $now]);
 
+            $listingId = $locked->id;
             if ($wasPublic) {
-                $listingId = $locked->id;
                 DB::afterCommit(fn () => event(new ListingWithdrawn($listingId, 'archived:'.$reason)));
             }
+            DB::afterCommit(fn () => event(new ListingArchived($listingId, $reason)));
 
             return $locked;
         });
@@ -349,6 +365,9 @@ final class ListingPublishing
     /**
      * FR-LST-06 AC-1/2: "available" restarts the 30-day count and brings back
      * an office listing hidden for not answering; "sold"/"rented" archive it.
+     * A publisher may also confirm availability before being asked ("is it
+     * still available?" on a published card): with no open question the
+     * confirmation restarts the count all the same.
      */
     public function respondToAvailability(Listing $listing, User $user, string $response): Listing
     {
@@ -363,11 +382,10 @@ final class ListingPublishing
             }
             $now = CarbonImmutable::now();
             $open = ListingAvailabilityCheck::query()->where('listing_id', $locked->id)->whereNull('responded_at')->lockForUpdate()->first();
-            if (! $open instanceof ListingAvailabilityCheck) {
-                throw ListingException::noAvailabilityQuestion();
+            if ($open instanceof ListingAvailabilityCheck) {
+                $open->forceFill(['responded_at' => $now, 'response' => ListingAvailabilityCheck::RESPONSE_AVAILABLE])->save();
             }
 
-            $open->forceFill(['responded_at' => $now, 'response' => ListingAvailabilityCheck::RESPONSE_AVAILABLE])->save();
             $locked->forceFill([
                 'availability_confirmed_at' => $now,
                 'availability_due_at' => $now->addDays($this->settings->get('availability_interval_days')),
@@ -433,6 +451,26 @@ final class ListingPublishing
     private function isActiveOffice(Organization $organization): bool
     {
         return $organization->verification_status === 'verified' && $organization->account_status === 'active';
+    }
+
+    /**
+     * The wizard has no title field: a draft submitted without a title gets
+     * the generated one written into its payload, exactly as if typed. A
+     * title the publisher supplied is always kept.
+     */
+    private function fillMissingTitle(ListingRevision $draft): void
+    {
+        /** @var Payload $payload */
+        $payload = $draft->payload;
+        if (isset($payload['title_ar']) && trim($payload['title_ar']) !== '') {
+            return;
+        }
+
+        $title = $this->titles->for($payload);
+        if ($title !== null) {
+            $payload['title_ar'] = $title;
+            $draft->forceFill(['payload' => $payload])->save();
+        }
     }
 
     /** Validates a frozen-to-be draft against the catalog and FR-LST-02. */

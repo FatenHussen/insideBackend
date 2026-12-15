@@ -2,6 +2,7 @@
 
 namespace Modules\Investments\Http\Resources;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
@@ -10,12 +11,15 @@ use Modules\Investments\Infrastructure\Persistence\Models\Interest;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
 use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 /**
  * An opportunity as one audience sees it. Every audience gets the disclaimer
  * in force (FR-INV-04 AC-2). The publishing company never receives anything
  * about interested persons, not even a count (INS-ROL-105); only staff see the
  * number of registrations, and personal data only through the interest routes.
+ * The public detail adds the caller's own registration state separately
+ * (`viewer_interest`), never anyone else's.
  *
  * @mixin Opportunity
  */
@@ -39,6 +43,7 @@ final class OpportunityResource extends JsonResource
         $public = $this->audience === ProjectResource::AUDIENCE_PUBLIC;
         $region = $opportunity->region_id === null ? null : Region::query()->find($opportunity->region_id);
         $files = $opportunity->files()->get()->filter(fn (OpportunityFile $file): bool => ! $public || $file->is_public)->values();
+        $cover = $files->first(fn (OpportunityFile $file): bool => $file->is_public && $file->kind === OpportunityFile::KIND_IMAGE);
 
         $payload = [
             'id' => $opportunity->id,
@@ -50,16 +55,25 @@ final class OpportunityResource extends JsonResource
             'minimum_participation' => ['amount' => $opportunity->minimum_participation_amount, 'currency' => $opportunity->currency],
             'collection_closes_on' => $opportunity->collection_closes_on->toDateString(),
             'investment_starts_on' => $opportunity->investment_starts_on->toDateString(),
-            'expected_return' => ['percentage' => $opportunity->expected_return_percentage, 'note' => $opportunity->expected_return_note],
+            'investment_starts_precision' => $opportunity->investment_starts_precision ?? Opportunity::PRECISION_DAY,
+            'expected_return' => [
+                'percentage' => $opportunity->expected_return_percentage,
+                'note' => $opportunity->expected_return_note,
+                'period' => $opportunity->return_period,
+                'is_estimated' => (bool) ($opportunity->return_is_estimated ?? true),
+            ],
             'funds_return_on' => $opportunity->funds_return_on->toDateString(),
+            'payback_months' => $this->paybackMonths($opportunity),
             'completion_percentage' => $opportunity->completion_percentage,
+            'cover_image_url' => $cover === null ? null : $this->fileUrl($opportunity, $cover),
             'files' => $files->map(fn (OpportunityFile $file): array => [
                 'id' => $file->id,
                 'kind' => $file->kind,
                 'is_public' => $file->is_public,
                 'original_name' => $file->original_name,
                 'mime_type' => $file->mime_type,
-                'url' => route($this->fileRoute($opportunity), ['opportunity' => $opportunity->id, 'file' => $file->id]),
+                'size_bytes' => $file->size_bytes,
+                'url' => $this->fileUrl($opportunity, $file),
             ])->all(),
             'publisher' => $this->publisher($opportunity),
             'disclaimer' => InvestmentDisclaimer::payload(app(InvestmentDisclaimer::class)->current()),
@@ -96,18 +110,45 @@ final class OpportunityResource extends JsonResource
         };
     }
 
+    private function fileUrl(Opportunity $opportunity, OpportunityFile $file): string
+    {
+        return route($this->fileRoute($opportunity), ['opportunity' => $opportunity->id, 'file' => $file->id]);
+    }
+
     /**
-     * Registrations go to INSIDE, so no company contact number is shown.
+     * Whole months from the investment start to the return of funds ("بعد 36
+     * شهراً"); null when either date is missing.
+     */
+    private function paybackMonths(Opportunity $opportunity): ?int
+    {
+        $start = $opportunity->getAttribute('investment_starts_on');
+        $end = $opportunity->getAttribute('funds_return_on');
+        if (! $start instanceof CarbonInterface || ! $end instanceof CarbonInterface) {
+            return null;
+        }
+
+        return max(0, (int) floor($start->diffInMonths($end)));
+    }
+
+    /**
+     * Registrations go to INSIDE, so no company contact number is shown. The
+     * "verified" badge needs a verified organization with an active
+     * investment-company capability; INSIDE publications are always verified.
      *
-     * @return array{type: string, organization_id: string|null, name: string|null}
+     * @return array{type: string, organization_id: string|null, name: string|null, verified: bool}
      */
     private function publisher(Opportunity $opportunity): array
     {
         if ($opportunity->publisher_type === Opportunity::PUBLISHER_INSIDE || $opportunity->company_organization_id === null) {
-            return ['type' => Opportunity::PUBLISHER_INSIDE, 'organization_id' => null, 'name' => 'INSIDE'];
+            return ['type' => Opportunity::PUBLISHER_INSIDE, 'organization_id' => null, 'name' => 'INSIDE', 'verified' => true];
         }
         $organization = Organization::query()->find($opportunity->company_organization_id);
 
-        return ['type' => Opportunity::PUBLISHER_COMPANY, 'organization_id' => $organization?->id, 'name' => $organization?->commercial_name];
+        return [
+            'type' => Opportunity::PUBLISHER_COMPANY,
+            'organization_id' => $organization?->id,
+            'name' => $organization?->commercial_name,
+            'verified' => ProjectResource::isVerifiedPublisher($organization, OrganizationCapability::TYPE_INVESTMENT_COMPANY),
+        ];
     }
 }

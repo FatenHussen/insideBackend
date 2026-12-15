@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
 use Modules\Subscriptions\Http\Requests\ManualPromotionRequest;
 use Modules\Subscriptions\Http\Resources\PromotionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
@@ -106,7 +107,9 @@ final class PromotionController extends Controller
 
         $cancelled = DB::transaction(function () use ($staff, $promotion, $data): SubscriptionPromotion {
             $locked = SubscriptionPromotion::query()->whereKey($promotion->id)->lockForUpdate()->firstOrFail();
-            abort_unless(in_array($locked->status(), ['scheduled', 'active'], true), 409);
+            if (! in_array($locked->status(), ['scheduled', 'active'], true)) {
+                throw SubscriptionException::promotionNotCancellable();
+            }
             $locked->forceFill(['cancelled_at' => now(), 'cancelled_by' => $staff->id, 'cancellation_reason' => $data['reason']])->save();
             $this->audit->record('promotion.cancelled', $staff, 'promotion', $locked->id, ['reason' => $data['reason']]);
 

@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $revision_number
  * @property string $status
  * @property Payload $payload
+ * @property int|null $wizard_step
  * @property string $created_by_user_id
  * @property string|null $brokerage_consent_id
  * @property CarbonImmutable|null $submitted_at
@@ -58,6 +59,9 @@ final class ListingRevision extends Model
         'address_line', 'price_amount', 'price_currency', 'rooms', 'floor', 'furnishing', 'area_sqm', 'bathrooms',
     ];
 
+    /** The wizard has four steps: type and purpose, details, images, review. */
+    public const WIZARD_STEPS = 4;
+
     protected $guarded = ['id'];
 
     /** @return BelongsTo<Listing, $this> */
@@ -82,6 +86,7 @@ final class ListingRevision extends Model
         return [
             'payload' => 'array',
             'revision_number' => 'integer',
+            'wizard_step' => 'integer',
             'submitted_at' => 'immutable_datetime',
             'decided_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

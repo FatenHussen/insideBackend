@@ -7,7 +7,8 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * FR-ADM-05 AC-1 features: featured listing credit, search priority, verified
  * badge and Inside social publication. The price is stored as an exact decimal
- * string; no conversion or proration is performed (GAP-011).
+ * string; no conversion or proration is performed (GAP-011). Taglines are the
+ * short line shown under the package name on the package selection screen.
  */
 class PackageVersionRequest extends FormRequest
 {
@@ -26,6 +27,8 @@ class PackageVersionRequest extends FormRequest
             'name_en' => [$required, 'string', 'min:2', 'max:255'],
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'description_en' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'tagline_ar' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'tagline_en' => ['sometimes', 'nullable', 'string', 'max:120'],
             'price_amount' => [$required, 'decimal:0,4', 'gte:0'],
             'price_currency' => [$required, 'string', 'regex:/^[A-Z]{3}$/'],
             'duration_days' => [$required, 'integer', 'between:1,3650'],

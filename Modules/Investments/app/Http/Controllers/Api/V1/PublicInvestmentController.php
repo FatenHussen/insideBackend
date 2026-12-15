@@ -8,10 +8,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
 use Modules\Investments\Http\Requests\ProjectRequest;
 use Modules\Investments\Http\Resources\OpportunityResource;
 use Modules\Investments\Http\Resources\ProjectResource;
+use Modules\Investments\Infrastructure\Persistence\Models\Interest;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
 use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
@@ -36,11 +38,17 @@ final class PublicInvestmentController extends Controller
         return ApiResponse::success($request, ['disclaimer' => InvestmentDisclaimer::payload($this->disclaimer->current())]);
     }
 
+    /**
+     * `q` matches the project name; it is escaped so LIKE wildcards match
+     * literally and cannot widen the result set.
+     */
     public function projects(Request $request): JsonResponse
     {
         $filters = $request->validate([
+            'q' => ['sometimes', 'string', 'min:2', 'max:100'],
             'region_id' => ['sometimes', 'uuid'],
             'neighborhood_id' => ['sometimes', 'uuid'],
+            'construction_status' => ['sometimes', Rule::in(Project::CONSTRUCTION_STATUSES)],
             'payment_method' => ['sometimes', Rule::in(Project::PAYMENT_METHODS)],
             'currency' => ['required_with:price_min,price_max', Rule::in(ProjectRequest::CURRENCIES)],
             'price_min' => ['sometimes', 'decimal:0,4', 'min:0'],
@@ -51,7 +59,9 @@ final class PublicInvestmentController extends Controller
         ]);
 
         $page = Project::query()->where('status', Project::STATUS_PUBLISHED)
+            ->when(isset($filters['q']), fn (Builder $query) => $query->where('name', 'like', '%'.addcslashes((string) $filters['q'], '%_\\').'%'))
             ->when(isset($filters['region_id']), fn (Builder $query) => $query->where('region_id', $filters['region_id']))
+            ->when(isset($filters['construction_status']), fn (Builder $query) => $query->where('construction_status', $filters['construction_status']))
             ->when(isset($filters['neighborhood_id']), fn (Builder $query) => $query->where('neighborhood_id', $filters['neighborhood_id']))
             ->when(isset($filters['payment_method']), fn (Builder $query) => $query->whereIn('payment_method', [$filters['payment_method'], Project::PAYMENT_BOTH]))
             ->when(isset($filters['delivery_before']), fn (Builder $query) => $query->whereDate('delivery_date', '<=', $filters['delivery_before']))
@@ -87,7 +97,7 @@ final class PublicInvestmentController extends Controller
             abort_unless(ProgressUpdate::query()->whereKey($file->progress_update_id)->where('status', ProgressUpdate::STATUS_APPROVED)->exists(), 404);
         }
 
-        return $this->streamFile($file->disk, $file->path, 'public, max-age=3600');
+        return $this->streamFile($file->disk, $file->path, 'public, max-age=3600', $file->original_name);
     }
 
     public function opportunities(Request $request): JsonResponse
@@ -117,9 +127,26 @@ final class PublicInvestmentController extends Controller
         ]);
     }
 
+    /**
+     * A signed-in seeker also gets their own registration state, so the app
+     * shows "registered" instead of the button. Public routes carry no auth
+     * middleware, so the Sanctum guard is asked explicitly; an anonymous,
+     * invalid or inactive caller gets no `viewer_interest` key at all.
+     */
     public function opportunity(Request $request, string $opportunity): JsonResponse
     {
-        return ApiResponse::success($request, ['opportunity' => OpportunityResource::for($this->publishedOpportunity($opportunity), ProjectResource::AUDIENCE_PUBLIC)->resolve($request)]);
+        $record = $this->publishedOpportunity($opportunity);
+        $payload = OpportunityResource::for($record, ProjectResource::AUDIENCE_PUBLIC)->resolve($request);
+        $viewer = $request->user('sanctum');
+        if ($viewer instanceof User && $viewer->status === 'active') {
+            $interestId = Interest::query()->where('opportunity_id', $record->id)->where('user_id', $viewer->id)->value('id');
+            $payload['viewer_interest'] = [
+                'registered' => is_string($interestId),
+                'interest_id' => is_string($interestId) ? $interestId : null,
+            ];
+        }
+
+        return ApiResponse::success($request, ['opportunity' => $payload]);
     }
 
     public function opportunityFile(string $opportunity, string $file): StreamedResponse
@@ -127,7 +154,7 @@ final class PublicInvestmentController extends Controller
         $record = $this->publishedOpportunity($opportunity);
         $stored = OpportunityFile::query()->where('opportunity_id', $record->id)->where('is_public', true)->whereKey($file)->firstOrFail();
 
-        return $this->streamFile($stored->disk, $stored->path, 'public, max-age=3600');
+        return $this->streamFile($stored->disk, $stored->path, 'public, max-age=3600', $stored->original_name);
     }
 
     private function publishedProject(string $projectId): Project

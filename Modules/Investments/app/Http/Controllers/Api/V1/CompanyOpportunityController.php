@@ -87,7 +87,7 @@ final class CompanyOpportunityController extends Controller
         $record = $this->owned($request, $opportunity);
         $stored = OpportunityFile::query()->where('opportunity_id', $record->id)->whereKey($file)->firstOrFail();
 
-        return $this->streamFile($stored->disk, $stored->path, 'private, max-age=300');
+        return $this->streamFile($stored->disk, $stored->path, 'private, max-age=300', $stored->original_name);
     }
 
     public function removeFile(Request $request, string $opportunity, string $file): JsonResponse

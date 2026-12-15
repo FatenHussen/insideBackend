@@ -186,7 +186,9 @@ final class BannerController extends Controller
      */
     private function attributes(array $data): array
     {
-        $attributes = array_intersect_key($data, array_flip(['title_ar', 'title_en', 'placement', 'is_active', 'display_order']));
+        $attributes = array_intersect_key($data, array_flip([
+            'title_ar', 'title_en', 'subtitle_ar', 'subtitle_en', 'cta_label_ar', 'cta_label_en', 'placement', 'is_active', 'display_order',
+        ]));
 
         foreach (['starts_at', 'ends_at'] as $column) {
             if (isset($data[$column]) && is_string($data[$column])) {

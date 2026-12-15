@@ -13,19 +13,25 @@ use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
  * interface shows, it does not turn either into a fixed enum.
  *
  * Idempotent on the stable code, and is_active is set only at creation so a
- * deliberate deactivation survives a re-run.
+ * deliberate deactivation survives a re-run. Rows are never deleted.
+ *
+ * The types follow the app design's order (منزل، فيلا، مبنى، مزرعة، شقة،
+ * مكتب، محل، أرض), with the warehouse type kept last. A house and an apartment
+ * are distinct types; re-running this on an existing database renames the
+ * `apartment` row to شقة and re-sequences display_order.
  */
 class PropertyReferenceSeeder extends Seeder
 {
     /** @var array<string, array{ar: string, en: string, icon: string}> */
     private const TYPES = [
-        'apartment' => ['ar' => 'منزل', 'en' => 'Apartment', 'icon' => 'home'],
+        'house' => ['ar' => 'منزل', 'en' => 'House', 'icon' => 'home'],
         'villa' => ['ar' => 'فيلا', 'en' => 'Villa', 'icon' => 'villa'],
         'building' => ['ar' => 'مبنى', 'en' => 'Building', 'icon' => 'building'],
-        'land' => ['ar' => 'أرض', 'en' => 'Land', 'icon' => 'land'],
         'farm' => ['ar' => 'مزرعة', 'en' => 'Farm', 'icon' => 'farm'],
+        'apartment' => ['ar' => 'شقة', 'en' => 'Apartment', 'icon' => 'apartment'],
         'office' => ['ar' => 'مكتب', 'en' => 'Office', 'icon' => 'office'],
-        'shop' => ['ar' => 'محل تجاري', 'en' => 'Shop', 'icon' => 'shop'],
+        'shop' => ['ar' => 'محل', 'en' => 'Shop', 'icon' => 'shop'],
+        'land' => ['ar' => 'أرض', 'en' => 'Land', 'icon' => 'land'],
         'warehouse' => ['ar' => 'مستودع', 'en' => 'Warehouse', 'icon' => 'warehouse'],
     ];
 

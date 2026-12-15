@@ -24,6 +24,7 @@ class CustomerProfileRequest extends FormRequest
             'requested_account_types' => ['sometimes', 'array', 'min:1', 'max:4'],
             'requested_account_types.*' => ['string', 'distinct', Rule::in(['individual', 'office', 'developer', 'investment_company'])],
             'profile_image' => ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'home_region_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
             'phone' => ['prohibited'], 'status' => ['prohibited'], 'id' => ['prohibited'],
             'roles' => ['prohibited'], 'permissions' => ['prohibited'], 'organization_verified' => ['prohibited'],
         ];

@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** @property string $id
+ * @property string $code
+ * @property string $name_ar
+ * @property string $name_en
+ * @property string|null $icon_key
  * @property bool $is_active
  */
 final class PropertyType extends Model

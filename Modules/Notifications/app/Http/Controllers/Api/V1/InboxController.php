@@ -26,6 +26,14 @@ final class InboxController extends Controller
         return $this->index($request, InboxNotification::RECIPIENT_CUSTOMER, $this->customer($request)->id);
     }
 
+    public function customerUnreadCount(Request $request): JsonResponse
+    {
+        $unread = InboxNotification::query()->where('recipient_type', InboxNotification::RECIPIENT_CUSTOMER)
+            ->where('recipient_id', $this->customer($request)->id)->whereNull('read_at')->count();
+
+        return ApiResponse::success($request, ['unread_count' => $unread]);
+    }
+
     public function customerRead(Request $request, string $notification): JsonResponse
     {
         return $this->markRead($request, InboxNotification::RECIPIENT_CUSTOMER, $this->customer($request)->id, $notification);

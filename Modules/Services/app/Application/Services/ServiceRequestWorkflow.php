@@ -152,14 +152,21 @@ final class ServiceRequestWorkflow
         });
     }
 
-    /** UC-44 step 4 and A1: the assignee moves the request forward or cancels it with a reason. */
-    public function changeStatus(StaffUser $staff, ServiceRequest $request, ServiceRequestStatus $target, ?string $note): ServiceRequest
+    /**
+     * UC-44 step 4 and A1: the assignee moves the request forward or cancels
+     * it with a reason. Scheduling records the agreed appointment.
+     */
+    public function changeStatus(StaffUser $staff, ServiceRequest $request, ServiceRequestStatus $target, ?string $note, ?CarbonImmutable $scheduledAt = null): ServiceRequest
     {
-        return DB::transaction(function () use ($staff, $request, $target, $note): ServiceRequest {
+        if ($target === ServiceRequestStatus::Scheduled && $scheduledAt === null) {
+            throw ServiceRequestException::scheduleRequired();
+        }
+
+        return DB::transaction(function () use ($staff, $request, $target, $note, $scheduledAt): ServiceRequest {
             $locked = $this->lock($request);
             $this->ensureCanAct($staff, $locked);
             $from = $locked->status;
-            $change = $this->transition($locked, $target, ServiceRequest::ACTOR_STAFF, $staff->id, $note);
+            $change = $this->transition($locked, $target, ServiceRequest::ACTOR_STAFF, $staff->id, $note, $scheduledAt);
             $this->audit->record('service_request.status_changed', $staff, 'service_request', $locked->id,
                 ['history_id' => $change->id], ['status' => $from->value], ['status' => $target->value]);
 
@@ -250,9 +257,17 @@ final class ServiceRequestWorkflow
     /**
      * Applies one transition, writes its history row and notifies the
      * requester exactly once for it (FR-SRV-02, FR-NTF-04, FR-ADM-08 AC-2).
+     * Contacted stamps when support reached the requester; scheduled stores
+     * the appointment.
      */
-    private function transition(ServiceRequest $locked, ServiceRequestStatus $target, string $actorType, string $actorId, ?string $note): ServiceRequestStatusChange
-    {
+    private function transition(
+        ServiceRequest $locked,
+        ServiceRequestStatus $target,
+        string $actorType,
+        string $actorId,
+        ?string $note,
+        ?CarbonImmutable $scheduledAt = null,
+    ): ServiceRequestStatusChange {
         $from = $locked->status;
 
         if (! $from->canTransitionTo($target)) {
@@ -261,6 +276,14 @@ final class ServiceRequestWorkflow
 
         $now = CarbonImmutable::now();
         $locked->status = $target;
+
+        if ($target === ServiceRequestStatus::Contacted) {
+            $locked->contacted_at = $now;
+        }
+
+        if ($target === ServiceRequestStatus::Scheduled) {
+            $locked->scheduled_at = $scheduledAt;
+        }
 
         if ($target === ServiceRequestStatus::Executed) {
             $locked->executed_at = $now;
@@ -286,9 +309,11 @@ final class ServiceRequestWorkflow
         $this->notifications->toCustomer($locked->requester_user_id, 'service_request.status_changed', [
             'service_request_id' => $locked->id,
             'reference' => $locked->reference,
+            'service_code' => $locked->serviceType->code,
             'status' => $target->value,
             'status_ar' => $target->labelAr(),
             'status_en' => $target->labelEn(),
+            'scheduled_at' => $locked->scheduled_at?->toISOString(),
         ], 'service_request.status_changed:'.$change->id);
 
         $this->analytics->record('service_request.status_changed', 'service_request.status_changed:'.$change->id, [

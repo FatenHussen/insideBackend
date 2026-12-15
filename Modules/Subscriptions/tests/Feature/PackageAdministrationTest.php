@@ -51,7 +51,10 @@ class PackageAdministrationTest extends TestCase
         $this->signInAdmin();
         $versionId = $this->publishedVersion();
 
-        $this->patchJson('/api/v1/admin/packages/versions/'.$versionId, ['listing_limit' => 999])->assertStatus(409);
+        $this->patchJson('/api/v1/admin/packages/versions/'.$versionId, ['listing_limit' => 999])->assertStatus(409)
+            ->assertJsonPath('error.code', 'PACKAGE_VERSION_NOT_DRAFT');
+        $this->postJson('/api/v1/admin/packages/versions/'.$versionId.'/publish')->assertStatus(409)
+            ->assertJsonPath('error.code', 'PACKAGE_VERSION_NOT_DRAFT');
         $this->assertDatabaseHas('subscription_package_versions', ['id' => $versionId, 'listing_limit' => 10]);
     }
 

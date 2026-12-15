@@ -23,8 +23,9 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionTrialEli
  * constraint as the second line of defence, per the concurrency rules in
  * DATABASE_DESIGN.
  *
- * This service performs no pricing arithmetic. Upgrade/downgrade price
- * differences (BR-30/UC-26) stay unimplemented while GAP-011 is open.
+ * This service performs no pricing arithmetic. Package-change quotes and
+ * scheduled downgrades (BR-30/UC-26) live in SubscriptionChanges behind the D2
+ * gate; charging stays with the payment flow.
  */
 final class SubscriptionLifecycle
 {
@@ -57,8 +58,10 @@ final class SubscriptionLifecycle
             throw SubscriptionException::organizationNotVerified();
         }
 
+        // The registration number is optional until verification, so an office
+        // may reach this point without one on record.
         $registrationHash = $organization->commercial_registration_hash;
-        if ($registrationHash === '') {
+        if ($registrationHash === null || $registrationHash === '') {
             throw SubscriptionException::missingCommercialRegistration();
         }
 

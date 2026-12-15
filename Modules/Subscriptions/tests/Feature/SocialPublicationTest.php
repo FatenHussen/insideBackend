@@ -84,8 +84,18 @@ class SocialPublicationTest extends TestCase
 
         $this->signInStaff('support');
         $this->getJson('/api/v1/admin/social-publications?status=new')->assertOk()->assertJsonPath('data.items.0.id', $requestId);
-        $this->postJson('/api/v1/admin/social-publications/'.$requestId.'/schedule', ['scheduled_for' => now()->addDay()->toIso8601String()])->assertOk()
-            ->assertJsonPath('data.item.status', 'scheduled');
+        $support = $this->signInStaff('support');
+        $this->postJson('/api/v1/admin/social-publications/'.$requestId.'/schedule', ['scheduled_for' => now()->addDay()->toIso8601String(), 'note' => 'بعد حملة الجمعة'])->assertOk()
+            ->assertJsonPath('data.item.status', 'scheduled')
+            ->assertJsonPath('data.item.staff_note', 'بعد حملة الجمعة')
+            ->assertJsonPath('data.item.handled_by', $support->id);
+        $this->getJson('/api/v1/admin/social-publications?status=scheduled')->assertOk()->assertJsonPath('data.items.0.staff_note', 'بعد حملة الجمعة');
+
+        // The internal note is never shown to the office.
+        $this->actingAsCustomer($owner);
+        $mine = $this->getJson('/api/v1/mobile/social-publications')->assertOk();
+        $this->assertArrayNotHasKey('staff_note', $mine->json('data.items.0'));
+        $this->signInStaff('support');
         $this->postJson('/api/v1/admin/social-publications/'.$requestId.'/publish', ['post_url' => 'javascript:alert(1)'])->assertUnprocessable();
         $this->postJson('/api/v1/admin/social-publications/'.$requestId.'/publish', ['post_url' => 'https://www.instagram.com/p/abc123'])->assertOk()
             ->assertJsonPath('data.item.status', 'published');

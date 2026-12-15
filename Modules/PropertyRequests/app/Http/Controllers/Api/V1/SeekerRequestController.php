@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\PropertyRequests\Application\Services\CatalogLabels;
 use Modules\PropertyRequests\Application\Services\RequestOffers;
 use Modules\PropertyRequests\Application\Services\SeekerRequests;
 use Modules\PropertyRequests\Http\Requests\CloseRequestRequest;
@@ -31,8 +33,12 @@ use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequestOf
  */
 final class SeekerRequestController extends Controller
 {
-    public function __construct(private SeekerRequests $requests, private RequestOffers $offers) {}
+    public function __construct(private SeekerRequests $requests, private RequestOffers $offers, private CatalogLabels $labels) {}
 
+    /**
+     * UC-13 "My requests", with the FR-REQ-02 open-request allowance the app
+     * shows as "3 من 3 مسموحة مفتوحة" and uses to enable "new request".
+     */
     public function index(Request $request): JsonResponse
     {
         $seeker = $this->seeker($request);
@@ -40,9 +46,16 @@ final class SeekerRequestController extends Controller
             ->with('mergedInto')
             ->orderByDesc('created_at')->orderBy('id')
             ->paginate(20);
+        $this->labels->prime($page->getCollection());
+        $openCount = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->open()->count();
 
         return ApiResponse::success($request, [
             'items' => SeekerRequestResource::collection($page->getCollection())->resolve($request),
+            'summary' => [
+                'open_count' => $openCount,
+                'open_limit' => PropertyRequest::MAX_OPEN_PER_SEEKER,
+                'can_create' => $openCount < PropertyRequest::MAX_OPEN_PER_SEEKER,
+            ],
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
                 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
@@ -113,6 +126,7 @@ final class SeekerRequestController extends Controller
             ->orderByDesc('score')->orderByDesc('matched_at')->orderBy('id')
             ->paginate(20);
 
+        $this->labels->prime($page->getCollection()->map(fn (PropertyRequestMatch $match): ?Listing => $match->listing));
         $items = MatchResource::collection($page->getCollection())->resolve($request);
         $unseen = $page->getCollection()->filter(fn (PropertyRequestMatch $match): bool => $match->seen_at === null)->modelKeys();
         if ($unseen !== []) {
@@ -130,9 +144,10 @@ final class SeekerRequestController extends Controller
     public function offers(Request $request, string $propertyRequest): JsonResponse
     {
         $model = $this->requests->findOwned($this->seeker($request), $propertyRequest);
-        $offers = PropertyRequestOffer::query()->with('listing.images')
+        $offers = PropertyRequestOffer::query()->with(['listing.images', 'sender'])
             ->where('request_id', $model->id)
             ->orderByDesc('sent_at')->orderBy('id')->limit(200)->get();
+        $this->labels->prime($offers->map(fn (PropertyRequestOffer $offer): ?Listing => $offer->listing));
 
         return ApiResponse::success($request, [
             'items' => $offers->map(fn (PropertyRequestOffer $offer): array => OfferResource::forSeeker($offer, $model->isAccepted())->resolve($request))->all(),
@@ -142,11 +157,12 @@ final class SeekerRequestController extends Controller
     public function respond(RespondToOfferRequest $request, string $propertyRequest, string $offer): JsonResponse
     {
         $data = $request->validated();
-        $answered = $this->offers->respond($this->seeker($request), $propertyRequest, $offer, $data['response'], $data['reason'] ?? null);
+        $answered = $this->offers->respond($this->seeker($request), $propertyRequest, $offer, $data['response'],
+            $data['reason'] ?? null, $data['reason_code'] ?? null);
         $model = PropertyRequest::query()->findOrFail($answered->request_id);
 
         return ApiResponse::success($request, [
-            'offer' => OfferResource::forSeeker($answered->load('listing.images'), $model->isAccepted())->resolve($request),
+            'offer' => OfferResource::forSeeker($answered->load(['listing.images', 'sender']), $model->isAccepted())->resolve($request),
             'request' => $this->present($request, $model->id),
         ]);
     }
@@ -161,16 +177,22 @@ final class SeekerRequestController extends Controller
 
     /**
      * UC-13 step 2: each request with its offers and what is still new.
+     * `matches_count` counts what the match list shows: active matches whose
+     * listing is still public.
      *
      * @param  Builder<PropertyRequest>  $query
      * @return Builder<PropertyRequest>
      */
     private function withCounters(Builder $query): Builder
     {
+        $now = CarbonImmutable::now();
+
         return $query->withCount([
             'offers',
             'offers as unanswered_offers_count' => fn (Builder $offers) => $offers->whereNull('response'),
             'matches as new_matches_count' => fn (Builder $matches) => $matches->whereNull('removed_at')->whereNull('seen_at'),
+            'matches as matches_count' => fn (Builder $matches) => $matches->whereNull('removed_at')
+                ->whereIn('listing_id', Listing::query()->publiclyVisible($now)->select('id')),
         ]);
     }
 

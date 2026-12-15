@@ -31,9 +31,13 @@ final class ServiceTypeController extends Controller
 
     public function mobileIndex(Request $request): JsonResponse
     {
-        $types = ServiceType::query()->where('is_active', true)->orderBy('display_order')->orderBy('id')->get();
+        return $this->activeTypes($request);
+    }
 
-        return ApiResponse::success($request, ['items' => ServiceTypeResource::collection($types)->resolve($request)]);
+    /** The same active catalog for a visitor who has not signed in. */
+    public function publicIndex(Request $request): JsonResponse
+    {
+        return $this->activeTypes($request);
     }
 
     public function adminIndex(Request $request): JsonResponse
@@ -80,6 +84,13 @@ final class ServiceTypeController extends Controller
         });
 
         return ApiResponse::success($request, ['deleted' => true]);
+    }
+
+    private function activeTypes(Request $request): JsonResponse
+    {
+        $types = ServiceType::query()->where('is_active', true)->orderBy('display_order')->orderBy('id')->get();
+
+        return ApiResponse::success($request, ['items' => ServiceTypeResource::collection($types)->resolve($request)]);
     }
 
     /**

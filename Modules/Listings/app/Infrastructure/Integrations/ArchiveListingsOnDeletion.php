@@ -5,6 +5,7 @@ namespace Modules\Listings\Infrastructure\Integrations;
 use App\Shared\Contracts\CustomerDeletionParticipant;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Modules\Listings\Domain\Events\ListingArchived;
 use Modules\Listings\Domain\Events\ListingWithdrawn;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
@@ -24,7 +25,7 @@ final class ArchiveListingsOnDeletion implements CustomerDeletionParticipant
     {
         $now = CarbonImmutable::now();
 
-        $withdrawn = DB::transaction(function () use ($userId, $now): array {
+        [$archived, $withdrawn] = DB::transaction(function () use ($userId, $now): array {
             $listings = Listing::query()->where('owner_user_id', $userId)->whereNull('archived_at')->lockForUpdate()->get();
             $public = [];
             foreach ($listings as $listing) {
@@ -38,11 +39,14 @@ final class ArchiveListingsOnDeletion implements CustomerDeletionParticipant
             }
             ListingFavorite::query()->where('user_id', $userId)->delete();
 
-            return $public;
+            return [$listings->modelKeys(), $public];
         });
 
         foreach ($withdrawn as $listingId) {
             event(new ListingWithdrawn($listingId, 'archived:account_deleted'));
+        }
+        foreach ($archived as $listingId) {
+            event(new ListingArchived($listingId, 'account_deleted'));
         }
     }
 }

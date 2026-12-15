@@ -9,11 +9,14 @@ use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapabili
 
 Route::get('public/organizations/{organization}', [OrganizationController::class, 'publicShow'])->whereUuid('organization')->name('public.organizations.show');
 Route::get('public/organizations/{organization}/logo', [OrganizationController::class, 'logo'])->whereUuid('organization')->name('public.organizations.logo');
+Route::get('public/organizations/{organization}/cover', [OrganizationController::class, 'cover'])->whereUuid('organization')->name('public.organizations.cover');
 
 Route::prefix('mobile/organizations')->name('mobile.organizations.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
     Route::post('', [OrganizationController::class, 'store'])->name('store');
     Route::get('me', [OrganizationController::class, 'mine'])->name('mine');
     Route::patch('{organization}', [OrganizationController::class, 'update'])->whereUuid('organization')->name('update');
+    Route::get('{organization}/logo', [OrganizationController::class, 'ownerLogo'])->whereUuid('organization')->name('logo');
+    Route::get('{organization}/cover', [OrganizationController::class, 'ownerCover'])->whereUuid('organization')->name('cover');
     Route::post('{organization}/documents', [OrganizationController::class, 'uploadDocument'])->whereUuid('organization')->name('documents.store');
     Route::post('{organization}/submit-verification', [OrganizationController::class, 'submit'])->whereUuid('organization')->name('verification.submit');
     Route::get('{organization}/verification', [OrganizationController::class, 'verification'])->whereUuid('organization')->name('verification.show');

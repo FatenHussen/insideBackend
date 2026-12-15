@@ -7,6 +7,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyAttributeSeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
 use Modules\Investments\Database\Seeders\InvestmentDisclaimerSeeder;
 use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
@@ -27,6 +28,7 @@ class DatabaseSeeder extends Seeder
             AccessControlDatabaseSeeder::class,
             GeographySeeder::class,
             PropertyReferenceSeeder::class,
+            PropertyAttributeSeeder::class,
             ServicesDatabaseSeeder::class,
             // D3 reference data; inert while the investments gate is closed.
             CapabilityDocumentRequirementSeeder::class,

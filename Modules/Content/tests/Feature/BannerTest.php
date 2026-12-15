@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Content\Infrastructure\Persistence\Models\Banner;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Tests\TestCase;
 
 /**
@@ -29,14 +31,16 @@ class BannerTest extends TestCase
     public function test_admin_uploads_a_banner_image_and_the_action_is_audited(): void
     {
         $admin = $this->signInAs('admin');
+        $office = $this->office();
 
         $response = $this->post('/api/v1/admin/banners', $this->payload([
             'title_en' => 'Spring offers',
-            'link_type' => 'internal', 'link_screen' => 'listing', 'link_target_id' => '0198c2b4-0000-7000-8000-000000000001',
+            'link_type' => 'internal', 'link_screen' => 'organization', 'link_target_id' => $office->id,
         ]), ['Accept' => 'application/json'])->assertCreated()
             ->assertJsonPath('data.banner.status', 'live')
             ->assertJsonPath('data.banner.link.type', 'internal')
-            ->assertJsonPath('data.banner.link.screen', 'listing')
+            ->assertJsonPath('data.banner.link.screen', 'organization')
+            ->assertJsonPath('data.banner.link.target_id', $office->id)
             ->assertJsonPath('data.banner.title_en', 'Spring offers');
 
         $banner = Banner::query()->findOrFail($response->json('data.banner.id'));
@@ -92,6 +96,9 @@ class BannerTest extends TestCase
             [['link_type' => 'internal'], 'link_screen'],
             [['link_type' => 'internal', 'link_screen' => 'listing'], 'link_target_id'],
             [['link_type' => 'internal', 'link_screen' => 'home', 'link_target_id' => '0198c2b4-0000-7000-8000-000000000001'], 'link_target_id'],
+            // A target that does not exist would be a dead link in the app.
+            [['link_type' => 'internal', 'link_screen' => 'listing', 'link_target_id' => '0198c2b4-0000-7000-8000-000000000001'], 'link_target_id'],
+            [['link_type' => 'internal', 'link_screen' => 'organization', 'link_target_id' => '0198c2b4-0000-7000-8000-000000000001'], 'link_target_id'],
             [['link_type' => 'external'], 'link_url'],
             [['link_screen' => 'home'], 'link_screen'],
             [['placement' => 'sidebar'], 'placement'],
@@ -206,6 +213,25 @@ class BannerTest extends TestCase
             'ends_at' => now()->addWeek()->toISOString(),
             'display_order' => 1,
         ];
+    }
+
+    private function office(): Organization
+    {
+        $organization = new Organization;
+        $organization->forceFill([
+            'owner_user_id' => User::factory()->create()->id,
+            'slug' => 'banner-office',
+            'commercial_name' => 'مكتب البانر',
+            'commercial_registration_number' => 'CR 5151',
+            'commercial_registration_hash' => hash('sha256', 'CR 5151'),
+            'address' => 'Damascus',
+            'contact_numbers' => ['+963944000111'],
+            'verification_status' => 'verified',
+            'account_status' => 'active',
+            'verified_at' => now(),
+        ])->save();
+
+        return $organization;
     }
 
     /** @param array<string, mixed> $overrides */

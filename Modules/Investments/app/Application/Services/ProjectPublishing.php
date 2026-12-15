@@ -31,8 +31,8 @@ final class ProjectPublishing
 
     /** Draft fields a publisher may write. */
     private const CONTENT_FIELDS = [
-        'name', 'description', 'region_id', 'neighborhood_id', 'address_line', 'current_status_note',
-        'completion_percentage', 'delivery_date', 'payment_method',
+        'name', 'description', 'region_id', 'neighborhood_id', 'address_line', 'current_status_note', 'construction_status',
+        'completion_percentage', 'delivery_date', 'delivery_precision', 'payment_method',
     ];
 
     public function __construct(
@@ -82,6 +82,28 @@ final class ProjectPublishing
             $this->audit->record('investment.project_draft_updated', $actor, 'investment_project', $locked->id, ['fields' => array_keys($data)]);
 
             return $locked;
+        });
+    }
+
+    /**
+     * Unit availability (available / reserved / sold) is operational data, not
+     * reviewed content: the publisher keeps it current at any stage, including
+     * after publication, without sending the project back to review.
+     */
+    public function setUnitAvailability(Project $project, string $unitId, string $availability, Authenticatable $actor): ProjectUnit
+    {
+        return DB::transaction(function () use ($project, $unitId, $availability, $actor): ProjectUnit {
+            $unit = ProjectUnit::query()->where('project_id', $project->id)->lockForUpdate()->find($unitId)
+                ?? throw InvestmentException::unitNotFound();
+            $previous = $unit->availability;
+            if ($previous !== $availability) {
+                $unit->forceFill(['availability' => $availability])->save();
+                $this->audit->record('investment.project_unit_availability_changed', $actor, 'investment_project', $project->id, [
+                    'unit_id' => $unit->id, 'from' => $previous, 'to' => $availability,
+                ]);
+            }
+
+            return $unit;
         });
     }
 
@@ -204,17 +226,24 @@ final class ProjectPublishing
         }
     }
 
-    /** @param list<array{details: string, area_sqm: string|int|float, price_amount: string|int|float, price_currency: string}> $units */
+    /**
+     * A unit sent without an availability is available.
+     *
+     * @param  list<array{unit_code?: string|null, details: string, rooms?: int|string|null, area_sqm: string|int|float, price_amount: string|int|float, price_currency: string, availability?: string}>  $units
+     */
     private function replaceUnits(Project $project, array $units): void
     {
         ProjectUnit::query()->where('project_id', $project->id)->delete();
         foreach ($units as $index => $unit) {
             ProjectUnit::query()->create([
                 'project_id' => $project->id,
+                'unit_code' => isset($unit['unit_code']) ? (string) $unit['unit_code'] : null,
                 'details' => $unit['details'],
+                'rooms' => isset($unit['rooms']) ? (int) $unit['rooms'] : null,
                 'area_sqm' => (string) $unit['area_sqm'],
                 'price_amount' => (string) $unit['price_amount'],
                 'price_currency' => strtoupper($unit['price_currency']),
+                'availability' => $unit['availability'] ?? ProjectUnit::AVAILABILITY_AVAILABLE,
                 'display_order' => $index + 1,
             ]);
         }

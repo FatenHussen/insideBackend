@@ -11,6 +11,7 @@ use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
+use Modules\Organizations\Infrastructure\Persistence\Models\CapabilityDocument;
 use Modules\Organizations\Infrastructure\Persistence\Models\CapabilityRequest;
 use Tests\TestCase;
 
@@ -136,6 +137,20 @@ class CapabilityVerificationTest extends TestCase
         $this->get('/api/v1/admin/organizations/capability-documents/'.$documentId)->assertOk();
         $this->assertDatabaseHas('sensitive_access_logs', ['actor_id' => $reviewer->id, 'target_type' => 'organization_capability_document', 'target_id' => $documentId]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.capability_document_accessed', 'target_id' => $documentId]);
+    }
+
+    public function test_a_document_missing_from_storage_is_not_recorded_as_accessed(): void
+    {
+        [, $organizationId] = $this->organization();
+        $requestId = $this->submitCapability($organizationId, 'property_developer', ['commercial_registration', 'developer_license']);
+        $documentId = (string) array_key_first(CapabilityRequest::query()->findOrFail($requestId)->document_versions);
+        $document = CapabilityDocument::query()->findOrFail($documentId);
+        Storage::disk($document->disk)->delete($document->path);
+
+        $this->signIn('reviewer');
+        $this->get('/api/v1/admin/organizations/capability-documents/'.$documentId, ['Accept' => 'application/json'])->assertNotFound();
+        $this->assertDatabaseMissing('sensitive_access_logs', ['target_id' => $documentId]);
+        $this->assertDatabaseMissing('audit_logs', ['event_type' => 'organization.capability_document_accessed', 'target_id' => $documentId]);
     }
 
     public function test_document_requirements_are_managed_per_type_by_organizations_manage(): void

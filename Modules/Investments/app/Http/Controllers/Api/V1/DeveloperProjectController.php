@@ -15,6 +15,7 @@ use Modules\Investments\Http\Requests\ProjectRequest;
 use Modules\Investments\Http\Resources\ProjectResource;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 use Modules\Organizations\Application\Services\CapabilityVerification;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
@@ -95,7 +96,7 @@ final class DeveloperProjectController extends Controller
         $record = $this->owned($request, $project);
         $file = ProjectMedia::query()->where('project_id', $record->id)->whereKey($media)->firstOrFail();
 
-        return $this->streamFile($file->disk, $file->path, 'private, max-age=300');
+        return $this->streamFile($file->disk, $file->path, 'private, max-age=300', $file->original_name);
     }
 
     public function removeMedia(Request $request, string $project, string $media): JsonResponse
@@ -112,6 +113,16 @@ final class DeveloperProjectController extends Controller
         $record = $this->owned($request, $project);
 
         return $this->respond($request, $this->projects->submit($record, $this->customer($request))->refresh());
+    }
+
+    /** Keeps a unit's availability (available / reserved / sold) current, before or after publication. */
+    public function updateUnit(Request $request, string $project, string $unit): JsonResponse
+    {
+        $record = $this->owned($request, $project);
+        $data = $request->validate(['availability' => ['required', Rule::in(ProjectUnit::AVAILABILITIES)]]);
+        $this->projects->setUnitAvailability($record, $unit, $data['availability'], $this->customer($request));
+
+        return $this->respond($request, $record->refresh());
     }
 
     /** FR-INV-03 / UC-32. */

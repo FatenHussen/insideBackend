@@ -12,9 +12,10 @@ use Modules\Identity\Database\Factories\UserFactory;
 /**
  * @property string $id
  * @property string $phone
- * @property string $display_name
+ * @property string|null $display_name
  * @property string|null $email
  * @property string|null $profile_image_path
+ * @property string|null $home_region_id
  * @property string $preferred_language
  * @property string $status
  * @property array<int, string> $requested_account_types
@@ -34,7 +35,7 @@ class User extends Authenticatable
 
     protected $table = 'identity_users';
 
-    protected $fillable = ['display_name', 'email', 'preferred_language', 'marketing_opt_in', 'requested_account_types'];
+    protected $fillable = ['display_name', 'email', 'preferred_language', 'marketing_opt_in', 'requested_account_types', 'home_region_id'];
 
     protected $hidden = ['phone', 'profile_image_path'];
 

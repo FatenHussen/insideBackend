@@ -10,6 +10,7 @@ use Modules\Listings\Domain\Events\ListingRestored;
 use Modules\Listings\Domain\Events\ListingWithdrawn;
 use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\PropertyRequests\Application\Listeners\SyncListingMatches;
+use Modules\PropertyRequests\Application\Services\CatalogLabels;
 use Modules\PropertyRequests\Console\AskContinuationQuestions;
 use Modules\PropertyRequests\Console\RefreshRequestMatches;
 use Modules\PropertyRequests\Console\SendMatchDigests;
@@ -22,6 +23,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->register(RouteServiceProvider::class);
+        /** One label cache per request or job, so a list primes it once for every row. */
+        $this->app->scoped(CatalogLabels::class);
         $this->app->tag([RequestWorkloadCounter::class], 'inside.staff_workload_counters');
         $this->app->tag([RequestInterestAudienceSource::class], 'inside.campaign_audience_sources');
         $this->app->tag([CloseRequestsOnDeletion::class], 'inside.customer_deletion_participants');

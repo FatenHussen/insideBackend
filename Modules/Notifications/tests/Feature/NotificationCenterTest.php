@@ -94,6 +94,42 @@ class NotificationCenterTest extends TestCase
         $this->postJson('/api/v1/admin/campaigns/'.$id.'/send')->assertConflict();
     }
 
+    /**
+     * Statistics separate the customers resolved at send time from those
+     * actually notified, and a resumed dispatch counts a notification the
+     * interrupted run already created as delivered.
+     */
+    public function test_campaign_statistics_separate_delivered_from_skipped_recipients(): void
+    {
+        $received = User::factory()->create(['marketing_opt_in' => true]);
+        $interrupted = User::factory()->create(['marketing_opt_in' => true]);
+        $optsOutMidSend = User::factory()->create(['marketing_opt_in' => true]);
+
+        $this->signIn('admin');
+        $id = $this->postJson('/api/v1/admin/campaigns', [
+            'category' => 'marketing', 'title_ar' => 'عرض', 'title_en' => 'Offer', 'body_ar' => 'نص العرض', 'body_en' => 'Offer body', 'audience' => [],
+        ])->assertCreated()->json('data.campaign.id');
+
+        // An earlier dispatch notified this customer, then stopped before recording them.
+        app(NotificationDispatcher::class)->deliverContent((string) $interrupted->id, 'campaign', [
+            'category' => 'marketing', 'screen' => 'notifications',
+            'title_ar' => 'عرض', 'title_en' => 'Offer', 'body_ar' => 'نص العرض', 'body_en' => 'Offer body',
+        ], ['campaign_id' => $id], 'campaign:'.$id, $id);
+
+        // The audience is resolved before this customer opts out; delivery re-checks and refuses.
+        User::retrieved(function (User $user) use ($optsOutMidSend): void {
+            if ($user->id === $optsOutMidSend->id) {
+                $user->marketing_opt_in = false;
+            }
+        });
+
+        $this->postJson('/api/v1/admin/campaigns/'.$id.'/send')->assertOk()
+            ->assertJsonPath('data.campaign.statistics', ['recipients' => 3, 'delivered' => 2, 'skipped' => 1, 'opened' => 0]);
+        $this->assertSame(1, InboxNotification::query()->where('campaign_id', $id)->where('recipient_id', $received->id)->count());
+        $this->assertSame(1, InboxNotification::query()->where('campaign_id', $id)->where('recipient_id', $interrupted->id)->count());
+        $this->assertSame(0, InboxNotification::query()->where('campaign_id', $id)->where('recipient_id', $optsOutMidSend->id)->count());
+    }
+
     public function test_scheduled_campaigns_send_when_due_and_only_admins_manage_them(): void
     {
         User::factory()->create(['marketing_opt_in' => true]);

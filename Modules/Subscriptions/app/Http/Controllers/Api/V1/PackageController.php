@@ -11,6 +11,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
 use Modules\Subscriptions\Http\Requests\PackageRequest;
 use Modules\Subscriptions\Http\Requests\PackageVersionRequest;
 use Modules\Subscriptions\Http\Resources\PackageResource;
@@ -105,7 +106,9 @@ final class PackageController extends Controller
 
         $updated = DB::transaction(function () use ($version, $request): SubscriptionPackageVersion {
             $locked = SubscriptionPackageVersion::query()->whereKey($version->getKey())->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === SubscriptionPackageVersion::STATUS_DRAFT, 409);
+            if ($locked->status !== SubscriptionPackageVersion::STATUS_DRAFT) {
+                throw SubscriptionException::packageVersionNotDraft();
+            }
             $locked->forceFill($request->validated())->save();
 
             return $locked;
@@ -126,7 +129,9 @@ final class PackageController extends Controller
 
         $published = DB::transaction(function () use ($version): SubscriptionPackageVersion {
             $locked = SubscriptionPackageVersion::query()->whereKey($version->getKey())->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === SubscriptionPackageVersion::STATUS_DRAFT, 409);
+            if ($locked->status !== SubscriptionPackageVersion::STATUS_DRAFT) {
+                throw SubscriptionException::packageVersionNotDraft();
+            }
 
             SubscriptionPackageVersion::query()
                 ->where('package_id', $locked->package_id)

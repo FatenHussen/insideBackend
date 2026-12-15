@@ -60,8 +60,74 @@ class CustomerIdentityTest extends TestCase
         $response->assertJsonPath('data.token_type', 'Bearer')
             ->assertJsonPath('data.expires_at', now()->addDays(90)->toIso8601String());
         $this->assertSame('+963*******56', $response->json('data.user.phone_masked'));
+        $response->assertJsonPath('data.user.display_name', 'Faten User')
+            ->assertJsonPath('data.user.profile_completed', true)
+            ->assertJsonPath('data.user.home_region', null);
         $this->assertDatabaseHas('identity_users', ['phone' => '+963944123456', 'status' => 'active']);
         $this->assertDatabaseCount('consent_records', 2);
+    }
+
+    public function test_new_phone_verifies_without_a_name_and_completes_the_profile_with_a_home_area(): void
+    {
+        [$governorateId, $regionId] = $this->region();
+        [$challenge, $device, $code] = $this->challenge();
+        $payload = ['challenge_id' => $challenge, 'device_id' => $device, 'code' => $code];
+
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors(['accepted_privacy_version'], 'error.details');
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $payload + ['accepted_privacy_version' => 'privacy-v1', 'accepted_terms_version' => 'terms-v1'])
+            ->assertOk()
+            ->assertJsonPath('data.is_new_user', true)
+            ->assertJsonPath('data.user.display_name', null)
+            ->assertJsonPath('data.user.profile_completed', false)
+            ->assertJsonPath('data.user.home_region', null);
+        $user = User::query()->where('phone', '+963944123456')->firstOrFail();
+        $this->assertNull($user->display_name);
+        $this->assertDatabaseCount('consent_records', 2);
+
+        Sanctum::actingAs($user, ['customer']);
+        $this->patchJson('/api/v1/mobile/profile', ['display_name' => 'Mohammad Omar', 'home_region_id' => $regionId, 'requested_account_types' => ['individual']])
+            ->assertOk()
+            ->assertJsonPath('data.user.display_name', 'Mohammad Omar')
+            ->assertJsonPath('data.user.profile_completed', true)
+            ->assertJsonPath('data.user.home_region', [
+                'id' => $regionId, 'name_ar' => 'المزة', 'name_en' => 'Mazzeh',
+                'governorate' => ['id' => $governorateId, 'name_ar' => 'دمشق', 'name_en' => 'Damascus'],
+            ]);
+        $this->getJson('/api/v1/mobile/auth/me')->assertOk()
+            ->assertJsonPath('data.user.home_region.id', $regionId)
+            ->assertJsonPath('data.user.home_region.governorate.id', $governorateId);
+        $this->getJson('/api/v1/mobile/profile')->assertOk()->assertJsonPath('data.user.home_region.name_en', 'Mazzeh');
+
+        $this->travel(61)->seconds();
+        [$challenge, $device, $code] = $this->challenge();
+        $this->postJson('/api/v1/mobile/auth/otp/verify', ['challenge_id' => $challenge, 'device_id' => $device, 'code' => $code])
+            ->assertOk()
+            ->assertJsonPath('data.is_new_user', false)
+            ->assertJsonPath('data.user.profile_completed', true)
+            ->assertJsonPath('data.user.home_region.id', $regionId);
+    }
+
+    public function test_home_area_must_be_an_active_catalogue_region_and_can_be_cleared(): void
+    {
+        [$governorateId, $regionId] = $this->region();
+        [, $inactiveRegionId] = $this->region(active: false, code: 'damascus-kafr-sousa');
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['customer']);
+
+        $this->patchJson('/api/v1/mobile/profile', ['home_region_id' => $inactiveRegionId])
+            ->assertUnprocessable()->assertJsonValidationErrors(['home_region_id'], 'error.details');
+        $this->patchJson('/api/v1/mobile/profile', ['home_region_id' => fake()->uuid()])
+            ->assertUnprocessable()->assertJsonValidationErrors(['home_region_id'], 'error.details');
+        $this->assertNull($user->fresh()?->home_region_id);
+
+        $this->patchJson('/api/v1/mobile/profile', ['home_region_id' => $governorateId])->assertOk()
+            ->assertJsonPath('data.user.home_region.id', $governorateId)
+            ->assertJsonPath('data.user.home_region.governorate', null);
+        $this->patchJson('/api/v1/mobile/profile', ['home_region_id' => $regionId])->assertOk()
+            ->assertJsonPath('data.user.home_region.governorate.id', $governorateId);
+        $this->patchJson('/api/v1/mobile/profile', ['home_region_id' => null])->assertOk()
+            ->assertJsonPath('data.user.home_region', null);
     }
 
     public function test_otp_is_bound_to_device_and_cannot_be_replayed(): void
@@ -160,6 +226,32 @@ class CustomerIdentityTest extends TestCase
         $response = $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])->assertAccepted();
 
         return [$response->json('data.challenge_id'), $device, $this->sms->codeFor('+963944123456')];
+    }
+
+    /**
+     * A region inside the Damascus governorate, written by table name as
+     * Identity does not depend on the Catalog module.
+     *
+     * @return array{string, string} governorate id and region id
+     */
+    private function region(bool $active = true, string $code = 'damascus-mazzeh'): array
+    {
+        $governorateId = DB::table('catalog_regions')->where('code', 'damascus')->value('id');
+        if (! is_string($governorateId)) {
+            $governorateId = fake()->uuid();
+            DB::table('catalog_regions')->insert([
+                'id' => $governorateId, 'parent_id' => null, 'code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus',
+                'kind' => 'governorate', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $regionId = fake()->uuid();
+        DB::table('catalog_regions')->insert([
+            'id' => $regionId, 'parent_id' => $governorateId, 'code' => $code,
+            'name_ar' => $active ? 'المزة' : 'كفرسوسة', 'name_en' => $active ? 'Mazzeh' : 'Kafr Sousa',
+            'kind' => 'region', 'display_order' => 10, 'is_active' => $active, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return [$governorateId, $regionId];
     }
 
     /** @return array<string, mixed> */

@@ -56,6 +56,23 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
         return new self('MISSING_COMMERCIAL_REGISTRATION', 'The organization has no canonical commercial registration on record.', 422);
     }
 
+    /** Prices in different currencies are never compared or converted (GAP-011). */
+    public static function packageCurrencyMismatch(): self
+    {
+        return new self('PACKAGE_CURRENCY_MISMATCH', 'The current and selected packages are priced in different currencies.', 422);
+    }
+
+    /** Only a move to a cheaper package waits for renewal; upgrades and renewals are paid. */
+    public static function packageChangeNotDowngrade(): self
+    {
+        return new self('PACKAGE_CHANGE_NOT_DOWNGRADE', 'Only a downgrade can be scheduled for the next renewal.', 422);
+    }
+
+    public static function scheduledChangeNotFound(): self
+    {
+        return new self('SCHEDULED_CHANGE_NOT_FOUND', 'There is no pending package change to cancel.', 404);
+    }
+
     public static function packageVersionNotPublished(): self
     {
         return new self('PACKAGE_VERSION_NOT_PUBLISHED', 'Only a published package version can be subscribed to.', 422);
@@ -94,5 +111,17 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
     public static function invalidQuantity(): self
     {
         return new self('INVALID_QUANTITY', 'The consumed quantity must be at least one.', 422);
+    }
+
+    /** A published or retired package version is immutable; only a draft may change or be published. */
+    public static function packageVersionNotDraft(): self
+    {
+        return new self('PACKAGE_VERSION_NOT_DRAFT', 'Only a draft package version can be changed or published.', 409);
+    }
+
+    /** Only a scheduled or active promotion can be cancelled. */
+    public static function promotionNotCancellable(): self
+    {
+        return new self('PROMOTION_NOT_CANCELLABLE', 'This promotion has already ended or been cancelled.', 409);
     }
 }

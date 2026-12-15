@@ -105,7 +105,7 @@ class ServiceRequestAdministrationTest extends TestCase
         $this->signIn($support);
         $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'contacted'])->assertOk();
         $this->signIn($admin);
-        $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'scheduled'])->assertOk();
+        $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'scheduled', 'scheduled_at' => now()->addDays(2)->toISOString()])->assertOk();
     }
 
     public function test_status_moves_forward_and_notifies_the_requester_once_per_change(): void
@@ -120,7 +120,8 @@ class ServiceRequestAdministrationTest extends TestCase
             ->assertJsonPath('error.code', 'SERVICE_REQUEST_INVALID_TRANSITION');
 
         foreach (['contacted', 'scheduled', 'executed'] as $index => $status) {
-            $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => $status, 'note' => 'Step '.$status])->assertOk()
+            $schedule = $status === 'scheduled' ? ['scheduled_at' => now()->addDays(2)->toISOString()] : [];
+            $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => $status, 'note' => 'Step '.$status] + $schedule)->assertOk()
                 ->assertJsonPath('data.service_request.status', $status);
             $this->assertSame($index + 1, \DB::table('notifications_inbox')
                 ->where('recipient_id', $customer->id)->where('type', 'service_request.status_changed')->count());

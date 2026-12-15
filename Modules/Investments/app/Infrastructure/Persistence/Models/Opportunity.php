@@ -25,8 +25,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $minimum_participation_amount
  * @property CarbonImmutable $collection_closes_on
  * @property CarbonImmutable $investment_starts_on
+ * @property string $investment_starts_precision
  * @property string $expected_return_percentage
  * @property string|null $expected_return_note
+ * @property string|null $return_period
+ * @property bool $return_is_estimated
  * @property CarbonImmutable $funds_return_on
  * @property int $completion_percentage
  * @property string $status
@@ -62,6 +65,20 @@ final class Opportunity extends Model
 
     public const EDITABLE_STATUSES = [self::STATUS_DRAFT, self::STATUS_REJECTED, self::STATUS_CHANGES_REQUESTED];
 
+    public const RETURN_PERIOD_ANNUAL = 'annual';
+
+    public const RETURN_PERIOD_TOTAL = 'total';
+
+    /** Whether the expected return percentage is per year or over the whole term. */
+    public const RETURN_PERIODS = [self::RETURN_PERIOD_ANNUAL, self::RETURN_PERIOD_TOTAL];
+
+    public const PRECISION_DAY = 'day';
+
+    public const PRECISION_MONTH = 'month';
+
+    /** How precisely `investment_starts_on` is promised; "نيسان 2027" is month precision. */
+    public const START_PRECISIONS = [self::PRECISION_DAY, self::PRECISION_MONTH];
+
     protected $table = 'investment_opportunities';
 
     protected $guarded = ['id'];
@@ -83,6 +100,7 @@ final class Opportunity extends Model
             'total_cost_amount' => 'decimal:4',
             'minimum_participation_amount' => 'decimal:4',
             'expected_return_percentage' => 'decimal:2',
+            'return_is_estimated' => 'boolean',
             'collection_closes_on' => 'immutable_date',
             'investment_starts_on' => 'immutable_date',
             'funds_return_on' => 'immutable_date',

@@ -12,8 +12,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $commercial_name
  * @property array<int, string>|null $contact_numbers
  * @property string|null $address
- * @property string $commercial_registration_hash
+ * @property string|null $commercial_registration_hash
+ * @property string|null $region_id
+ * @property string|null $whatsapp_number
  * @property string|null $logo_path
+ * @property string|null $cover_path
  * @property string $verification_status
  * @property string $account_status
  * @property int $profile_version

@@ -14,8 +14,8 @@ use Modules\Investments\Http\Controllers\Api\V1\StaffReviewController;
 /**
  * M13 Investments, D3 (FR-INV-02..06, FR-ADM-14). Every route sits behind the
  * `feature:investments` gate and answers 404 until it opens. Customer routes
- * require auth:sanctum; administrative routes require the staff session guard,
- * CSRF, completed MFA, and operation-specific permissions. There is no payment,
+ * require auth:sanctum; administrative routes require a staff bearer token,
+ * completed MFA, and operation-specific permissions. There is no payment,
  * wallet or collection route (BR-26).
  */
 Route::prefix('public/investments')->name('public.investments.')->middleware(['feature:investments'])
@@ -40,6 +40,7 @@ Route::prefix('mobile/investments')->name('mobile.investments.')->middleware(['f
         Route::delete('{project}/media/{media}', 'removeMedia')->whereUuid('project')->whereUuid('media')->name('media.destroy');
         Route::post('{project}/submit', 'submit')->whereUuid('project')->name('submit');
         Route::post('{project}/progress-updates', 'storeProgressUpdate')->whereUuid('project')->name('progress-updates.store');
+        Route::patch('{project}/units/{unit}', 'updateUnit')->whereUuid('project')->whereUuid('unit')->name('units.update');
     });
 
     Route::prefix('company/opportunities')->name('company.opportunities.')->controller(CompanyOpportunityController::class)->group(function (): void {
@@ -77,6 +78,7 @@ Route::prefix('admin/investments')->name('admin.investments.')->middleware(['fea
         Route::post('{project}/media', 'addMedia')->whereUuid('project')->middleware('permission:investments.publish_inside,staff')->name('media.store');
         Route::get('{project}/media/{media}', 'media')->whereUuid('project')->whereUuid('media')->middleware('permission:investments.view,staff')->name('media.show');
         Route::delete('{project}/media/{media}', 'removeMedia')->whereUuid('project')->whereUuid('media')->middleware('permission:investments.publish_inside,staff')->name('media.destroy');
+        Route::patch('{project}/units/{unit}', 'updateUnit')->whereUuid('project')->whereUuid('unit')->middleware('permission:investments.publish_inside,staff')->name('units.update');
         Route::post('{project}/publish', 'publish')->whereUuid('project')->middleware('permission:investments.publish_inside,staff')->name('publish');
     });
 

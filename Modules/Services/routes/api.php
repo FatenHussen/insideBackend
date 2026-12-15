@@ -11,6 +11,9 @@ use Modules\Services\Http\Controllers\Api\V1\StaffServiceRequestController;
  * There is no payment route of any kind: value-added services are followed up
  * by phone and collected outside the application (BR-28, FR-SRV-01 AC-3).
  */
+/** The "added services" screen lists the active catalog before sign-in. */
+Route::get('public/service-types', [ServiceTypeController::class, 'publicIndex'])->middleware('throttle:60,1')->name('public.service-types.index');
+
 Route::prefix('mobile')->name('mobile.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
     Route::get('service-types', [ServiceTypeController::class, 'mobileIndex'])->name('service-types.index');
 

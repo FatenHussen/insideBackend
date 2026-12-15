@@ -109,6 +109,28 @@ class DashboardAccessTest extends TestCase
             ->assertJsonPath('data.permissions', ['catalog.view']);
     }
 
+    /**
+     * A section appears for every grant its list endpoint accepts, so a role
+     * holding only the "all records" or assignment grant still finds it.
+     */
+    public function test_sections_appear_for_every_grant_that_opens_their_list(): void
+    {
+        $this->signIn($this->memberWithPermissions('desk_supervisor', [
+            'requests.view_all', 'inquiries.assign', 'service_requests.view_all',
+        ]));
+
+        $response = $this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk();
+        $sections = collect($this->rows($response, 'data.sections'))->keyBy('key');
+
+        $this->assertSame(['requests', 'inquiries', 'service_requests'], $sections->keys()->all());
+        $this->assertTrue($sections['inquiries']['actions']['assign']);
+        $this->assertFalse($sections['requests']['actions']['accept']);
+
+        $this->getJson('/api/v1/admin/requests')->assertOk();
+        $this->getJson('/api/v1/admin/inquiries')->assertOk();
+        $this->getJson('/api/v1/admin/service-requests')->assertOk();
+    }
+
     public function test_role_section_requires_both_grants_for_permission_assignment(): void
     {
         $this->signIn($this->memberWithPermissions('role_reader', ['roles.view', 'roles.manage']));

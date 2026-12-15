@@ -54,7 +54,7 @@ final class StaffOpportunityController extends Controller
     {
         $stored = OpportunityFile::query()->where('opportunity_id', $opportunity->id)->whereKey($file)->firstOrFail();
 
-        return $this->streamFile($stored->disk, $stored->path, 'private, no-store');
+        return $this->streamFile($stored->disk, $stored->path, 'private, no-store', $stored->original_name);
     }
 
     public function store(OpportunityRequest $request): JsonResponse

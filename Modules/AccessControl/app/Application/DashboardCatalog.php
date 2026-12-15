@@ -10,6 +10,10 @@ namespace Modules\AccessControl\Application;
  * and the permissions that enable each action inside it. A role created by an
  * administrator with an arbitrary permission subset therefore produces a
  * correct menu with no further code change.
+ *
+ * A section's view list mirrors every grant its main list endpoint accepts
+ * (for example requests.view or requests.view_all), so the section is shown
+ * exactly when its list can be read.
  */
 final class DashboardCatalog
 {
@@ -144,7 +148,7 @@ final class DashboardCatalog
             'requests' => [
                 'label' => 'Property requests',
                 'module' => 'PropertyRequests',
-                'view' => ['requests.view'],
+                'view' => ['requests.view', 'requests.view_all'],
                 'actions' => [
                     'accept' => ['requests.accept'],
                     'reject' => ['requests.reject'],
@@ -156,7 +160,7 @@ final class DashboardCatalog
             'inquiries' => [
                 'label' => 'Inquiries and deals',
                 'module' => 'Brokerage',
-                'view' => ['inquiries.view'],
+                'view' => ['inquiries.view', 'inquiries.view_all', 'inquiries.assign'],
                 'actions' => [
                     'update' => ['inquiries.update'],
                     'assign' => ['inquiries.assign'],
@@ -169,7 +173,7 @@ final class DashboardCatalog
             'service_requests' => [
                 'label' => 'Additional services',
                 'module' => 'Services',
-                'view' => ['service_requests.view'],
+                'view' => ['service_requests.view', 'service_requests.view_all'],
                 'actions' => [
                     'assign' => ['service_requests.assign'],
                     'update' => ['service_requests.update'],

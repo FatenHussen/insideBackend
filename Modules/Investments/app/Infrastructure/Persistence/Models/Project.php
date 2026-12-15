@@ -24,8 +24,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $neighborhood_id
  * @property string|null $address_line
  * @property string|null $current_status_note
+ * @property string|null $construction_status
  * @property int $completion_percentage
  * @property CarbonImmutable $delivery_date
+ * @property string $delivery_precision
  * @property string $payment_method
  * @property string $status
  * @property int $submission_version
@@ -63,6 +65,30 @@ final class Project extends Model
     public const PAYMENT_BOTH = 'both';
 
     public const PAYMENT_METHODS = [self::PAYMENT_CASH, self::PAYMENT_INSTALLMENTS, self::PAYMENT_BOTH];
+
+    public const CONSTRUCTION_PLANNED = 'planned';
+
+    public const CONSTRUCTION_UNDER_CONSTRUCTION = 'under_construction';
+
+    public const CONSTRUCTION_FINISHING = 'finishing';
+
+    public const CONSTRUCTION_COMPLETED = 'completed';
+
+    /** The construction stage shown as the project's status badge. */
+    public const CONSTRUCTION_STATUSES = [
+        self::CONSTRUCTION_PLANNED, self::CONSTRUCTION_UNDER_CONSTRUCTION, self::CONSTRUCTION_FINISHING, self::CONSTRUCTION_COMPLETED,
+    ];
+
+    public const PRECISION_DAY = 'day';
+
+    public const PRECISION_MONTH = 'month';
+
+    public const PRECISION_QUARTER = 'quarter';
+
+    public const PRECISION_YEAR = 'year';
+
+    /** How precisely `delivery_date` is promised; the app renders the date at this precision ("Q4 2027"). */
+    public const DELIVERY_PRECISIONS = [self::PRECISION_DAY, self::PRECISION_MONTH, self::PRECISION_QUARTER, self::PRECISION_YEAR];
 
     protected $table = 'investment_projects';
 

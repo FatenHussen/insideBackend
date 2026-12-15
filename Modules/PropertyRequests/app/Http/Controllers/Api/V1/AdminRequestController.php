@@ -11,6 +11,8 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\PropertyRequests\Application\Services\CatalogLabels;
 use Modules\PropertyRequests\Application\Services\RequestInbox;
 use Modules\PropertyRequests\Application\Services\RequestOffers;
 use Modules\PropertyRequests\Application\Services\StaffRequestScope;
@@ -42,6 +44,7 @@ final class AdminRequestController extends Controller
         private StaffRequestScope $scope,
         private RequestInbox $inbox,
         private RequestOffers $offers,
+        private CatalogLabels $labels,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -111,9 +114,10 @@ final class AdminRequestController extends Controller
             ->orderBy('occurred_at')->orderBy('id')->limit(500)->get()
             ->map(fn (PropertyRequestEvent $event): array => RequestEventResource::forStaff($event)->resolve($request))->all();
 
-        $offers = PropertyRequestOffer::query()->with('listing')->where('request_id', $model->id)
-            ->orderByDesc('sent_at')->orderBy('id')->limit(200)->get()
-            ->map(fn (PropertyRequestOffer $offer): array => OfferResource::forStaff($offer)->resolve($request))->all();
+        $offerRows = PropertyRequestOffer::query()->with(['listing', 'sender'])->where('request_id', $model->id)
+            ->orderByDesc('sent_at')->orderBy('id')->limit(200)->get();
+        $this->labels->prime($offerRows->map(fn (PropertyRequestOffer $offer): ?Listing => $offer->listing));
+        $offers = $offerRows->map(fn (PropertyRequestOffer $offer): array => OfferResource::forStaff($offer)->resolve($request))->all();
 
         return ApiResponse::success($request, [
             'request' => $this->present($request, $model->id),
@@ -144,6 +148,7 @@ final class AdminRequestController extends Controller
             ->whereHas('listing', fn (Builder $listing) => $listing->publiclyVisible($now))
             ->orderByDesc('score')->orderByDesc('matched_at')->orderBy('id')
             ->paginate(25);
+        $this->labels->prime($page->getCollection()->map(fn (PropertyRequestMatch $match): ?Listing => $match->listing));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (PropertyRequestMatch $match): array => MatchResource::forStaff($match)->resolve($request))->all(),
@@ -201,7 +206,8 @@ final class AdminRequestController extends Controller
         $data = $request->validated();
         /** @var list<string> $listingIds */
         $listingIds = array_values($data['listing_ids']);
-        $offers = $this->offers->send($staff, $this->scope->find($staff, $propertyRequest), $listingIds, $data['note'] ?? null);
+        $offers = $this->offers->send($staff, $this->scope->find($staff, $propertyRequest), $listingIds, $data['note'] ?? null)->load('sender');
+        $this->labels->prime($offers->map(fn (PropertyRequestOffer $offer): ?Listing => $offer->listing));
 
         return ApiResponse::success($request, [
             'offers' => $offers->map(fn (PropertyRequestOffer $offer): array => OfferResource::forStaff($offer)->resolve($request))->all(),

@@ -4,6 +4,7 @@ namespace Modules\Investments\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
@@ -13,14 +14,20 @@ use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectPriceRange;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 /**
  * A project as one audience sees it.
  *
  * - `public`: approved content only, the approved percentage, the approved
  *   timeline, the disclaimer in force, and the developer organization's public
- *   contact number; never a personal phone or identity (FR-INV-02 AC-5).
+ *   contact and WhatsApp numbers; never a personal phone or identity
+ *   (FR-INV-02 AC-5).
  * - `publisher` and `staff`: also the review state and every progress update.
+ *
+ * Every audience also gets the card and header figures the app shows without
+ * deriving them itself: the cover image, the starting price, unit counts, the
+ * time of the last approved progress update and the share link.
  *
  * @mixin Project
  */
@@ -42,6 +49,23 @@ final class ProjectResource extends JsonResource
         return $resource;
     }
 
+    /**
+     * The publisher's "verified" badge, shared with the opportunity resource:
+     * an active organization whose capability for this kind of publication
+     * (developer or investment company) was approved by staff (UC-30). The
+     * capability review is the verification for these accounts, so the office
+     * verification status is not required.
+     */
+    public static function isVerifiedPublisher(?Organization $organization, string $capability): bool
+    {
+        if ($organization === null || $organization->account_status !== 'active') {
+            return false;
+        }
+
+        return OrganizationCapability::query()->where('organization_id', $organization->id)->where('type', $capability)
+            ->where('status', OrganizationCapability::STATUS_ACTIVE)->exists();
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -50,6 +74,13 @@ final class ProjectResource extends JsonResource
         $region = Region::query()->find($project->region_id);
         $neighborhood = $project->neighborhood_id === null ? null : Neighborhood::query()->find($project->neighborhood_id);
         $media = $project->media()->get();
+        $units = $project->units()->get();
+        $priceRanges = $project->priceRanges()->get();
+        $currentState = $this->mediaList($project, $media->where('kind', ProjectMedia::KIND_CURRENT_STATE)->values()->all());
+        $renders = $this->mediaList($project, $media->where('kind', ProjectMedia::KIND_RENDER)->values()->all());
+        $approvedUpdates = ProgressUpdate::query()->where('project_id', $project->id)
+            ->where('status', ProgressUpdate::STATUS_APPROVED)->orderBy('decided_at')->orderBy('id')->get()->all();
+        $latestApproval = $approvedUpdates === [] ? null : $approvedUpdates[count($approvedUpdates) - 1]->decided_at;
 
         $payload = [
             'id' => $project->id,
@@ -61,31 +92,41 @@ final class ProjectResource extends JsonResource
                 'address_line' => $project->address_line,
             ],
             'current_status_note' => $project->current_status_note,
+            'construction_status' => $project->construction_status,
             'completion_percentage' => $project->completion_percentage,
+            'progress_updated_at' => ($latestApproval ?? $project->published_at)?->toISOString(),
             'delivery_date' => $project->delivery_date->toDateString(),
+            'delivery_precision' => $project->delivery_precision ?? Project::PRECISION_DAY,
             'payment_method' => $project->payment_method,
-            'units' => $project->units()->get()->map(fn (ProjectUnit $unit): array => [
+            'units' => $units->map(fn (ProjectUnit $unit): array => [
                 'id' => $unit->id,
+                'unit_code' => $unit->unit_code,
                 'details' => $unit->details,
+                'rooms' => $unit->rooms,
                 'area_sqm' => $unit->area_sqm,
                 'price' => ['amount' => $unit->price_amount, 'currency' => $unit->price_currency],
+                'availability' => $unit->availability ?? ProjectUnit::AVAILABILITY_AVAILABLE,
             ])->values()->all(),
-            'price_ranges' => $project->priceRanges()->get()->map(fn (ProjectPriceRange $range): array => [
+            'units_count' => $units->count(),
+            'available_units_count' => $units->filter(fn (ProjectUnit $unit): bool => ($unit->availability ?? ProjectUnit::AVAILABILITY_AVAILABLE) === ProjectUnit::AVAILABILITY_AVAILABLE)->count(),
+            'price_ranges' => $priceRanges->map(fn (ProjectPriceRange $range): array => [
                 'currency' => $range->currency,
                 'min_price' => $range->min_price,
                 'max_price' => $range->max_price,
                 'unit_count' => $range->unit_count,
             ])->values()->all(),
+            'starting_price' => $this->startingPrice($priceRanges),
+            'cover_image_url' => $renders[0]['url'] ?? $currentState[0]['url'] ?? null,
             'media' => [
-                'current_state' => $this->mediaList($project, $media->where('kind', ProjectMedia::KIND_CURRENT_STATE)->values()->all()),
-                'renders' => $this->mediaList($project, $media->where('kind', ProjectMedia::KIND_RENDER)->values()->all()),
+                'current_state' => $currentState,
+                'renders' => $renders,
                 'plans' => $this->mediaList($project, $media->where('kind', ProjectMedia::KIND_PLAN)->values()->all()),
             ],
-            'timeline' => $this->updates($project, ProgressUpdate::query()->where('project_id', $project->id)
-                ->where('status', ProgressUpdate::STATUS_APPROVED)->orderBy('decided_at')->orderBy('id')->get()->all()),
+            'timeline' => $this->updates($project, $approvedUpdates),
             'publisher' => $this->publisher($project),
             'disclaimer' => InvestmentDisclaimer::payload(app(InvestmentDisclaimer::class)->current()),
             'published_at' => $project->published_at?->toISOString(),
+            'share_url' => rtrim((string) config('inside.share_base_url'), '/').'/projects/'.$project->id,
         ];
 
         if ($this->audience === self::AUDIENCE_PUBLIC) {
@@ -154,22 +195,58 @@ final class ProjectResource extends JsonResource
 
     /**
      * The developer is contacted directly through the organization's public
-     * contact number; INSIDE publications carry the INSIDE name only.
+     * contact and WhatsApp numbers; INSIDE publications carry the INSIDE name
+     * and the INSIDE team's numbers, null while unset so the app hides the
+     * buttons. The "verified developer" badge needs a verified organization
+     * with an active developer capability.
      *
-     * @return array<string, mixed>
+     * @return array{type: string, organization_id: string|null, name: string|null, contact_number: string|null, verified: bool, whatsapp: string|null}
      */
     private function publisher(Project $project): array
     {
         if ($project->publisher_type === Project::PUBLISHER_INSIDE || $project->developer_organization_id === null) {
-            return ['type' => Project::PUBLISHER_INSIDE, 'organization_id' => null, 'name' => 'INSIDE', 'contact_number' => null];
+            return [
+                'type' => Project::PUBLISHER_INSIDE,
+                'organization_id' => null,
+                'name' => 'INSIDE',
+                'contact_number' => self::insideContact('phone'),
+                'verified' => true,
+                'whatsapp' => self::insideContact('whatsapp'),
+            ];
         }
         $organization = Organization::query()->find($project->developer_organization_id);
+        $whatsapp = $organization?->getAttribute('whatsapp_number');
 
         return [
             'type' => Project::PUBLISHER_DEVELOPER,
             'organization_id' => $organization?->id,
             'name' => $organization?->commercial_name,
             'contact_number' => $organization?->contact_numbers[0] ?? null,
+            'verified' => self::isVerifiedPublisher($organization, OrganizationCapability::TYPE_DEVELOPER),
+            'whatsapp' => is_string($whatsapp) && $whatsapp !== '' ? $whatsapp : null,
         ];
+    }
+
+    /** An INSIDE team number from configuration; unset or blank stays null and is never invented. */
+    private static function insideContact(string $channel): ?string
+    {
+        $number = config('inside.contact.'.$channel);
+
+        return is_string($number) && trim($number) !== '' ? trim($number) : null;
+    }
+
+    /**
+     * The "starting from" price on the project card: the lowest unit price in
+     * US dollars when the project has dollar-priced units, else in the first
+     * remaining currency.
+     *
+     * @param  Collection<int, ProjectPriceRange>  $ranges
+     * @return array{amount: string, currency: string}|null
+     */
+    private function startingPrice(Collection $ranges): ?array
+    {
+        $range = $ranges->firstWhere('currency', 'USD') ?? $ranges->first();
+
+        return $range === null ? null : ['amount' => $range->min_price, 'currency' => $range->currency];
     }
 }

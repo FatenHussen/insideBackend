@@ -50,11 +50,9 @@ final class CustomerIdentity
                     throw ValidationException::withMessages([$field => 'Acceptance of the current published document version is required.']);
                 }
             }
-            if (! isset($input['display_name'])) {
-                throw ValidationException::withMessages(['display_name' => 'The display name field is required for registration.']);
-            }
+            /** The name may follow on the profile screen after the phone is verified. */
             $user = (new User)->forceFill([
-                'phone' => $challenge->phone, 'display_name' => $input['display_name'],
+                'phone' => $challenge->phone, 'display_name' => $input['display_name'] ?? null,
                 'preferred_language' => 'ar', 'status' => 'active', 'phone_verified_at' => now(),
                 'requested_account_types' => ['individual'], 'marketing_opt_in' => false,
             ]);

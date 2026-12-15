@@ -27,11 +27,14 @@ final class SubscriptionController extends Controller
     /**
      * Packages an office can subscribe to: published versions of active
      * packages only. A deactivated package disappears from this list without
-     * affecting existing subscriptions (FR-ADM-05 AC-3).
+     * affecting existing subscriptions (FR-ADM-05 AC-3). The version the
+     * caller's office is entitled under right now is marked current.
      */
     public function availablePackages(Request $request): JsonResponse
     {
-        $this->customer($request);
+        $user = $this->customer($request);
+        $organization = Organization::query()->where('owner_user_id', $user->id)->first();
+        $current = $organization === null ? null : $this->lifecycle->entitledSubscriptionFor($organization->id);
 
         $versions = SubscriptionPackageVersion::query()
             ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
@@ -39,7 +42,9 @@ final class SubscriptionController extends Controller
             ->orderBy('price_amount')
             ->get();
 
-        return ApiResponse::success($request, ['items' => PackageVersionResource::collection($versions)->resolve($request)]);
+        return ApiResponse::success($request, ['items' => $versions
+            ->map(fn (SubscriptionPackageVersion $version): array => (new PackageVersionResource($version, $current?->package_version_id))->resolve($request))
+            ->values()->all()]);
     }
 
     /** FR-OFC-03: the office's current package, expiry and counters. */
@@ -85,7 +90,7 @@ final class SubscriptionController extends Controller
             'status' => ['sometimes', 'string', 'in:scheduled,active,expired,cancelled'],
         ]);
 
-        $query = Subscription::query()->latest('created_at');
+        $query = Subscription::query()->with('pendingChange.targetVersion')->latest('created_at');
         foreach ($filters as $column => $value) {
             $query->where($column, $value);
         }

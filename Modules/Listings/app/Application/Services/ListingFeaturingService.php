@@ -95,4 +95,88 @@ final class ListingFeaturingService
         return ListingFeaturing::query()->where('listing_id', $listing->id)->whereNull('cancelled_at')
             ->where('ends_at', '>', $now)->orderBy('starts_at')->first();
     }
+
+    /** The featuring length the administration currently sets (FR-LST-09 AC-1). */
+    public function durationDays(): int
+    {
+        return $this->settings->get('featured_duration_days');
+    }
+
+    /**
+     * The featuring credit of the subscription a featuring was paid from,
+     * counted as the subscription summary counts it (FR-OFC-03).
+     *
+     * @return array{total: int, used: int, remaining: int}
+     */
+    public function creditOf(ListingFeaturing $featuring): array
+    {
+        return $this->credit(Subscription::query()->findOrFail($featuring->subscription_id));
+    }
+
+    /**
+     * The office's featuring overview: its package credit, the configured
+     * duration, and its running and upcoming featurings. Featurings of
+     * archived listings are left out, since archiving ends the featuring.
+     *
+     * @return array{
+     *     credit: array{total: int, used: int, remaining: int},
+     *     duration_days: int,
+     *     active: list<array{listing_id: string, reference: string, title: string|null, starts_at: string, ends_at: string}>,
+     *     scheduled: list<array{listing_id: string, reference: string, title: string|null, starts_at: string, ends_at: string}>
+     * }
+     *
+     * @throws ListingException
+     */
+    public function overview(string $organizationId, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        $subscription = $this->subscriptions->entitledSubscriptionFor($organizationId, $now);
+        if (! $subscription instanceof Subscription) {
+            throw ListingException::officeNotEntitled();
+        }
+
+        $featurings = ListingFeaturing::query()->where('organization_id', $organizationId)
+            ->whereNull('cancelled_at')->where('ends_at', '>', $now)
+            ->orderBy('starts_at')->orderBy('id')->get();
+        $listings = Listing::query()->whereIn('id', $featurings->pluck('listing_id')->unique()->values())
+            ->whereNull('archived_at')->get()->keyBy('id');
+
+        $active = [];
+        $scheduled = [];
+        foreach ($featurings as $featuring) {
+            $listing = $listings->get($featuring->listing_id);
+            if (! $listing instanceof Listing) {
+                continue;
+            }
+            $entry = [
+                'listing_id' => $listing->id,
+                'reference' => $listing->reference,
+                'title' => $listing->title_ar,
+                'starts_at' => $featuring->starts_at->toISOString(),
+                'ends_at' => $featuring->ends_at->toISOString(),
+            ];
+            if ($featuring->starts_at->greaterThan($now)) {
+                $scheduled[] = $entry;
+            } else {
+                $active[] = $entry;
+            }
+        }
+
+        return [
+            'credit' => $this->credit($subscription),
+            'duration_days' => $this->durationDays(),
+            'active' => $active,
+            'scheduled' => $scheduled,
+        ];
+    }
+
+    /** @return array{total: int, used: int, remaining: int} */
+    private function credit(Subscription $subscription): array
+    {
+        return [
+            'total' => $subscription->featured_credit,
+            'used' => $subscription->consumedUnits(Subscription::FEATURE_FEATURED_LISTING),
+            'remaining' => $subscription->remainingUnits(Subscription::FEATURE_FEATURED_LISTING),
+        ];
+    }
 }

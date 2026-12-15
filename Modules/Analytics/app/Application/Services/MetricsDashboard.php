@@ -3,6 +3,7 @@
 namespace Modules\Analytics\Application\Services;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Analytics\Infrastructure\Persistence\Models\AnalyticsEvent;
 
@@ -63,12 +64,9 @@ final class MetricsDashboard
             'inquiries' => $this->eventCount('inquiry.created', $period),
             'deals' => $this->eventCount('deal.recorded', $period),
             'commissions_collected' => $this->commissionsCollected($period),
-            'offices_verified' => DB::table('organizations')->where('verification_status', 'verified')
-                ->whereBetween('verified_at', [$period['from'], $period['to']])->count(),
-            'trials_started' => DB::table('subscriptions')->where('origin', 'trial')
-                ->whereBetween('starts_at', [$period['from'], $period['to']])->count(),
-            'subscriptions_activated' => DB::table('subscriptions')->where('origin', '!=', 'trial')
-                ->whereBetween('activated_at', [$period['from'], $period['to']])->count(),
+            'offices_verified' => $this->inPeriod(DB::table('organizations')->where('verification_status', 'verified'), 'verified_at', $period)->count(),
+            'trials_started' => $this->inPeriod(DB::table('subscriptions')->where('origin', 'trial'), 'starts_at', $period)->count(),
+            'subscriptions_activated' => $this->inPeriod(DB::table('subscriptions')->where('origin', '!=', 'trial'), 'activated_at', $period)->count(),
             'trial_conversions' => $this->trialConversions($period),
             'average_review_seconds' => $this->averageReviewSeconds($period),
             'average_first_offer_seconds' => $firstOffer,
@@ -131,8 +129,13 @@ final class MetricsDashboard
     private function commissionsCollected(array $period): array
     {
         $totals = [];
+        /**
+         * The collection date has no time: a day is counted where its midnight
+         * falls, so a period ending at midnight leaves that day to the next one.
+         */
         DB::table('brokerage_commissions')->where('status', 'collected')
-            ->whereBetween('collected_at', [$period['from']->toDateString(), $period['to']->toDateString()])
+            ->where('collected_at', '>=', $this->firstMidnightFrom($period['from'])->toDateString())
+            ->where('collected_at', '<', $this->firstMidnightFrom($period['to'])->toDateString())
             ->get(['amount', 'currency'])
             ->each(function (object $row) use (&$totals): void {
                 $currency = (string) $row->currency;
@@ -150,10 +153,28 @@ final class MetricsDashboard
     private function trialConversions(array $period): int
     {
         return DB::table('subscriptions as paid')->where('paid.origin', '!=', 'trial')
-            ->whereBetween('paid.activated_at', [$period['from'], $period['to']])
+            ->where('paid.activated_at', '>=', $period['from'])->where('paid.activated_at', '<', $period['to'])
             ->whereExists(fn ($query) => $query->from('subscriptions as trial')->whereColumn('trial.organization_id', 'paid.organization_id')
                 ->where('trial.origin', 'trial')->whereColumn('trial.created_at', '<', 'paid.created_at'))
             ->distinct()->count('paid.organization_id');
+    }
+
+    /**
+     * Restricts a query to the half-open period [from, to), as event counts
+     * are, so a record on the boundary belongs to exactly one period.
+     *
+     * @param  Period  $period
+     */
+    private function inPeriod(Builder $query, string $column, array $period): Builder
+    {
+        return $query->where($column, '>=', $period['from'])->where($column, '<', $period['to']);
+    }
+
+    private function firstMidnightFrom(CarbonImmutable $moment): CarbonImmutable
+    {
+        $midnight = $moment->startOfDay();
+
+        return $midnight->equalTo($moment) ? $midnight : $midnight->addDay();
     }
 
     private function launchDate(): ?CarbonImmutable

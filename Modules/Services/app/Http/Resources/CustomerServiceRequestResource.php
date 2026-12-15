@@ -38,6 +38,8 @@ final class CustomerServiceRequestResource extends JsonResource
             'region' => ['id' => $this->region->id, 'name_ar' => $this->region->name_ar, 'name_en' => $this->region->name_en],
             'note' => $this->note,
             'preferred_contact_time' => $this->preferred_contact_time,
+            'contacted_at' => $this->contacted_at?->toISOString(),
+            'scheduled_at' => $this->scheduled_at?->toISOString(),
             'cancelled_at' => $this->cancelled_at?->toISOString(),
             'cancelled_by' => $this->cancelled_by_type,
             'cancellation_reason' => $this->cancellation_reason,

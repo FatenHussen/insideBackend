@@ -4,6 +4,7 @@ namespace Modules\Catalog\Infrastructure\Persistence\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A governorate ("محافظة") or a region within one ("منطقة"), distinguished by
@@ -17,10 +18,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $kind
  * @property int $display_order
  * @property bool $is_active
+ * @property-read Region|null $parent
  */
 final class Region extends Model
 {
     use HasUuids;
+
+    /** @var list<string> Every kind the catalog holds: seeded governorates plus administrator-created levels. */
+    public const KINDS = ['governorate', 'region', 'city', 'district'];
 
     protected $table = 'catalog_regions';
 
@@ -29,5 +34,11 @@ final class Region extends Model
     protected function casts(): array
     {
         return ['is_active' => 'boolean', 'display_order' => 'integer'];
+    }
+
+    /** @return BelongsTo<Region, $this> */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
     }
 }

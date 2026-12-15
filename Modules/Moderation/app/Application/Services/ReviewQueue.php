@@ -52,6 +52,26 @@ final class ReviewQueue
         return $task;
     }
 
+    /**
+     * Closes the open task of an archived listing. Archiving is final and the
+     * Listings contract refuses to decide an archived listing, so the task
+     * would otherwise stay in the queue and its counters forever. Any live
+     * claim is dropped with it.
+     */
+    public function cancelForListing(string $listingId): int
+    {
+        return ReviewTask::query()
+            ->where('listing_id', $listingId)
+            ->where('status', ReviewTask::STATUS_OPEN)
+            ->update([
+                'status' => ReviewTask::STATUS_CANCELLED,
+                'claimed_by' => null,
+                'claim_token' => null,
+                'claim_expires_at' => null,
+                'updated_at' => CarbonImmutable::now(),
+            ]);
+    }
+
     /** @return array{task: ReviewTask, claim_token: string} */
     public function claim(ReviewTask $task, StaffUser $staff, ?CarbonImmutable $now = null): array
     {

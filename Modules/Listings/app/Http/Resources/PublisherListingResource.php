@@ -2,8 +2,12 @@
 
 namespace Modules\Listings\Http\Resources;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
+use Modules\Listings\Application\Services\ListingDisplayStatus;
+use Modules\Listings\Application\Services\ListingTitleGenerator;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
@@ -14,6 +18,11 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
  * state, the approved content, the draft or pending revision, the last review
  * reason (FR-LST-04), the featuring window (FR-LST-09 AC-1) and any open
  * availability question (FR-LST-06).
+ *
+ * `display_status` is the "My listings" tab key ({@see ListingDisplayStatus}).
+ * The review reason label is read from the moderation reason list by code;
+ * Moderation depends on Listings, so the list is read by table rather than
+ * through Moderation's model.
  *
  * @mixin Listing
  */
@@ -27,6 +36,7 @@ final class PublisherListingResource extends JsonResource
         $working = ListingRevision::query()->where('listing_id', $listing->id)
             ->whereIn('status', [ListingRevision::STATUS_DRAFT, ListingRevision::STATUS_SUBMITTED])
             ->orderByDesc('revision_number')->first();
+        $workingImages = $working === null ? collect() : $working->images()->get();
         $question = ListingAvailabilityCheck::query()->where('listing_id', $listing->id)->whereNull('responded_at')->first();
 
         return [
@@ -35,7 +45,10 @@ final class PublisherListingResource extends JsonResource
             'publisher_type' => $listing->publisher_type,
             'organization_id' => $listing->organization_id,
             'status' => $listing->status,
+            'display_status' => ListingDisplayStatus::of($listing),
             'is_public' => $listing->isPubliclyVisible(),
+            'has_pending_revision' => $listing->status === Listing::STATUS_PUBLISHED && $listing->pending_revision_id !== null,
+            'cover_image_url' => $this->coverUrl($listing, $workingImages->first()),
             'hidden' => $listing->hidden_at === null ? null : [
                 'since' => $listing->hidden_at->toISOString(),
                 'reasons' => explode(',', (string) $listing->hidden_reason),
@@ -46,6 +59,7 @@ final class PublisherListingResource extends JsonResource
             ],
             'last_review' => $listing->last_decision_reason_code === null ? null : [
                 'reason_code' => $listing->last_decision_reason_code,
+                'reason_label' => $this->reasonLabel($listing->last_decision_reason_code),
                 'note' => $listing->last_decision_note,
             ],
             'published' => $listing->approved_revision_id === null ? null : [
@@ -58,12 +72,14 @@ final class PublisherListingResource extends JsonResource
                 'id' => $working->id,
                 'revision_number' => $working->revision_number,
                 'status' => $working->status,
+                'wizard_step' => $working->wizard_step,
+                'suggested_title' => $this->suggestedTitle($working),
                 'payload' => (object) $working->payload,
                 'submitted_at' => $working->submitted_at?->toISOString(),
-                'images' => $working->images()->get()->map(fn (ListingImage $image): array => [
+                'images' => $workingImages->map(fn (ListingImage $image): array => [
                     'id' => $image->id,
                     'display_order' => $image->display_order,
-                    'url' => route('api.v1.mobile.listings.images.show', ['listing' => $listing->id, 'image' => $image->id]),
+                    'url' => $this->imageUrl($listing, $image),
                 ])->values()->all(),
             ],
             'featuring' => $listing->featured_until === null ? null : [
@@ -75,10 +91,52 @@ final class PublisherListingResource extends JsonResource
                 'id' => $question->id,
                 'asked_at' => $question->asked_at->toISOString(),
                 'respond_by' => $question->respond_by->toISOString(),
+                'days_left' => max(0, (int) ceil(CarbonImmutable::now()->diffInSeconds($question->respond_by) / 86400)),
             ],
             'availability_due_at' => $listing->availability_due_at?->toISOString(),
             'created_at' => $listing->created_at->toISOString(),
             'updated_at' => $listing->updated_at->toISOString(),
         ];
+    }
+
+    private function imageUrl(Listing $listing, ListingImage $image): string
+    {
+        return route('api.v1.mobile.listings.images.show', ['listing' => $listing->id, 'image' => $image->id]);
+    }
+
+    /**
+     * The card image: the working revision's cover, else the approved
+     * content's, else the latest revision's (a rejected first submission has
+     * neither a working revision nor approved content).
+     */
+    private function coverUrl(Listing $listing, ?ListingImage $workingCover): ?string
+    {
+        $cover = $workingCover
+            ?? ($listing->approved_revision_id === null ? null : $listing->images()->first())
+            ?? ListingRevision::query()->where('listing_id', $listing->id)->orderByDesc('revision_number')->first()?->images()->first();
+
+        return $cover instanceof ListingImage ? $this->imageUrl($listing, $cover) : null;
+    }
+
+    /**
+     * The title submission will write when the draft has none, for the
+     * wizard's review step; null once the publisher has a title.
+     */
+    private function suggestedTitle(ListingRevision $revision): ?string
+    {
+        $title = $revision->payload['title_ar'] ?? null;
+        if (is_string($title) && trim($title) !== '') {
+            return null;
+        }
+
+        return app(ListingTitleGenerator::class)->for($revision->payload);
+    }
+
+    /** @return array{ar: string, en: string}|null */
+    private function reasonLabel(string $code): ?array
+    {
+        $reason = DB::table('moderation_rejection_reasons')->where('code', $code)->first(['label_ar', 'label_en']);
+
+        return $reason === null ? null : ['ar' => (string) $reason->label_ar, 'en' => (string) $reason->label_en];
     }
 }

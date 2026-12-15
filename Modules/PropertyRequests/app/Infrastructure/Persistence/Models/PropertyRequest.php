@@ -139,6 +139,35 @@ final class PropertyRequest extends Model
     public const REJECTION_REASONS = ['not_serious', 'incomplete_data', 'out_of_coverage', 'duplicate', 'other'];
 
     /**
+     * The wording the seeker sees for each rejection reason, in the
+     * notification and on the request card (FR-REQ-03 AC-2).
+     *
+     * @var array<string, array{ar: string, en: string}>
+     */
+    public const REJECTION_LABELS = [
+        'not_serious' => ['ar' => 'طلب غير جاد', 'en' => 'Not a serious request'],
+        'incomplete_data' => ['ar' => 'بيانات ناقصة', 'en' => 'Incomplete details'],
+        'out_of_coverage' => ['ar' => 'خارج النطاق الجغرافي', 'en' => 'Outside our coverage area'],
+        'duplicate' => ['ar' => 'طلب مكرر', 'en' => 'Duplicate request'],
+        'other' => ['ar' => 'سبب آخر', 'en' => 'Other reason'],
+    ];
+
+    /**
+     * The app's progress stages (قيد المراجعة → نبحث لك → وصلتك عروض → معاينة
+     * → مغلق). Only `pending_review` is named differently from its status.
+     *
+     * @var array<string, string>
+     */
+    public const STAGES = [
+        self::STATUS_PENDING_REVIEW => 'under_review',
+        self::STATUS_SEARCHING => 'searching',
+        self::STATUS_OFFERS_RECEIVED => 'offers_received',
+        self::STATUS_VIEWING => 'viewing',
+        self::STATUS_CLOSED => 'closed',
+        self::STATUS_REJECTED => 'rejected',
+    ];
+
+    /**
      * Finishing (إكساء) codes. The SRS names the field without a value list;
      * these four common Syrian market grades are an engineering default.
      *
@@ -182,6 +211,22 @@ final class PropertyRequest extends Model
     public function hasPendingContinuationQuestion(): bool
     {
         return $this->continuation_asked_at !== null && $this->isOpen();
+    }
+
+    public function stage(): string
+    {
+        return self::STAGES[$this->status] ?? $this->status;
+    }
+
+    /**
+     * An unknown code reads as "other" so a reason added later never leaves
+     * the seeker without wording.
+     *
+     * @return array{ar: string, en: string}
+     */
+    public static function rejectionLabel(?string $reasonCode): array
+    {
+        return self::REJECTION_LABELS[$reasonCode ?? 'other'] ?? self::REJECTION_LABELS['other'];
     }
 
     /**

@@ -136,15 +136,23 @@ final class RequestOffers
      * The seeker's response (UC-14). "Want viewing" moves the request to
      * viewing; "not suitable" keeps its status. Either notifies the assigned
      * employee (falling back to the employee who sent the offer). Repeating
-     * the same response is a no-op; changing it is refused.
+     * the same response is a no-op; changing it is refused. The reason code
+     * and text are kept only with "not suitable".
      *
      * @throws PropertyRequestException
      */
-    public function respond(User $seeker, string $requestId, string $offerId, string $response, ?string $reason, ?CarbonImmutable $now = null): PropertyRequestOffer
-    {
+    public function respond(
+        User $seeker,
+        string $requestId,
+        string $offerId,
+        string $response,
+        ?string $reason,
+        ?string $reasonCode = null,
+        ?CarbonImmutable $now = null,
+    ): PropertyRequestOffer {
         $now ??= CarbonImmutable::now();
 
-        return DB::transaction(function () use ($seeker, $requestId, $offerId, $response, $reason, $now): PropertyRequestOffer {
+        return DB::transaction(function () use ($seeker, $requestId, $offerId, $response, $reason, $reasonCode, $now): PropertyRequestOffer {
             $request = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->whereKey($requestId)->lockForUpdate()->firstOrFail();
             $offer = PropertyRequestOffer::query()->where('request_id', $request->id)->whereKey($offerId)->lockForUpdate()->firstOrFail();
 
@@ -161,9 +169,11 @@ final class RequestOffers
                 throw PropertyRequestException::offerUnavailable();
             }
 
+            $notSuitable = $response === PropertyRequestOffer::RESPONSE_NOT_SUITABLE;
             $offer->forceFill([
                 'response' => $response,
-                'response_reason' => $response === PropertyRequestOffer::RESPONSE_NOT_SUITABLE ? $reason : null,
+                'response_reason_code' => $notSuitable ? $reasonCode : null,
+                'response_reason' => $notSuitable ? $reason : null,
                 'responded_at' => $now,
             ])->save();
 
@@ -178,6 +188,7 @@ final class RequestOffers
                 'offer_id' => $offer->id,
                 'listing_id' => $offer->listing_id,
                 'response' => $response,
+                'reason_code' => $offer->response_reason_code,
                 'reason' => $offer->response_reason,
             ], $from, $request->status, true, $now);
 
@@ -193,6 +204,7 @@ final class RequestOffers
                 'reference' => $request->reference,
                 'offer_id' => $offer->id,
                 'listing_reference' => $offer->listing?->reference,
+                'reason_code' => $offer->response_reason_code,
             ], 'offer.responded:'.$offer->id);
 
             return $offer;

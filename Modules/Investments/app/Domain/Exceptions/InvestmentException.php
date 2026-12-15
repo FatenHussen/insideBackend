@@ -46,6 +46,11 @@ final class InvestmentException extends RuntimeException implements BusinessRule
         return new self('PROJECT_NOT_EDITABLE', 'This project cannot be changed in its current state.', 409);
     }
 
+    public static function unitNotFound(): self
+    {
+        return new self('PROJECT_UNIT_NOT_FOUND', 'This unit does not belong to the project.', 404);
+    }
+
     /** UC-31 ر1: a project without units cannot be submitted. */
     public static function unitsRequired(): self
     {

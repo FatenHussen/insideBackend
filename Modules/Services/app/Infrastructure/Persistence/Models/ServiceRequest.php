@@ -28,6 +28,8 @@ use Modules\Services\Domain\ServiceRequestStatus;
  * @property ServiceRequestStatus $status
  * @property string|null $assigned_staff_id
  * @property CarbonImmutable|null $assigned_at
+ * @property CarbonImmutable|null $contacted_at
+ * @property CarbonImmutable|null $scheduled_at
  * @property CarbonImmutable|null $executed_at
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancelled_by_type
@@ -94,6 +96,8 @@ final class ServiceRequest extends Model
         return [
             'status' => ServiceRequestStatus::class,
             'assigned_at' => 'immutable_datetime',
+            'contacted_at' => 'immutable_datetime',
+            'scheduled_at' => 'immutable_datetime',
             'executed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

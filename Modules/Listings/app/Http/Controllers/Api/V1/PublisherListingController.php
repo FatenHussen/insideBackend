@@ -5,6 +5,7 @@ namespace Modules\Listings\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -12,13 +13,16 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Modules\Brokerage\Application\Services\BrokerageTermsService;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Application\Services\ListingDisplayStatus;
 use Modules\Listings\Application\Services\ListingFeaturingService;
 use Modules\Listings\Application\Services\ListingPublishing;
+use Modules\Listings\Domain\Exceptions\ListingException;
 use Modules\Listings\Http\Requests\ListingDraftRequest;
 use Modules\Listings\Http\Resources\PublisherListingResource;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingPriceChange;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -36,24 +40,45 @@ final class PublisherListingController extends Controller
         private AuditRecorder $audit,
     ) {}
 
-    /** "My listings", with the archive as its own section (FR-LST-07 AC-2). */
+    /**
+     * "My listings", with the archive as its own section (FR-LST-07 AC-2).
+     * `status` selects one tab ({@see ListingDisplayStatus}) instead of a
+     * section. `publisher_type` narrows the list and the tab counts to owner
+     * or office listings, counted as eligibility counts them; without it the
+     * list keeps covering every listing of the caller. The summary's active
+     * figures are eligibility's own (owner when no type is given).
+     */
     public function index(Request $request): JsonResponse
     {
         $user = $this->customer($request);
         $filters = $request->validate([
             'section' => ['sometimes', Rule::in(['active', 'drafts', 'archived', 'all'])],
+            'status' => ['sometimes', 'prohibits:section', Rule::in(ListingDisplayStatus::ALL)],
+            'publisher_type' => ['sometimes', Rule::in([Listing::PUBLISHER_OWNER, Listing::PUBLISHER_OFFICE])],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
+        $base = $this->publisherListings($user, $filters['publisher_type'] ?? null);
 
-        $page = Listing::query()->where('owner_user_id', $user->id)
+        $page = (clone $base)
+            ->when($filters['status'] ?? null, fn ($query, $status) => ListingDisplayStatus::constrain($query, (string) $status))
             ->when(($filters['section'] ?? 'all') === 'archived', fn ($query) => $query->whereNotNull('archived_at'))
             ->when(($filters['section'] ?? 'all') === 'active', fn ($query) => $query->whereNull('archived_at')->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED]))
             ->when(($filters['section'] ?? 'all') === 'drafts', fn ($query) => $query->whereNull('archived_at')->whereIn('status', [Listing::STATUS_DRAFT, Listing::STATUS_REJECTED, Listing::STATUS_CHANGES_REQUESTED]))
             ->latest('updated_at')->orderBy('id')->paginate(20);
 
+        $counts = [];
+        foreach (ListingDisplayStatus::ALL as $status) {
+            $counts[$status] = ListingDisplayStatus::constrain(clone $base, $status)->count();
+        }
+        $eligibility = $this->publishing->eligibility($user, $filters['publisher_type'] ?? Listing::PUBLISHER_OWNER);
+
         return ApiResponse::success($request, [
             'items' => PublisherListingResource::collection($page->getCollection())->resolve($request),
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
+            'summary' => [
+                'counts' => $counts,
+                'active' => ['used' => $eligibility['active'], 'limit' => $eligibility['limit']],
+            ],
         ]);
     }
 
@@ -87,9 +112,13 @@ final class PublisherListingController extends Controller
             'publisher_type' => ['required', Rule::in([Listing::PUBLISHER_OWNER, Listing::PUBLISHER_OFFICE])],
             'property_type_id' => ['required', 'uuid', Rule::exists('catalog_property_types', 'id')->where('is_active', true)],
             'purpose_id' => ['required', 'uuid', Rule::exists('catalog_property_purposes', 'id')->where('is_active', true)],
+            'wizard_step' => ['sometimes', 'integer', 'between:1,'.ListingRevision::WIZARD_STEPS],
         ]);
 
-        $listing = $this->publishing->createDraft($user, $data['publisher_type'], $data['property_type_id'], $data['purpose_id']);
+        $listing = $this->publishing->createDraft(
+            $user, $data['publisher_type'], $data['property_type_id'], $data['purpose_id'],
+            isset($data['wizard_step']) ? (int) $data['wizard_step'] : null,
+        );
         $this->audit->record('listing.draft_created', $user, 'listing', $listing->id, ['publisher_type' => $listing->publisher_type]);
 
         return ApiResponse::success($request, ['listing' => (new PublisherListingResource($listing->refresh()))->resolve($request)], 201);
@@ -176,7 +205,7 @@ final class PublisherListingController extends Controller
         return ApiResponse::success($request, ['listing' => (new PublisherListingResource($updated))->resolve($request)]);
     }
 
-    /** FR-LST-06 AC-1: answer "is it still available?". */
+    /** FR-LST-06 AC-1: answer "is it still available?", or confirm it before being asked. */
     public function respondToAvailability(Request $request, string $listing): JsonResponse
     {
         $record = $this->owned($request, $listing);
@@ -198,11 +227,29 @@ final class PublisherListingController extends Controller
         $featuring = $this->featuring->feature($record, isset($data['starts_at']) ? CarbonImmutable::parse($data['starts_at']) : null);
         $this->audit->record('listing.featured', $user, 'listing', $record->id, ['featuring_id' => $featuring->id, 'ends_at' => $featuring->ends_at->toISOString()]);
 
-        return ApiResponse::success($request, ['featuring' => [
-            'id' => $featuring->id,
-            'starts_at' => $featuring->starts_at->toISOString(),
-            'ends_at' => $featuring->ends_at->toISOString(),
-        ]], 201);
+        return ApiResponse::success($request, [
+            'featuring' => [
+                'id' => $featuring->id,
+                'starts_at' => $featuring->starts_at->toISOString(),
+                'ends_at' => $featuring->ends_at->toISOString(),
+            ],
+            'credit' => $this->featuring->creditOf($featuring),
+            'duration_days' => $this->featuring->durationDays(),
+        ], 201);
+    }
+
+    /**
+     * FR-LST-09 D1 / FR-OFC-03: the office's featuring credit, the duration
+     * the administration sets, and its running and scheduled featurings.
+     */
+    public function featuringOverview(Request $request): JsonResponse
+    {
+        $organization = $this->publishing->ownedOrganization($this->customer($request));
+        if ($organization === null) {
+            throw ListingException::officeNotEntitled();
+        }
+
+        return ApiResponse::success($request, $this->featuring->overview($organization->id));
     }
 
     public function cancelFeature(Request $request, string $listing): JsonResponse
@@ -226,6 +273,32 @@ final class PublisherListingController extends Controller
             'new' => ['amount' => $change->new_amount, 'currency' => $change->new_currency],
             'changed_at' => $change->changed_at->toISOString(),
         ])->values()->all()]);
+    }
+
+    /**
+     * The caller's listings, optionally narrowed to one publisher type as
+     * eligibility counts it: the caller's owner listings, or the listings of
+     * the office the caller owns.
+     *
+     * @return Builder<Listing>
+     */
+    private function publisherListings(User $user, ?string $publisherType): Builder
+    {
+        $query = Listing::query()->where('owner_user_id', $user->id);
+        if ($publisherType === null) {
+            return $query;
+        }
+
+        $query->where('publisher_type', $publisherType);
+        if ($publisherType === Listing::PUBLISHER_OFFICE) {
+            $organization = $this->publishing->ownedOrganization($user);
+            if ($organization === null) {
+                return $query->whereRaw('1 = 0');
+            }
+            $query->where('organization_id', $organization->id);
+        }
+
+        return $query;
     }
 
     private function owned(Request $request, string $listingId): Listing

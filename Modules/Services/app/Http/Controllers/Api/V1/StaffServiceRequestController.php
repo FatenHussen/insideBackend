@@ -95,7 +95,8 @@ final class StaffServiceRequestController extends Controller
     public function changeStatus(ServiceRequestStatusRequest $request, ServiceRequest $serviceRequest): JsonResponse
     {
         $note = $request->validated('note');
-        $changed = $this->workflow->changeStatus($this->staff($request), $serviceRequest, $request->targetStatus(), is_string($note) ? $note : null);
+        $changed = $this->workflow->changeStatus($this->staff($request), $serviceRequest, $request->targetStatus(), is_string($note) ? $note : null,
+            $request->scheduledAt());
 
         return ApiResponse::success($request, ['service_request' => $this->present($request, $changed)]);
     }

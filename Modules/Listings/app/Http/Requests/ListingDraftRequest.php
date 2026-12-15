@@ -8,11 +8,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Listings\Application\Services\ListingPublishing;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
 
 /**
  * Wizard details step (FR-LST-01). Every field is optional here so progress
  * can be saved as a draft at any point (AC-4); completeness is enforced at
  * submission. Ownership, status and visibility fields are never accepted.
+ * `wizard_step` records the step the publisher reached; it is kept beside the
+ * content, not in it.
  */
 class ListingDraftRequest extends FormRequest
 {
@@ -42,6 +45,7 @@ class ListingDraftRequest extends FormRequest
             'bathrooms' => ['sometimes', 'nullable', 'integer', 'between:0,50'],
             'attributes' => ['sometimes', 'array', 'max:100'],
             'attributes.*' => ['nullable'],
+            'wizard_step' => ['sometimes', 'integer', 'between:1,'.ListingRevision::WIZARD_STEPS],
             'status' => ['prohibited'], 'owner_user_id' => ['prohibited'], 'organization_id' => ['prohibited'],
             'publisher_type' => ['prohibited'], 'featured_until' => ['prohibited'], 'hidden_at' => ['prohibited'],
         ];

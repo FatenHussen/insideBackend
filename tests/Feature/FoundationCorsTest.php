@@ -20,6 +20,18 @@ class FoundationCorsTest extends TestCase
             ->assertHeaderContains('Access-Control-Expose-Headers', 'X-Request-ID');
     }
 
+    /** The dashboard names downloads, shows the 429 wait and flags cut exports. */
+    public function test_exposes_download_rate_limit_and_export_headers_to_the_dashboard(): void
+    {
+        config(['cors.allowed_origins' => ['https://dashboard.inside.test']]);
+
+        $response = $this->getJson('/api/v1/health', ['Origin' => 'https://dashboard.inside.test'])->assertOk();
+
+        foreach (['Content-Disposition', 'Retry-After', 'X-Export-Row-Count', 'X-Export-Truncated'] as $header) {
+            $response->assertHeaderContains('Access-Control-Expose-Headers', $header);
+        }
+    }
+
     public function test_does_not_allow_unconfigured_origin(): void
     {
         config(['cors.allowed_origins' => ['https://dashboard.inside.test']]);

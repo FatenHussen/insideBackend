@@ -13,6 +13,7 @@ Route::prefix('mobile/listings')->name('mobile.listings.')->middleware(['auth:sa
     ->controller(PublisherListingController::class)->group(function (): void {
         Route::get('', 'index')->name('index');
         Route::get('eligibility', 'eligibility')->name('eligibility');
+        Route::get('featuring', 'featuringOverview')->name('featuring');
         Route::post('', 'store')->name('store');
         Route::get('{listing}', 'show')->whereUuid('listing')->name('show');
         Route::patch('{listing}/draft', 'updateDraft')->whereUuid('listing')->name('draft.update');

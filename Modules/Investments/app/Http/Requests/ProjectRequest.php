@@ -7,12 +7,15 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 
 /**
  * FR-INV-02 / UC-31 project content. Creating needs the core fields; an update
  * changes only what it sends, and `units`, when sent, replaces the unit list.
- * Status, publisher, derived price range and disclaimer are never accepted:
- * the system derives or attaches them (AC-2, FR-INV-06).
+ * The construction stage, delivery precision and each unit's code, rooms and
+ * availability are optional. Status, publisher, derived price range and
+ * disclaimer are never accepted: the system derives or attaches them (AC-2,
+ * FR-INV-06).
  */
 class ProjectRequest extends FormRequest
 {
@@ -37,14 +40,19 @@ class ProjectRequest extends FormRequest
             'neighborhood_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('catalog_neighborhoods', 'id')->where('is_active', true)],
             'address_line' => ['sometimes', 'nullable', 'string', 'max:300'],
             'current_status_note' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'construction_status' => ['sometimes', 'nullable', Rule::in(Project::CONSTRUCTION_STATUSES)],
             'completion_percentage' => [$presence, 'integer', 'min:0', 'max:100'],
             'delivery_date' => [$presence, 'date_format:Y-m-d'],
+            'delivery_precision' => ['sometimes', Rule::in(Project::DELIVERY_PRECISIONS)],
             'payment_method' => [$presence, Rule::in(Project::PAYMENT_METHODS)],
             'units' => ['sometimes', 'array', 'max:200'],
+            'units.*.unit_code' => ['sometimes', 'nullable', 'string', 'max:40', 'distinct:ignore_case'],
             'units.*.details' => ['required', 'string', 'min:2', 'max:500'],
+            'units.*.rooms' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:99'],
             'units.*.area_sqm' => ['required', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             'units.*.price_amount' => ['required', 'decimal:0,4', 'gt:0', 'max:9999999999999999'],
             'units.*.price_currency' => ['required', 'string', Rule::in([...self::CURRENCIES, 'syp', 'usd'])],
+            'units.*.availability' => ['sometimes', Rule::in(ProjectUnit::AVAILABILITIES)],
             'status' => ['prohibited'],
             'publisher_type' => ['prohibited'],
             'developer_organization_id' => ['prohibited'],

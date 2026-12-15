@@ -27,8 +27,9 @@ final class OpportunityPublishing
 
     private const CONTENT_FIELDS = [
         'kind', 'title', 'underlying_description', 'region_id', 'currency', 'total_cost_amount',
-        'minimum_participation_amount', 'collection_closes_on', 'investment_starts_on',
-        'expected_return_percentage', 'expected_return_note', 'funds_return_on', 'completion_percentage',
+        'minimum_participation_amount', 'collection_closes_on', 'investment_starts_on', 'investment_starts_precision',
+        'expected_return_percentage', 'expected_return_note', 'return_period', 'return_is_estimated', 'funds_return_on',
+        'completion_percentage',
     ];
 
     public function __construct(
@@ -189,6 +190,9 @@ final class OpportunityPublishing
         $content = array_intersect_key($data, array_flip(self::CONTENT_FIELDS));
         if (isset($content['currency']) && is_string($content['currency'])) {
             $content['currency'] = strtoupper($content['currency']);
+        }
+        if (array_key_exists('return_is_estimated', $content)) {
+            $content['return_is_estimated'] = (bool) $content['return_is_estimated'];
         }
 
         return $content;

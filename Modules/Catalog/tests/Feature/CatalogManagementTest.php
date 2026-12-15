@@ -52,6 +52,22 @@ class CatalogManagementTest extends TestCase
         $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $attribute, 'is_required' => true, 'is_filterable' => true, 'display_order' => 1, 'validation_overrides' => ['text_max_length' => 50]])->assertUnprocessable();
     }
 
+    /**
+     * Attribute definitions carry no display order (their mapping to a
+     * property type does), so the admin list is ordered by code instead.
+     */
+    public function test_admin_lists_attribute_definitions_ordered_by_code(): void
+    {
+        $this->signInAdmin();
+        $this->postJson('/api/v1/admin/catalog/attributes', ['code' => 'rooms', 'label_ar' => 'الغرف', 'label_en' => 'Rooms', 'value_type' => 'numeric'])->assertCreated();
+        $this->postJson('/api/v1/admin/catalog/attributes', ['code' => 'area', 'label_ar' => 'المساحة', 'label_en' => 'Area', 'value_type' => 'numeric', 'unit' => 'm2'])->assertCreated();
+
+        $this->getJson('/api/v1/admin/catalog/attributes')->assertOk()
+            ->assertJsonPath('data.items.total', 2)
+            ->assertJsonPath('data.items.data.0.code', 'area')
+            ->assertJsonPath('data.items.data.1.code', 'rooms');
+    }
+
     public function test_unauthorized_staff_cannot_change_catalog(): void
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);

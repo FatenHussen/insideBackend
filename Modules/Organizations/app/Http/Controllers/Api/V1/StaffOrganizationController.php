@@ -11,6 +11,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Organizations\Http\Resources\StaffOrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
@@ -27,7 +28,7 @@ final class StaffOrganizationController extends Controller
 {
     private const VERIFICATION_STATUSES = ['draft', 'pending', 'verified', 'rejected', 'changes_requested'];
 
-    public function __construct(private AuditRecorder $audit) {}
+    public function __construct(private AuditRecorder $audit, private RegionDirectory $regions) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -51,6 +52,8 @@ final class StaffOrganizationController extends Controller
         }
 
         $page = $query->paginate((int) ($filters['per_page'] ?? 20));
+        /** One lookup for the page's areas; each row then reads the request-scoped directory. */
+        $this->regions->summaries(collect($page->items())->pluck('region_id'));
 
         return ApiResponse::success($request, [
             'items' => StaffOrganizationResource::collection($page->items())->resolve($request),

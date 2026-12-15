@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $name_en
  * @property string|null $description_ar
  * @property string|null $description_en
+ * @property string|null $tagline_ar
+ * @property string|null $tagline_en
  * @property string $price_amount
  * @property string $price_currency
  * @property int $duration_days

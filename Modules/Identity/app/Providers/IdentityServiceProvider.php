@@ -8,12 +8,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Modules\Identity\Console\ProcessAccountDeletions;
+use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 
 class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->app->register(RouteServiceProvider::class);
+        /** Region names looked up for profiles are reused until the request ends. */
+        $this->app->scoped(RegionDirectory::class);
     }
 
     public function boot(): void

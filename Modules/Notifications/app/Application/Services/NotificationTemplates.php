@@ -36,7 +36,10 @@ final class NotificationTemplates
     }
 
     /**
-     * @param  array<string, scalar|null>  $data
+     * A list value (such as the ids a digest covers) is deep-link data only
+     * and never a placeholder.
+     *
+     * @param  array<string, scalar|list<scalar>|null>  $data
      * @return Template
      */
     public function render(string $type, array $data): array
@@ -45,7 +48,9 @@ final class NotificationTemplates
 
         $replacements = [];
         foreach ($data as $key => $value) {
-            $replacements[':'.$key] = (string) $value;
+            if (! is_array($value)) {
+                $replacements[':'.$key] = (string) $value;
+            }
         }
         // Longest keys first so `:reference_number` is not cut by `:reference`.
         uksort($replacements, fn (string $a, string $b): int => strlen($b) <=> strlen($a));

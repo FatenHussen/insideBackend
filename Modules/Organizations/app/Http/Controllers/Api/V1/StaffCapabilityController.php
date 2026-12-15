@@ -84,17 +84,21 @@ final class StaffCapabilityController extends Controller
         return ApiResponse::success($request, ['request' => (new CapabilityRequestResource($decided))->resolve($request)]);
     }
 
-    /** BR-34: every staff access to evidence is written to the access log. */
+    /**
+     * BR-34: every staff access to evidence is written to the access log. A
+     * file missing from storage was never read, so it is not logged.
+     */
     public function document(Request $request, CapabilityDocument $capabilityDocument): StreamedResponse
     {
         $staff = $this->staff($request);
+        abort_unless(Storage::disk($capabilityDocument->disk)->exists($capabilityDocument->path), 404);
+
         DB::table('sensitive_access_logs')->insert([
             'id' => (string) Str::uuid(), 'actor_type' => $staff->getMorphClass(), 'actor_id' => $staff->id,
             'target_type' => 'organization_capability_document', 'target_id' => $capabilityDocument->id, 'field' => 'file',
             'purpose' => 'organization capability review', 'request_id' => ApiResponse::requestId($request), 'metadata' => '{}', 'occurred_at' => now(),
         ]);
         $this->audit->record('organization.capability_document_accessed', $staff, 'organization_capability_document', $capabilityDocument->id);
-        abort_unless(Storage::disk($capabilityDocument->disk)->exists($capabilityDocument->path), 404);
 
         return Storage::disk($capabilityDocument->disk)->response($capabilityDocument->path, $capabilityDocument->original_name, ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
     }

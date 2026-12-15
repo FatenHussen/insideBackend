@@ -11,6 +11,8 @@ use Modules\Notifications\Http\Controllers\Api\V1\InboxController;
  */
 Route::prefix('mobile/notifications')->name('mobile.notifications.')->middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
     Route::get('', [InboxController::class, 'customerIndex'])->name('index');
+    /** The bell badge, without loading a page of the inbox. */
+    Route::get('unread-count', [InboxController::class, 'customerUnreadCount'])->name('unread-count');
     Route::post('read-all', [InboxController::class, 'customerReadAll'])->name('read-all');
     Route::post('{notification}/read', [InboxController::class, 'customerRead'])->whereUuid('notification')->name('read');
     Route::get('preferences', [InboxController::class, 'preferences'])->name('preferences.show');

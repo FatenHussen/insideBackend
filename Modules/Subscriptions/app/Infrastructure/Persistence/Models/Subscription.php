@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An office subscription running under a frozen entitlement snapshot. Trial and
@@ -70,6 +71,18 @@ final class Subscription extends Model
     public function events(): HasMany
     {
         return $this->hasMany(SubscriptionEvent::class, 'subscription_id');
+    }
+
+    /**
+     * The downgrade waiting for this subscription's renewal, if any (D2).
+     * SubscriptionChanges keeps at most one pending per subscription.
+     *
+     * @return HasOne<SubscriptionScheduledChange, $this>
+     */
+    public function pendingChange(): HasOne
+    {
+        return $this->hasOne(SubscriptionScheduledChange::class, 'subscription_id')
+            ->where('status', SubscriptionScheduledChange::STATUS_PENDING);
     }
 
     /**

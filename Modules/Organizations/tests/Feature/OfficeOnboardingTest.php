@@ -1,0 +1,232 @@
+<?php
+
+namespace Modules\Organizations\Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Tests\TestCase;
+
+/**
+ * Mobile office onboarding: name, area, address and optional logo first, with
+ * the commercial registration number supplied before verification.
+ */
+class OfficeOnboardingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $governorateId;
+
+    private string $regionId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Storage::fake('public');
+        $this->seed(AccessControlDatabaseSeeder::class);
+        $this->governorateId = $this->region(null, 'damascus', 'دمشق', 'Damascus', 'governorate');
+        $this->regionId = $this->region($this->governorateId, 'damascus-malki', 'المالكي', 'Malki', 'region');
+    }
+
+    public function test_office_registers_with_name_and_address_only_and_contacts_default_to_the_owner_phone(): void
+    {
+        $owner = User::factory()->create(['phone' => '+963944123456']);
+        Sanctum::actingAs($owner, ['customer']);
+
+        $response = $this->postJson('/api/v1/mobile/organizations', [
+            'commercial_name' => 'Al Khair Office', 'address' => 'Malki, Main Street', 'region_id' => $this->regionId,
+            'whatsapp_number' => '0944 765 432',
+            'logo' => UploadedFile::fake()->image('logo.png'), 'cover' => UploadedFile::fake()->image('cover.jpg', 1200, 600),
+        ])->assertCreated();
+        $id = $response->json('data.organization.id');
+
+        $response->assertJsonPath('data.organization.contact_numbers', ['+963944123456'])
+            ->assertJsonPath('data.organization.whatsapp_number', '+963944765432')
+            ->assertJsonPath('data.organization.region', [
+                'id' => $this->regionId, 'name_ar' => 'المالكي', 'name_en' => 'Malki',
+                'governorate' => ['id' => $this->governorateId, 'name_ar' => 'دمشق', 'name_en' => 'Damascus'],
+            ])
+            ->assertJsonPath('data.organization.logo_url', route('api.v1.mobile.organizations.logo', $id))
+            ->assertJsonPath('data.organization.cover_url', route('api.v1.mobile.organizations.cover', $id))
+            ->assertJsonPath('data.organization.has_commercial_registration_number', false)
+            ->assertJsonPath('data.organization.verification_status', 'draft')
+            ->assertJsonMissingPath('data.organization.commercial_registration_number');
+
+        $organization = Organization::query()->findOrFail($id);
+        $this->assertNull($organization->getAttribute('commercial_registration_number'));
+        $this->assertNull($organization->commercial_registration_hash);
+        Storage::disk('public')->assertExists([(string) $organization->logo_path, (string) $organization->cover_path]);
+        $this->getJson('/api/v1/mobile/organizations/me')->assertOk()
+            ->assertJsonPath('data.organization.cover_url', route('api.v1.mobile.organizations.cover', $id));
+    }
+
+    public function test_offices_without_a_registration_number_do_not_collide(): void
+    {
+        foreach (['First Office', 'Second Office'] as $name) {
+            Sanctum::actingAs(User::factory()->create(), ['customer']);
+            $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => $name, 'address' => 'Damascus'])->assertCreated()
+                ->assertJsonPath('data.organization.region', null)
+                ->assertJsonPath('data.organization.logo_url', null)
+                ->assertJsonPath('data.organization.cover_url', null);
+        }
+
+        $this->assertSame(2, Organization::query()->whereNull('commercial_registration_hash')->count());
+    }
+
+    public function test_profile_inputs_are_validated(): void
+    {
+        $this->region($this->governorateId, 'damascus-closed', 'مغلقة', 'Closed', 'region', false);
+        $inactiveRegionId = (string) DB::table('catalog_regions')->where('code', 'damascus-closed')->value('id');
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $inactiveRegionId])
+            ->assertUnprocessable()->assertJsonValidationErrors(['region_id'], 'error.details');
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'whatsapp_number' => '12'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['whatsapp_number'], 'error.details');
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'cover' => UploadedFile::fake()->create('cover.pdf', 10, 'application/pdf')])
+            ->assertUnprocessable()->assertJsonValidationErrors(['cover'], 'error.details');
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['address'], 'error.details');
+        $this->assertDatabaseCount('organizations', 0);
+    }
+
+    public function test_verification_needs_the_registration_number_which_can_be_added_later(): void
+    {
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Taken Office', 'address' => 'Damascus', 'commercial_registration_number' => 'CR 900'])->assertCreated();
+
+        $owner = User::factory()->create();
+        Sanctum::actingAs($owner, ['customer']);
+        $id = $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Late Office', 'address' => 'Damascus'])->assertCreated()->json('data.organization.id');
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'ORGANIZATION_REGISTRATION_NUMBER_REQUIRED')
+            ->assertJsonPath('error.details.field', 'commercial_registration_number');
+        $this->assertDatabaseHas('organizations', ['id' => $id, 'verification_status' => 'draft']);
+        $this->assertDatabaseCount('organization_verification_requests', 0);
+
+        $this->patchJson('/api/v1/mobile/organizations/'.$id, ['commercial_registration_number' => ' cr 900 '])
+            ->assertUnprocessable()->assertJsonValidationErrors(['commercial_registration_number'], 'error.details');
+        $this->patchJson('/api/v1/mobile/organizations/'.$id, ['commercial_registration_number' => 'CR 901', 'whatsapp_number' => '+963944765432', 'region_id' => $this->regionId])->assertOk()
+            ->assertJsonPath('data.organization.has_commercial_registration_number', true)
+            ->assertJsonPath('data.organization.whatsapp_number', '+963944765432')
+            ->assertJsonPath('data.organization.region.id', $this->regionId)
+            ->assertJsonMissingPath('data.organization.commercial_registration_number');
+        $this->assertSame(hash('sha256', 'CR 901'), Organization::query()->findOrFail($id)->commercial_registration_hash);
+
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')->assertAccepted()
+            ->assertJsonPath('data.verification.status', 'pending');
+    }
+
+    public function test_owner_sees_uploaded_images_before_verification_and_others_do_not(): void
+    {
+        $owner = User::factory()->create();
+        Sanctum::actingAs($owner, ['customer']);
+        $id = $this->postJson('/api/v1/mobile/organizations', [
+            'commercial_name' => 'Image Office', 'address' => 'Damascus',
+            'logo' => UploadedFile::fake()->image('logo.png'), 'cover' => UploadedFile::fake()->image('cover.png'),
+        ])->assertCreated()->json('data.organization.id');
+
+        $this->get('/api/v1/mobile/organizations/'.$id.'/logo')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+        $this->get('/api/v1/mobile/organizations/'.$id.'/cover')->assertOk();
+        $this->getJson('/api/v1/public/organizations/'.$id.'/logo')->assertNotFound();
+        $this->getJson('/api/v1/public/organizations/'.$id.'/cover')->assertNotFound();
+
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        $this->getJson('/api/v1/mobile/organizations/'.$id.'/logo')->assertNotFound();
+        $this->getJson('/api/v1/mobile/organizations/'.$id.'/cover')->assertNotFound();
+
+        $withoutCover = $this->ownerOfficeWithoutImages();
+        $this->getJson('/api/v1/mobile/organizations/'.$withoutCover.'/cover')->assertNotFound();
+    }
+
+    public function test_public_cover_is_served_like_the_logo_only_for_active_verified_offices(): void
+    {
+        $owner = User::factory()->create();
+        Sanctum::actingAs($owner, ['customer']);
+        $id = $this->postJson('/api/v1/mobile/organizations', [
+            'commercial_name' => 'Public Office', 'address' => 'Damascus', 'commercial_registration_number' => 'CR 321',
+            'region_id' => $this->regionId, 'whatsapp_number' => '+963944765432',
+            'logo' => UploadedFile::fake()->image('logo.png'), 'cover' => UploadedFile::fake()->image('cover.png'),
+        ])->assertCreated()->json('data.organization.id');
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')->assertAccepted()->json('data.verification.id');
+
+        $this->signInReviewer();
+        $this->getJson('/api/v1/admin/organizations/verifications/'.$verificationId)->assertOk()
+            ->assertJsonPath('data.organization.has_commercial_registration_number', true)
+            ->assertJsonPath('data.organization.has_cover', true)
+            ->assertJsonPath('data.organization.whatsapp_number', '+963944765432')
+            ->assertJsonPath('data.organization.region.governorate.id', $this->governorateId);
+        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertOk();
+
+        $this->withoutToken();
+        $this->getJson('/api/v1/public/organizations/'.$id)->assertOk()
+            ->assertJsonPath('data.organization.logo_url', route('api.v1.public.organizations.logo', $id))
+            ->assertJsonPath('data.organization.cover_url', route('api.v1.public.organizations.cover', $id))
+            ->assertJsonPath('data.organization.region.id', $this->regionId)
+            ->assertJsonMissingPath('data.organization.has_commercial_registration_number');
+        $this->get('/api/v1/public/organizations/'.$id.'/cover')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get('/api/v1/public/organizations/'.$id.'/logo')->assertOk();
+
+        Organization::query()->whereKey($id)->update(['account_status' => 'suspended']);
+        $this->getJson('/api/v1/public/organizations/'.$id.'/cover')->assertNotFound();
+        $this->getJson('/api/v1/public/organizations/'.$id.'/logo')->assertNotFound();
+    }
+
+    public function test_staff_office_views_handle_an_office_without_a_registration_number(): void
+    {
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+        $id = $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Onboarding Office', 'address' => 'Damascus', 'region_id' => $this->regionId])
+            ->assertCreated()->json('data.organization.id');
+
+        $this->signInReviewer();
+        $this->getJson('/api/v1/admin/organizations')->assertOk()
+            ->assertJsonPath('data.items.0.id', $id)
+            ->assertJsonPath('data.items.0.has_commercial_registration_number', false)
+            ->assertJsonPath('data.items.0.has_cover', false)
+            ->assertJsonPath('data.items.0.whatsapp_number', null)
+            ->assertJsonPath('data.items.0.region.id', $this->regionId);
+        $this->getJson('/api/v1/admin/organizations/'.$id)->assertOk()
+            ->assertJsonPath('data.organization.has_commercial_registration_number', false)
+            ->assertJsonPath('data.verifications', []);
+    }
+
+    /** Signs in a new owner whose office has neither a logo nor a cover. */
+    private function ownerOfficeWithoutImages(): string
+    {
+        Sanctum::actingAs(User::factory()->create(), ['customer']);
+
+        return (string) $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Plain Office', 'address' => 'Damascus'])
+            ->assertCreated()->json('data.organization.id');
+    }
+
+    /** Organizations does not depend on Catalog, so regions are written by table name. */
+    private function region(?string $parentId, string $code, string $nameAr, string $nameEn, string $kind, bool $active = true): string
+    {
+        $id = fake()->uuid();
+        DB::table('catalog_regions')->insert([
+            'id' => $id, 'parent_id' => $parentId, 'code' => $code, 'name_ar' => $nameAr, 'name_en' => $nameEn,
+            'kind' => $kind, 'display_order' => 10, 'is_active' => $active, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
+    private function signInReviewer(): void
+    {
+        $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $staff->assignRole('reviewer');
+        $this->withoutToken();
+        $this->actingAsStaff($staff);
+    }
+}

@@ -2,7 +2,7 @@
 
 Source baseline: INS-SRS-001 v1.0 Appendix B/D, INS-UCS-002 v1.0, INS-ROL-101–107 and engineering specification §17/21. Engineering stages sequence implementation; D1/D2/D3 remain the source's delivery phases. Documents are marked for review/approval. Open commercial questions are tracked in REQUIREMENTS_GAPS rather than silently resolved in code.
 
-## Current checkpoint: Foundation
+## Checkpoints
 
 Scope: inspect existing Laravel and preserve data; install compatible core packages; configure Nwidart, lean stubs/autoload/providers/test discovery; register all 18 modules while scaffolding only Identity; API v1 conventions, correlation/error envelopes, browser CORS configuration and documented GET /api/v1/health; automated checks; architecture, conceptual ERD, traceability and this roadmap.
 
@@ -14,7 +14,9 @@ Phase 04 completed stages 5–9 for D1: M05 Listings write slice, M07 Moderation
 
 Phase 05 added gated builds: D2 social publication (FR-OFC-08, the FR-ADM-13 queue) behind `inside.features.social_publication`, and D3 M13 Investments with the developer/investment-company capability flow (FR-INV-01..06, FR-ADM-14) behind `inside.features.investments`. Both gates default to closed, so their routes answer 404 and their dashboard sections stay hidden until the phase release gate is met. Payments (FR-PAY-01..04, the rest of FR-ADM-13) and paid promoted placement (FR-OFC-09) remain blocked on GAP-011/012; the office web portal (FR-OFC-10) reuses the mobile API and needs no separate backend.
 
-**Stop here for Foundation review before full Identity.** A module registration or provider shell does not complete any business FR. No OTP sender, staff login, RBAC grant seed, business table, listing, subscription or payment endpoint is authorized as part of this checkpoint. Exact completed work/package versions/check results are recorded by the Foundation implementation report.
+Phase 06 (2026-12-14) hardened the dashboard contract: every admin route is documented in DASHBOARD_API; dashboard sections follow every grant their list endpoint accepts; review-queue counters follow their own grants; archiving a listing cancels its open review task; metrics use half-open periods; capability evidence is logged only when served; the interest export flags truncation; download, retry and export headers are exposed through CORS; banner link targets must exist; and admin catalog attribute lists no longer fail on MySQL/MariaDB. A full-suite run on the isolated MariaDB test database (GAP-006) found no further dialect-only failures.
+
+**Foundation gate (historical, superseded by phases 01–05).** A module registration or provider shell does not complete any business FR. No OTP sender, staff login, RBAC grant seed, business table, listing, subscription or payment endpoint is authorized as part of this checkpoint. Exact completed work/package versions/check results are recorded by the Foundation implementation report.
 
 Review acceptance: application boots; Identity provider/autoload/module test is discovered; module generator has no unintended business/UI scaffolding; health contract matches actual response; errors carry request IDs; SQLite tests are isolated from current data; formatter/static analysis/tests pass; source-backed gaps/phases and next steps are reviewable. Redis and production SLA must not be claimed validated when unmeasured.
 
@@ -52,10 +54,10 @@ M14/M16/M17 infrastructure contracts are introduced early when first needed. Bus
 
 | Module | First business slice and later extensions | Current state |
 | --- | --- | --- |
-| M01 Identity | D1 customer/staff auth; D3 capability paths | Shell only; full module pending review |
-| M02 AccessControl | D1 staff grants/policies; D3 independent office permissions | Planned |
-| M03 Organizations | D1 office verification; D3 developer/investment linked capabilities | Planned |
-| M04 Catalog | D1 managed bilingual references/typed dynamic attributes | Planned |
+| M01 Identity | D1 customer/staff auth; D3 capability paths | D1 implemented: customer phone OTP sign-in with device-bound tokens, device list/removal, profile and phone change, legal documents, FR-AUTH-07 deletion with module participants; staff email/username login with lockout, mandatory TOTP MFA through a short-lived challenge token, bearer access token with idle expiry, password change; customer administration (list, suspend/reactivate, audited phone reveal). Real SMS delivery waits on the operator document (GAP-008) |
+| M02 AccessControl | D1 staff grants/policies; D3 independent office permissions | D1 implemented: permission catalog, seeded built-in roles, custom roles limited to the actor's own grants, staff accounts (create, suspend/reactivate, roles, session revoke, MFA reset), permission-driven dashboard sections/actions with phase gates, grant-scoped overview counters. D3 office permissions absent |
+| M03 Organizations | D1 office verification; D3 developer/investment linked capabilities | D1 implemented: office registration with encrypted canonical commercial registration, private documents, verification requests and staff decisions, suspend/reactivate, public office page. D3 developer/investment capabilities implemented behind the investments gate (document requirements, logged evidence access) |
+| M04 Catalog | D1 managed bilingual references/typed dynamic attributes | D1 implemented: bilingual regions, neighborhoods, property types and purposes, typed attribute definitions mapped per property type, public reads and staff management |
 | M05 Listings | D1 revisions/availability/archive/office-credit features; D2 owner paid featuring | D1 implemented (stage 5): wizard drafts, revisions, 3–20 watermarked images, owner 3-active and office package quotas, terms consent, archive, 30/7-day availability cycle with office hide and owner contact tasks, package-driven visibility, credit featuring with pre-start refund, price history, staff transfer to office, deletion archive. D2 owner paid featuring absent |
 | M06 Search | D1 public safe database queries/favorites; D3 investment content/office surfaces | D1 implemented: public query/filter/sort (featured, then search-priority package, then requested order), favorites with hidden/archived state, office page, office contact with click metric, share links, INSIDE/office publisher presentation |
 | M07 Moderation | D1 listing/office review; D3 projects/progress/opportunities | D1 implemented: new/edited queues with 15-minute claims and token-checked single decisions, diff view, review time, editable rejection reasons, reports (one per user/reason), duplicate candidates. Office queue served by Organizations. D3 absent |
@@ -68,8 +70,8 @@ M14/M16/M17 infrastructure contracts are introduced early when first needed. Bus
 | M14 Notifications | D1 provider boundary/in-app/push/jobs/campaigns; later phase event templates | D1 implemented: module-registered templates, deduplicated inbox, staff inbox and counters, preferences (marketing only), device tokens, queued push behind an unconfigured provider contract (GAP-008), campaigns with preview, schedule and send-time opt-out |
 | M15 Content | Existing FR-ADM-15 rebuild/parity plus phase-specific entitlement reads | Banners implemented (placements, schedule, safe links, images); legacy parity unverified (GAP-013) |
 | M16 Analytics | D1 event capture and real metrics; later payment/investment metrics | D1 implemented: idempotent event log, launch-clipped period metrics with comparison and targets, audited CSV export |
-| M17 Audit | D1 immutable auth/admin/sensitive access; all later modules append events | Planned |
-| M18 Settings | D1 typed config/launch/OTP/timeouts/FX history; later approved integrations | Planned |
+| M17 Audit | D1 immutable auth/admin/sensitive access; all later modules append events | D1 implemented: append-only action log and sensitive-access log written by every module, filtered staff reads, audited CSV exports with row-count/truncation headers |
+| M18 Settings | D1 typed config/launch/OTP/timeouts/FX history; later approved integrations | D1 implemented: typed authentication settings with documented ranges, effective-dated exchange rates with a public current-rate read; module-owned settings (listings, requests) live with their modules |
 
 Each slice must identify source acceptance clauses, dependencies, reviewed physical schema, actions/contracts, FormRequests/Resources/controllers, record policies, audit/events, executable unit/feature/integration/security/transition/failure tests, OpenAPI and actual trace links. Run required quality and existing-regression checks before marking complete. No push or deployment is part of this roadmap execution.
 

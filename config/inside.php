@@ -35,6 +35,8 @@ return [
     'features' => [
         // D2 — FR-OFC-08 / FR-ADM-13: office social publication requests.
         'social_publication' => (bool) env('INSIDE_FEATURE_SOCIAL_PUBLICATION', false),
+        // D2 — BR-30/UC-26: package change quotes and downgrades scheduled for renewal.
+        'subscription_changes' => (bool) env('INSIDE_FEATURE_SUBSCRIPTION_CHANGES', false),
         // D3 — FR-INV-01..06 / FR-ADM-14: developers, investment companies, projects and opportunities.
         'investments' => (bool) env('INSIDE_FEATURE_INVESTMENTS', false),
     ],
