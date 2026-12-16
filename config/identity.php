@@ -8,6 +8,51 @@ return [
     'otp_secret' => env('IDENTITY_OTP_SECRET'),
 
     /**
+     * Staff accounts created by StaffAccountSeeder (`php artisan db:seed`).
+     *
+     * Credentials come only from the server's .env, never from code. An entry
+     * is created when both its email and password are set; an existing
+     * account with the same email or username is left untouched, so a re-run
+     * never resets a password. The administrator is created only while no
+     * active administrator exists. Remove the passwords from .env after the
+     * first seed. Every account must still enroll MFA on first sign-in.
+     *
+     * Implemented by database/seeders/StaffAccountSeeder.php.
+     */
+    'seed_staff' => [
+        'admin' => [
+            'email' => env('INSIDE_SEED_ADMIN_EMAIL'),
+            'password' => env('INSIDE_SEED_ADMIN_PASSWORD'),
+            'username' => env('INSIDE_SEED_ADMIN_USERNAME'),
+            'full_name' => env('INSIDE_SEED_ADMIN_NAME', 'INSIDE Administrator'),
+        ],
+        'reviewer' => [
+            'email' => env('INSIDE_SEED_REVIEWER_EMAIL'),
+            'password' => env('INSIDE_SEED_REVIEWER_PASSWORD'),
+            'username' => env('INSIDE_SEED_REVIEWER_USERNAME'),
+            'full_name' => env('INSIDE_SEED_REVIEWER_NAME', 'Reviewer'),
+        ],
+        'follow_up' => [
+            'email' => env('INSIDE_SEED_FOLLOW_UP_EMAIL'),
+            'password' => env('INSIDE_SEED_FOLLOW_UP_PASSWORD'),
+            'username' => env('INSIDE_SEED_FOLLOW_UP_USERNAME'),
+            'full_name' => env('INSIDE_SEED_FOLLOW_UP_NAME', 'Follow-up'),
+        ],
+        'support' => [
+            'email' => env('INSIDE_SEED_SUPPORT_EMAIL'),
+            'password' => env('INSIDE_SEED_SUPPORT_PASSWORD'),
+            'username' => env('INSIDE_SEED_SUPPORT_USERNAME'),
+            'full_name' => env('INSIDE_SEED_SUPPORT_NAME', 'Support'),
+        ],
+        'sales' => [
+            'email' => env('INSIDE_SEED_SALES_EMAIL'),
+            'password' => env('INSIDE_SEED_SALES_PASSWORD'),
+            'username' => env('INSIDE_SEED_SALES_USERNAME'),
+            'full_name' => env('INSIDE_SEED_SALES_NAME', 'Sales'),
+        ],
+    ],
+
+    /**
      * OTP SMS delivery (FR-AUTH, FR-NTF-06 AC-2: SMS carries login codes only).
      *
      * `unavailable` (default) refuses to send, so the OTP endpoint answers 503

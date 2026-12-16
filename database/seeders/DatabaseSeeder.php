@@ -26,6 +26,8 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AuthenticationConfigurationSeeder::class,
             AccessControlDatabaseSeeder::class,
+            // Staff accounts from the server .env only; nothing is created when unset.
+            StaffAccountSeeder::class,
             GeographySeeder::class,
             PropertyReferenceSeeder::class,
             PropertyAttributeSeeder::class,
