@@ -382,7 +382,8 @@ POST /api/v1/admin/packages/{package}/versions
 - أصبح التسجيل في التطبيق يطلب الاسم التجاري والعنوان فقط، مع **رقم سجل تجاري اختياري** عند الإنشاء، ومنطقة، ورقم واتساب، وشعار، وصورة غلاف. أرقام التواصل إن لم تُرسل تأخذ هاتف المالك الموثّق تلقائياً.
 - **رقم السجل التجاري إلزامي عند طلب التوثيق**: إرسال طلب التوثيق دونه يُرفض في التطبيق بـ 422 `ORGANIZATION_REGISTRATION_NUMBER_REQUIRED` مع `details: { "field": "commercial_registration_number" }`. لذلك كل طلب يصل إلى طابور التوثيق من الآن له رقم سجل.
 - تفعيل التجربة المجانية لمكتب بلا رقم سجل يُرفض في التطبيق بـ 422 `MISSING_COMMERCIAL_REGISTRATION`. التفعيل اليدوي من اللوحة **لا** يتحقق من وجود الرقم.
-- كائن المكتب في اللوحة (`StaffOrganization`) يُعيد أربعة حقول جديدة. الرقم نفسه ما زال مشفّراً ولا يُعاد أبداً.
+- كائن المكتب في اللوحة (`StaffOrganization`) يُعيد ستة حقول جديدة. الرقم نفسه ما زال مشفّراً ولا يُعاد أبداً.
+- مساران جديدان للموظفين يعرضان شعار المكتب وغلافه في أي حالة، بما فيها مكتب ينتظر التوثيق.
 
 ### الـ endpoints
 
@@ -391,7 +392,8 @@ POST /api/v1/admin/packages/{package}/versions
 | `GET` | `/admin/organizations` | `organizations.view` | الحقول الجديدة في كل عنصر (بلا فلاتر جديدة) |
 | `GET` | `/admin/organizations/{organization}` | `organizations.view` | الحقول الجديدة في `organization` |
 | `GET` | `/admin/organizations/verifications/{verification}` | `organizations.review` | الحقول الجديدة في `organization` |
-| `GET` | `/public/organizations/{organization}/logo` و `/cover` | بلا مصادقة | تعمل **فقط** لمكتب نشط وموثّق |
+| `GET` | `/admin/organizations/{organization}/logo` و `/cover` | `organizations.view` أو `organizations.review` | **جديد**: صورة الشعار أو الغلاف لأي مكتب مهما كانت حالته (§11.8 في `DASHBOARD_API.md`) |
+| `GET` | `/public/organizations/{organization}/logo` و `/cover` | بلا مصادقة | للتطبيق؛ تعمل **فقط** لمكتب نشط وموثّق، فلا تستعملها اللوحة |
 
 ### جدول الحقول — StaffOrganization (الجديد فقط)
 
@@ -400,11 +402,15 @@ POST /api/v1/admin/packages/{package}/versions
 | `region` | كائن أو `null` | `{ id, name_ar, name_en, governorate: { id, name_ar, name_en } \| null }`؛ `governorate` هي المنطقة الأم المباشرة |
 | `whatsapp_number` | نص أو `null` | بصيغة دولية موحّدة (مثل `+9639…`) |
 | `has_cover` | منطقي | هل رفع المكتب صورة غلاف |
+| `logo_url`، `cover_url` | نص أو `null` | مسارا الموظفين للشعار والغلاف، أو `null` إن لم تُرفع الصورة |
 | `has_commercial_registration_number` | منطقي | `false` يعني أن المكتب لا يستطيع طلب التوثيق ولا التجربة المجانية بعد |
 
-### عرض الشعار والغلاف ⚠️
+### عرض الشعار والغلاف
 
-لا يوجد مسار في لوحة التحكم لعرض شعار المكتب أو غلافه. المتاح فقط المساران العامان `GET /public/organizations/{organization}/logo` و `GET /public/organizations/{organization}/cover`، وهما بلا مصادقة (يصلحان داخل `<img src>`)، لكنهما يُرجعان 404 لأي مكتب غير موثّق أو موقوف. أي أن المراجع **لا يستطيع رؤية شعار وغلاف مكتب ينتظر التوثيق**. هذه فجوة في الخادم، والحقلان `has_logo` و `has_cover` هما المتاح حالياً.
+- استعمل `logo_url` و `cover_url` من كائن المكتب. يعملان لأي مكتب: مسودة، أو ينتظر التوثيق، أو مرفوض، أو موقوف، فيرى المراجع الصور قبل القرار.
+- المساران يحتاجان توكن الموظف، و `<img src>` لا يرسله. حمّل الصورة بطلب يحمل التوكن ثم اعرضها كـ blob.
+- الاستجابة بلا تخزين مؤقت (`Cache-Control: no-store`). الطلب لمكتب لم يرفع الصورة يعيد 404، لكن القيمة `null` في الكائن تغنيك عنه.
+- التفاصيل في §11.8 من `DASHBOARD_API.md`.
 
 ### مثال JSON مختصر
 
@@ -415,6 +421,7 @@ POST /api/v1/admin/packages/{package}/versions
     "commercial_name": "مكتب النور العقاري",
     "contact_numbers": ["+963944000111"],
     "has_logo": true,
+    "logo_url": "…/api/v1/admin/organizations/<id>/logo",
     "verification_status": "draft",
     "account_status": "active",
     "region": {
@@ -423,6 +430,7 @@ POST /api/v1/admin/packages/{package}/versions
     },
     "whatsapp_number": "+963944000111",
     "has_cover": false,
+    "cover_url": null,
     "has_commercial_registration_number": false
   }
 }
@@ -432,7 +440,7 @@ POST /api/v1/admin/packages/{package}/versions
 
 - [ ] إضافة أعمدة/حقول «المنطقة» (مع المحافظة) و«واتساب» إلى قائمة المكاتب وصفحة المكتب وشاشة المراجعة.
 - [ ] شارة «لم يُدخل رقم السجل التجاري» حين `has_commercial_registration_number = false`، مع توضيح أن المكتب لا يستطيع طلب التوثيق.
-- [ ] عرض الشعار والغلاف للمكاتب الموثّقة فقط عبر المسارين العامين، وعرض «مرفوع / غير مرفوع» من `has_logo` و `has_cover` لغيرها.
+- [ ] عرض الشعار والغلاف في صفحة المكتب وشاشة المراجعة من `logo_url` و `cover_url` (تحميل كـ blob بالتوكن)، وصورة بديلة حين تكون القيمة `null`.
 - [ ] قبل التفعيل اليدوي لاشتراك: تنبيه المشرف إن كان `has_commercial_registration_number = false` (الخادم لا يمنع ذلك).
 
 ---
@@ -943,7 +951,7 @@ POST /api/v1/admin/investments/opportunities
 
 - [ ] (2) منتقيات المناطق عبر `GET /public/catalog/regions` بالفلاتر `kind` و `parent_id` و `q`.
 - [ ] (2) عدم إرسال `kind` عند تعديل محافظة، وعدم عرض `governorate` خياراً في الإنشاء.
-- [ ] (5) أعمدة المنطقة وواتساب في المكاتب، وشارة «لم يُدخل رقم السجل التجاري»، وعرض الشعار والغلاف للموثّقين فقط.
+- [ ] (5) أعمدة المنطقة وواتساب في المكاتب، وشارة «لم يُدخل رقم السجل التجاري»، وعرض الشعار والغلاف من `logo_url` و `cover_url` لكل المكاتب.
 - [ ] (5) تنبيه قبل التفعيل اليدوي لمكتب بلا رقم سجل.
 - [ ] (4) السطر التعريفي في نموذج نسخة الباقة، وعرض «سعر الإعلان الواحد»، وتجاهل `is_current`.
 - [ ] (4) «الأيام المتبقية» وشريط التقدم في الاشتراكات، وعرض `price` كسعر باقة، وحساب المدة الممنوحة من التاريخين.
