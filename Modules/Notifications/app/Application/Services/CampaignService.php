@@ -139,7 +139,7 @@ final class CampaignService
                     $userId = (string) $user->id;
                     $notification = $this->dispatcher->deliverContent($userId, 'campaign', $content, $data, 'campaign:'.$campaign->id, $campaign->id);
                     // A resumed dispatch finds the notification an interrupted run already created.
-                    $notificationId = $notification?->id ?? InboxNotification::query()->where('campaign_id', $campaign->id)
+                    $notificationId = $notification->id ?? InboxNotification::query()->where('campaign_id', $campaign->id)
                         ->where('recipient_type', InboxNotification::RECIPIENT_CUSTOMER)->where('recipient_id', $userId)->value('id');
                     CampaignRecipient::query()->insertOrIgnore([
                         'id' => (string) str()->uuid(),

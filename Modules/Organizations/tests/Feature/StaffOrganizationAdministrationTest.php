@@ -78,6 +78,35 @@ class StaffOrganizationAdministrationTest extends TestCase
             ->assertJsonCount(1, 'data.documents');
     }
 
+    public function test_staff_see_the_logo_of_an_office_awaiting_verification_that_the_public_cannot(): void
+    {
+        [, $organizationId] = $this->submittedOffice();
+        $logo = UploadedFile::fake()->image('logo.png')->store('organization-logos/'.$organizationId, 'public');
+        Organization::query()->whereKey($organizationId)->update(['logo_path' => $logo]);
+        $logoPath = '/api/v1/admin/organizations/'.$organizationId.'/logo';
+        $this->signInAs('reviewer');
+
+        $verificationId = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()->json('data.items.0.id');
+        $this->getJson('/api/v1/admin/organizations/verifications/'.$verificationId)->assertOk()
+            ->assertJsonPath('data.organization.logo_url', route('api.v1.admin.organizations.logo', $organizationId))
+            ->assertJsonPath('data.organization.cover_url', null);
+        $this->get($logoPath)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->getJson('/api/v1/admin/organizations/'.$organizationId.'/cover')->assertNotFound();
+
+        $reviewOnly = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $reviewOnly->givePermissionTo('organizations.review');
+        $this->withoutToken()->actingAsStaff($reviewOnly);
+        $this->get($logoPath)->assertOk();
+        $this->signInAs('sales');
+        $this->get($logoPath)->assertOk();
+        $this->signInAs('follow_up');
+        $this->getJson($logoPath)->assertForbidden();
+
+        $this->withoutToken();
+        $this->getJson('/api/v1/public/organizations/'.$organizationId.'/logo')->assertNotFound();
+    }
+
     public function test_sales_reads_offices_but_cannot_open_the_verification_queue_or_suspend(): void
     {
         $organization = $this->office('Alpha Realty', 'verified');
@@ -96,7 +125,8 @@ class StaffOrganizationAdministrationTest extends TestCase
 
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Misleading listings'])
             ->assertOk()->assertJsonPath('data.organization.account_status', 'suspended');
-        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Again'])->assertConflict();
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Again'])->assertConflict()
+            ->assertJsonPath('error.code', 'ORGANIZATION_NOT_ACTIVE');
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.suspended', 'target_id' => $organization->id]);
 
         $this->withoutToken();
@@ -110,6 +140,8 @@ class StaffOrganizationAdministrationTest extends TestCase
         $this->signInAs('admin');
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Issue resolved'])
             ->assertOk()->assertJsonPath('data.organization.account_status', 'active');
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Again'])->assertConflict()
+            ->assertJsonPath('error.code', 'ORGANIZATION_NOT_SUSPENDED');
         $this->withoutToken();
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk();
     }

@@ -101,11 +101,13 @@ class StaffCustomerAdministrationTest extends TestCase
         $this->signInAdmin();
 
         // Reactivating an already-active account is an invalid transition.
-        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/reactivate', ['reason' => 'Nothing to restore'])->assertStatus(409);
+        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/reactivate', ['reason' => 'Nothing to restore'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'CUSTOMER_NOT_SUSPENDED');
 
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/suspend', ['reason' => 'First suspension'])->assertOk();
         // A retry must not record a second suspension.
-        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/suspend', ['reason' => 'Duplicate attempt'])->assertStatus(409);
+        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/suspend', ['reason' => 'Duplicate attempt'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'CUSTOMER_NOT_ACTIVE');
 
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/reactivate', ['reason' => 'Appeal accepted'])
             ->assertOk()->assertJsonPath('data.customer.status', 'active');
@@ -120,7 +122,8 @@ class StaffCustomerAdministrationTest extends TestCase
         $this->signInAdmin();
 
         // FR-AUTH-07 makes deletion irreversible.
-        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/reactivate', ['reason' => 'Customer changed their mind'])->assertStatus(409);
+        $this->postJson('/api/v1/admin/customers/'.$customer->id.'/reactivate', ['reason' => 'Customer changed their mind'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'CUSTOMER_NOT_SUSPENDED');
         $this->assertDatabaseHas('identity_users', ['id' => $customer->id, 'status' => 'deletion_pending']);
     }
 

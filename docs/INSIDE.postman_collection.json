@@ -15987,6 +15987,88 @@
               "response": []
             },
             {
+              "name": "Get office logo",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}/logo",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "{{organization_id}}",
+                    "logo"
+                  ]
+                },
+                "description": "Permission: organizations.view or organizations.review. Returns the office logo as binary bytes for any office, including one awaiting verification or suspended; the public image route serves active, verified offices only. Sent with Cache-Control: no-store. An office without a logo returns the standard JSON 404. The office object's logo_url points here; the dashboard loads it as a blob because the request needs the bearer token."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test('Returns an image', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^image\\//));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "Get office cover",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{request_id}}",
+                    "description": "Automatically generated correlation UUID."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}/cover",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "admin",
+                    "organizations",
+                    "{{organization_id}}",
+                    "cover"
+                  ]
+                },
+                "description": "Permission: organizations.view or organizations.review. Returns the office cover as binary bytes for any office, including one awaiting verification or suspended; the public image route serves active, verified offices only. Sent with Cache-Control: no-store. An office without a cover returns the standard JSON 404. The office object's cover_url points here; the dashboard loads it as a blob because the request needs the bearer token."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                      "pm.test('Returns an image', () => pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/^image\\//));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
               "name": "List verification queue",
               "request": {
                 "method": "GET",

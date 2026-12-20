@@ -10,7 +10,8 @@ use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 /**
  * Office record as staff see it. The commercial registration number stays
  * encrypted and is never serialised; evidence is reached only through the
- * logged document endpoint.
+ * logged document endpoint. The logo and cover URLs point at the staff image
+ * routes, which need the staff bearer token, so the dashboard loads them as blobs.
  */
 final class StaffOrganizationResource extends JsonResource
 {
@@ -29,6 +30,7 @@ final class StaffOrganizationResource extends JsonResource
             'contact_numbers' => $organization->getAttribute('contact_numbers'),
             'description' => $organization->getAttribute('description'),
             'has_logo' => $organization->logo_path !== null,
+            'logo_url' => $organization->logo_path !== null ? route('api.v1.admin.organizations.logo', $organization->id) : null,
             'verification_status' => $organization->verification_status,
             'account_status' => $organization->account_status,
             'profile_version' => $organization->profile_version,
@@ -37,6 +39,7 @@ final class StaffOrganizationResource extends JsonResource
             'region' => app(RegionDirectory::class)->summary($organization->region_id),
             'whatsapp_number' => $organization->whatsapp_number,
             'has_cover' => $organization->cover_path !== null,
+            'cover_url' => $organization->cover_path !== null ? route('api.v1.admin.organizations.cover', $organization->id) : null,
             /** Onboarding may leave the number out; such an office cannot be submitted for verification yet. */
             'has_commercial_registration_number' => $organization->commercial_registration_hash !== null,
         ];

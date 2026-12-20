@@ -45,7 +45,9 @@ final class OrganizationController extends Controller
         $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null);
         try {
             $organization = DB::transaction(function () use ($user, $data): Organization {
-                abort_if(Organization::where('owner_user_id', $user->id)->exists(), 409);
+                if (Organization::where('owner_user_id', $user->id)->exists()) {
+                    throw OrganizationException::alreadyRegistered();
+                }
                 unset($data['logo'], $data['cover']);
                 $organization = (new Organization)->forceFill($data + [
                     'owner_user_id' => $user->id, 'slug' => Str::slug($data['commercial_name']).'-'.Str::lower(Str::random(8)),
@@ -77,7 +79,9 @@ final class OrganizationController extends Controller
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
         abort_unless($organization->account_status === 'active', 403);
-        abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+        if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
+            throw OrganizationException::notEditable($organization->verification_status);
+        }
         $data = $this->profileData($request, false);
         $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null, $organization->id);
         try {
@@ -103,7 +107,9 @@ final class OrganizationController extends Controller
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
         abort_unless($organization->account_status === 'active', 403);
-        abort_unless(in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+        if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
+            throw OrganizationException::notEditable($organization->verification_status);
+        }
         $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
         $file = $request->file('document');
         $path = $file->store('organization-documents/'.$organization->id, 'local');
@@ -132,7 +138,9 @@ final class OrganizationController extends Controller
         $verification = DB::transaction(function () use ($user, $organization): VerificationRequest {
             $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->account_status === 'active', 403);
-            abort_unless(in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true), 409);
+            if (! in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
+                throw OrganizationException::notEditable($locked->verification_status);
+            }
             if ($locked->commercial_registration_hash === null) {
                 throw OrganizationException::registrationNumberRequired();
             }
@@ -211,9 +219,13 @@ final class OrganizationController extends Controller
         abort_unless($staff->can($permission), 403);
         $result = DB::transaction(function () use ($staff, $verification, $data): VerificationRequest {
             $locked = VerificationRequest::whereKey($verification->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'pending', 409);
+            if ($locked->status !== 'pending') {
+                throw OrganizationException::verificationAlreadyDecided();
+            }
             $organization = Organization::whereKey($locked->organization_id)->lockForUpdate()->firstOrFail();
-            abort_unless($organization->profile_version === $locked->profile_version, 409);
+            if ($organization->profile_version !== $locked->profile_version) {
+                throw OrganizationException::verificationProfileChanged();
+            }
             $locked->forceFill(['status' => $data['decision'], 'locked_by' => $staff->id, 'locked_at' => now(), 'decided_at' => now()])->save();
             DB::table('organization_verification_decisions')->insert(['id' => (string) Str::uuid(), 'verification_request_id' => $locked->id, 'reviewer_id' => $staff->id, 'decision' => $data['decision'], 'reason' => $data['reason'] ?? null, 'submission_version' => $locked->submission_version, 'created_at' => now(), 'updated_at' => now()]);
             $status = $data['decision'] === 'approved' ? 'verified' : $data['decision'];

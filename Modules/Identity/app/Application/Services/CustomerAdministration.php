@@ -6,6 +6,7 @@ use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Support\Facades\DB;
 use Modules\Audit\Infrastructure\Persistence\Models\SensitiveAccessLog;
+use Modules\Identity\Domain\Exceptions\CustomerAccountException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 
@@ -25,7 +26,9 @@ final class CustomerAdministration
     {
         return DB::transaction(function () use ($actor, $customer, $reason): User {
             $locked = User::query()->whereKey($customer->getKey())->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'active', 409);
+            if ($locked->status !== 'active') {
+                throw CustomerAccountException::notActive();
+            }
 
             $locked->forceFill(['status' => 'suspended'])->save();
             $locked->tokens()->delete();
@@ -46,7 +49,9 @@ final class CustomerAdministration
     {
         return DB::transaction(function () use ($actor, $customer, $reason): User {
             $locked = User::query()->whereKey($customer->getKey())->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'suspended', 409);
+            if ($locked->status !== 'suspended') {
+                throw CustomerAccountException::notSuspended();
+            }
 
             $locked->forceFill(['status' => 'active'])->save();
             $this->audit->record('customer.reactivated', $actor, 'customer', $locked->id,

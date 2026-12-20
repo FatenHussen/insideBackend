@@ -29,6 +29,9 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
     Route::get('documents/{document}', [OrganizationController::class, 'document'])->whereUuid('document')->middleware('permission:organizations.documents.view,staff')->name('documents.show');
     Route::post('verifications/{verification}/decision', [OrganizationController::class, 'decide'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.decision');
     Route::get('{organization}', [StaffOrganizationController::class, 'show'])->whereUuid('organization')->middleware('permission:organizations.view,staff')->name('show');
+    /** Both the office page (organizations.view) and the review screen (organizations.review) show the images. */
+    Route::get('{organization}/logo', [StaffOrganizationController::class, 'logo'])->whereUuid('organization')->middleware('permission:organizations.view|organizations.review,staff')->name('logo');
+    Route::get('{organization}/cover', [StaffOrganizationController::class, 'cover'])->whereUuid('organization')->middleware('permission:organizations.view|organizations.review,staff')->name('cover');
     Route::post('{organization}/suspend', [StaffOrganizationController::class, 'suspend'])->whereUuid('organization')->middleware('permission:organizations.manage,staff')->name('suspend');
     Route::post('{organization}/reactivate', [StaffOrganizationController::class, 'reactivate'])->whereUuid('organization')->middleware('permission:organizations.manage,staff')->name('reactivate');
 });

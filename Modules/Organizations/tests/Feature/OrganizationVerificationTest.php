@@ -4,6 +4,7 @@ namespace Modules\Organizations\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
@@ -61,12 +62,43 @@ class OrganizationVerificationTest extends TestCase
 
         $this->signInReviewer();
         $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'rejected', 'reason' => 'Document is not readable'])->assertOk();
-        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertConflict();
+        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertConflict()
+            ->assertJsonPath('error.code', 'VERIFICATION_ALREADY_DECIDED');
         $this->assertDatabaseHas('organizations', ['id' => $organizationId, 'verification_status' => 'rejected']);
 
         Sanctum::actingAs($owner, ['customer']);
         $this->patchJson('/api/v1/mobile/organizations/'.$organizationId, ['description' => 'Updated after review'])->assertOk();
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->assertJsonPath('data.verification.submission_version', 2);
+    }
+
+    /**
+     * State conflicts carry stable codes: one office per customer, a frozen
+     * profile while verification is pending, and a decision refused once the
+     * profile it was based on has changed.
+     */
+    public function test_office_state_conflicts_carry_business_codes(): void
+    {
+        [$owner, $organizationId] = $this->office();
+        $this->postJson('/api/v1/mobile/organizations', $this->profile(['commercial_registration_number' => 'CR 999']))->assertConflict()
+            ->assertJsonPath('error.code', 'ORGANIZATION_ALREADY_REGISTERED');
+
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
+
+        $this->patchJson('/api/v1/mobile/organizations/'.$organizationId, ['description' => 'Changed while pending'])->assertConflict()
+            ->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE')
+            ->assertJsonPath('error.details.verification_status', 'pending');
+        $this->post('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('again.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+            ->assertConflict()->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE');
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertConflict()
+            ->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE');
+
+        // The profile moved on after submission, so the request no longer describes it.
+        DB::table('organizations')->where('id', $organizationId)->increment('profile_version');
+        $this->signInReviewer();
+        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertConflict()
+            ->assertJsonPath('error.code', 'VERIFICATION_PROFILE_CHANGED');
+        $this->assertDatabaseHas('organizations', ['id' => $organizationId, 'verification_status' => 'pending']);
     }
 
     public function test_owner_sees_the_decision_reason_and_is_notified_without_reviewer_details(): void

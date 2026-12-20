@@ -10,19 +10,23 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Organizations\Domain\Exceptions\OrganizationException;
 use Modules\Organizations\Http\Resources\StaffOrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
 use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Staff office administration: the filtered office list and office page that
- * admin, support and sales read, the verification queue and request detail
- * reviewers work from, and office account suspension under organizations.manage.
+ * admin, support and sales read, the office logo and cover behind the staff
+ * token, the verification queue and request detail reviewers work from, and
+ * office account suspension under organizations.manage.
  */
 final class StaffOrganizationController extends Controller
 {
@@ -130,6 +134,21 @@ final class StaffOrganizationController extends Controller
         ]);
     }
 
+    /**
+     * Staff see an office's logo and cover whatever its verification or account
+     * state, so a reviewer can judge the images of an office awaiting review;
+     * the public image routes serve active, verified offices only.
+     */
+    public function logo(Organization $organization): StreamedResponse
+    {
+        return $this->image($organization->logo_path);
+    }
+
+    public function cover(Organization $organization): StreamedResponse
+    {
+        return $this->image($organization->cover_path);
+    }
+
     public function suspend(Request $request, Organization $organization): JsonResponse
     {
         return $this->changeAccountStatus($request, $organization, 'active', 'suspended', 'organization.suspended');
@@ -152,7 +171,9 @@ final class StaffOrganizationController extends Controller
 
         $updated = DB::transaction(function () use ($staff, $organization, $from, $to, $event, $data): Organization {
             $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->account_status === $from, 409);
+            if ($locked->account_status !== $from) {
+                throw $from === 'active' ? OrganizationException::notActive() : OrganizationException::notSuspended();
+            }
             $locked->forceFill(['account_status' => $to])->save();
             $this->audit->record($event, $staff, 'organization', $locked->id,
                 ['reason' => $data['reason']], ['account_status' => $from], ['account_status' => $to]);
@@ -161,6 +182,13 @@ final class StaffOrganizationController extends Controller
         });
 
         return ApiResponse::success($request, ['organization' => (new StaffOrganizationResource($updated))->resolve($request)]);
+    }
+
+    private function image(?string $path): StreamedResponse
+    {
+        abort_unless(is_string($path) && $path !== '' && Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response($path, headers: ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /**

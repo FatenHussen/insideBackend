@@ -88,6 +88,15 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `INVALID_QUANTITY` | 422 | A consumed quantity below one |
 | `PACKAGE_VERSION_NOT_DRAFT` | 409 | Editing or publishing a package version that is not a draft |
 | `PROMOTION_NOT_CANCELLABLE` | 409 | Cancelling a promotion that has already ended or been cancelled |
+| `CUSTOMER_NOT_ACTIVE` | 409 | Identity: suspending a customer account that is not active |
+| `CUSTOMER_NOT_SUSPENDED` | 409 | Identity: reactivating an account that is not suspended, including one pending deletion |
+| `ORGANIZATION_ALREADY_REGISTERED` | 409 | Organizations: the customer already owns an office |
+| `ORGANIZATION_REGISTRATION_NUMBER_REQUIRED` | 422 | Organizations: submitting for verification without a commercial registration number; `details.field` |
+| `ORGANIZATION_NOT_EDITABLE` | 409 | Organizations: changing the profile, evidence or submission while verification is pending or approved; `details.verification_status` |
+| `VERIFICATION_ALREADY_DECIDED` | 409 | Organizations: deciding a verification request that is not pending |
+| `VERIFICATION_PROFILE_CHANGED` | 409 | Organizations: the office profile changed after the request was submitted |
+| `ORGANIZATION_NOT_ACTIVE` | 409 | Organizations: suspending an office that is not active |
+| `ORGANIZATION_NOT_SUSPENDED` | 409 | Organizations: reactivating an office that is not suspended |
 | `CAPABILITY_DOCUMENTS_MISSING` | 422 | Organizations: Upload every required document before submitting. |
 | `CAPABILITY_DOCUMENT_TYPE_UNKNOWN` | 422 | Organizations: This document is not required for the selected capability. |
 | `CAPABILITY_NOT_ACTIVE` | 403 | Investments: An active verified account of this type is required. |

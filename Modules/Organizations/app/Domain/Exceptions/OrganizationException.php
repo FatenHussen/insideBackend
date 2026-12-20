@@ -43,4 +43,40 @@ final class OrganizationException extends RuntimeException implements BusinessRu
     {
         return new self('ORGANIZATION_REGISTRATION_NUMBER_REQUIRED', 'Add the commercial registration number before submitting the office for verification.', 422, ['field' => 'commercial_registration_number']);
     }
+
+    /** A customer owns at most one office. */
+    public static function alreadyRegistered(): self
+    {
+        return new self('ORGANIZATION_ALREADY_REGISTERED', 'You already have an office. Open it instead of registering a new one.', 409);
+    }
+
+    /**
+     * The profile and evidence are frozen while verification is pending or
+     * after approval; they reopen only after a rejection or a change request.
+     */
+    public static function notEditable(string $verificationStatus): self
+    {
+        return new self('ORGANIZATION_NOT_EDITABLE', 'The office cannot be changed while its verification is pending or approved.', 409, ['verification_status' => $verificationStatus]);
+    }
+
+    public static function verificationAlreadyDecided(): self
+    {
+        return new self('VERIFICATION_ALREADY_DECIDED', 'This verification request has already been decided.', 409);
+    }
+
+    /** The office changed its profile after submitting; the reviewer must see the new version. */
+    public static function verificationProfileChanged(): self
+    {
+        return new self('VERIFICATION_PROFILE_CHANGED', 'The office profile changed after this request was submitted. Reload it before deciding.', 409);
+    }
+
+    public static function notActive(): self
+    {
+        return new self('ORGANIZATION_NOT_ACTIVE', 'Only an active office can be suspended.', 409);
+    }
+
+    public static function notSuspended(): self
+    {
+        return new self('ORGANIZATION_NOT_SUSPENDED', 'Only a suspended office can be reactivated.', 409);
+    }
 }
