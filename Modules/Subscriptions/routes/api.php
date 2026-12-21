@@ -26,11 +26,16 @@ Route::prefix('mobile/subscriptions')->name('mobile.subscriptions.')->middleware
 Route::prefix('admin/subscriptions')->name('admin.subscriptions.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [SubscriptionController::class, 'adminIndex'])->middleware('permission:subscriptions.view,staff')->name('index');
     Route::post('manual-activation', [SubscriptionController::class, 'activateManually'])->middleware('permission:subscriptions.activate_manually,staff')->name('manual-activation');
+    Route::get('{subscription}', [SubscriptionController::class, 'adminShow'])->whereUuid('subscription')->middleware('permission:subscriptions.view,staff')->name('show');
+    /** D2: the team cancels an office's pending downgrade; closed with the subscription-changes gate. */
+    Route::delete('{subscription}/scheduled-change', [SubscriptionChangeController::class, 'staffCancelScheduledChange'])->whereUuid('subscription')
+        ->middleware(['feature:subscription_changes', 'permission:subscriptions.activate_manually,staff'])->name('scheduled-change.destroy');
 });
 
 Route::prefix('admin/packages')->name('admin.packages.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [PackageController::class, 'index'])->middleware('permission:packages.view,staff')->name('index');
     Route::post('', [PackageController::class, 'store'])->middleware('permission:packages.manage,staff')->name('store');
+    Route::get('{package}', [PackageController::class, 'show'])->whereUuid('package')->middleware('permission:packages.view,staff')->name('show');
     Route::patch('{package}', [PackageController::class, 'update'])->whereUuid('package')->middleware('permission:packages.manage,staff')->name('update');
     Route::post('{package}/versions', [PackageController::class, 'storeVersion'])->whereUuid('package')->middleware('permission:packages.manage,staff')->name('versions.store');
     Route::patch('versions/{version}', [PackageController::class, 'updateVersion'])->whereUuid('version')->middleware('permission:packages.manage,staff')->name('versions.update');
@@ -40,6 +45,7 @@ Route::prefix('admin/packages')->name('admin.packages.')->middleware(['staff.aut
 Route::prefix('admin/discounts')->name('admin.discounts.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [SpecialDiscountController::class, 'adminIndex'])->middleware('permission:discounts.view,staff')->name('index');
     Route::post('', [SpecialDiscountController::class, 'store'])->middleware('permission:discounts.create,staff')->name('store');
+    Route::get('{discount}', [SpecialDiscountController::class, 'adminShow'])->whereUuid('discount')->middleware('permission:discounts.view,staff')->name('show');
     Route::post('{discount}/revoke', [SpecialDiscountController::class, 'revoke'])->whereUuid('discount')->middleware('permission:discounts.create,staff')->name('revoke');
 });
 
@@ -49,6 +55,7 @@ Route::get('public/promotions', [PromotionController::class, 'publicIndex'])->na
 Route::prefix('admin/promotions')->name('admin.promotions.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [PromotionController::class, 'adminIndex'])->middleware('permission:promotions.view,staff')->name('index');
     Route::post('', [PromotionController::class, 'store'])->middleware('permission:promotions.activate_manually,staff')->name('store');
+    Route::get('{promotion}', [PromotionController::class, 'adminShow'])->whereUuid('promotion')->middleware('permission:promotions.view,staff')->name('show');
     Route::post('{promotion}/cancel', [PromotionController::class, 'cancel'])->whereUuid('promotion')->middleware('permission:promotions.activate_manually,staff')->name('cancel');
 });
 

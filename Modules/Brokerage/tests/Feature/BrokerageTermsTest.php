@@ -3,10 +3,18 @@
 namespace Modules\Brokerage\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Tests\TestCase;
 
 /**
@@ -163,6 +171,47 @@ class BrokerageTermsTest extends TestCase
         $this->assertSame(1, $register->json('data.items.data.0.version_number'));
     }
 
+    public function test_consent_register_is_searchable_by_owner_and_by_listing_across_versions(): void
+    {
+        $this->seed(GeographySeeder::class);
+        $this->seed(PropertyReferenceSeeder::class);
+        $owner = User::factory()->create(['display_name' => 'Owner One', 'phone' => '+963944123456']);
+        $other = User::factory()->create();
+
+        $this->signInAdmin();
+        $this->publishedVersionId();
+        $this->travel(-2)->days();
+        $firstConsent = $this->acceptAs($owner);
+        $this->travelBack();
+        $this->signInAdmin();
+        $this->publishedVersionId();
+        $this->acceptAs($owner);
+        $this->acceptAs($other);
+        $listing = $this->listingCiting($owner, $firstConsent);
+
+        $this->signInAdmin();
+        $this->getJson('/api/v1/admin/brokerage-terms/consents?user_id='.$owner->id)->assertOk()
+            ->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.items.0.version_number', 2)
+            ->assertJsonPath('data.items.1.version_number', 1)
+            ->assertJsonPath('data.items.1.owner.display_name', 'Owner One')
+            ->assertJsonPath('data.items.1.owner.phone_masked', '+963*******56')
+            ->assertJsonPath('data.items.1.listings.0.reference', $listing->reference);
+        $this->getJson('/api/v1/admin/brokerage-terms/consents?listing_reference='.$listing->reference)->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.id', $firstConsent)
+            ->assertJsonPath('data.items.0.user_id', $owner->id);
+        $this->getJson('/api/v1/admin/brokerage-terms/consents?listing_id='.$listing->id)->assertOk()
+            ->assertJsonPath('data.items.0.id', $firstConsent);
+        $this->getJson('/api/v1/admin/brokerage-terms/consents?per_page=1')->assertOk()
+            ->assertJsonPath('data.pagination.total', 3)->assertJsonCount(1, 'data.items');
+
+        $reviewer = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $reviewer->assignRole('reviewer');
+        $this->signIn($reviewer);
+        $this->getJson('/api/v1/admin/brokerage-terms/consents')->assertForbidden();
+    }
+
     public function test_non_administrative_staff_and_customers_cannot_manage_terms(): void
     {
         $reviewer = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
@@ -208,6 +257,35 @@ class BrokerageTermsTest extends TestCase
             'body_ar' => 'يوافق المالك على شروط الوساطة المعتمدة قبل النشر.',
             'body_en' => 'The owner accepts the approved brokerage terms before publication.',
         ];
+    }
+
+    private function acceptAs(User $owner): string
+    {
+        $this->withoutToken();
+        Sanctum::actingAs($owner, ['customer']);
+
+        return (string) $this->postJson('/api/v1/mobile/brokerage-terms/accept')->assertCreated()->json('data.consent.id');
+    }
+
+    /** A published listing whose submitted revision cites the given consent. */
+    private function listingCiting(User $owner, string $consentId): Listing
+    {
+        $listing = new Listing;
+        $listing->forceFill([
+            'reference' => 'LST-CNS-000001', 'owner_user_id' => $owner->id,
+            'property_type_id' => PropertyType::query()->where('code', 'apartment')->valueOrFail('id'),
+            'purpose_id' => PropertyPurpose::query()->where('code', 'sale')->valueOrFail('id'),
+            'region_id' => Region::query()->valueOrFail('id'),
+            'title_ar' => 'عقار بموافقة الوساطة', 'price_amount' => '100000.0000', 'price_currency' => 'USD',
+            'area_sqm' => 120, 'status' => Listing::STATUS_PUBLISHED, 'published_at' => now(),
+        ])->save();
+        DB::table('listing_revisions')->insert([
+            'id' => (string) Str::uuid(), 'listing_id' => $listing->id, 'revision_number' => 1, 'status' => 'approved',
+            'payload' => '{}', 'created_by_user_id' => $owner->id, 'brokerage_consent_id' => $consentId,
+            'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $listing;
     }
 
     private function signInAdmin(): void

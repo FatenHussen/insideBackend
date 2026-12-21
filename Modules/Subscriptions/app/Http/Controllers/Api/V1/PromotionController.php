@@ -100,6 +100,11 @@ final class PromotionController extends Controller
         return ApiResponse::success($request, ['promotion' => (new PromotionResource($promotion->refresh()))->resolve($request)], 201);
     }
 
+    public function adminShow(Request $request, SubscriptionPromotion $promotion): JsonResponse
+    {
+        return ApiResponse::success($request, ['promotion' => (new PromotionResource($promotion))->resolve($request)]);
+    }
+
     public function cancel(Request $request, SubscriptionPromotion $promotion): JsonResponse
     {
         $staff = $this->staff($request);

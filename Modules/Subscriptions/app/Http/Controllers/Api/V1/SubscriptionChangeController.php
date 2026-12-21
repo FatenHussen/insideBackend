@@ -7,6 +7,7 @@ use App\Shared\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SubscriptionChanges;
@@ -17,7 +18,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
 /**
  * D2 package changes for the office owner (BR-30/UC-26): the upgrade, renewal
  * or downgrade quote shown under the package list, and the downgrade the
- * office schedules for its next renewal. Gated by
+ * office schedules for its next renewal, which staff may also cancel. Gated by
  * `inside.features.subscription_changes`; nothing here takes a payment.
  */
 final class SubscriptionChangeController extends Controller
@@ -64,6 +65,23 @@ final class SubscriptionChangeController extends Controller
         ]);
 
         return ApiResponse::success($request, ['subscription' => $this->subscriptionPayload($request, $change->subscription_id)]);
+    }
+
+    /** The team cancels an office's pending downgrade from the dashboard; the event records the staff actor. */
+    public function staffCancelScheduledChange(Request $request, Subscription $subscription): JsonResponse
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+        $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000']]);
+
+        $change = $this->changes->cancelScheduledChangeAsStaff($subscription, $staff);
+        $this->audit->record('subscription.downgrade_cancelled', $staff, 'subscription', $subscription->id, [
+            'organization_id' => $subscription->organization_id,
+            'scheduled_change_id' => $change->id,
+            'reason' => $request->string('reason')->toString(),
+        ]);
+
+        return ApiResponse::success($request, ['subscription' => $this->subscriptionPayload($request, $subscription->id)]);
     }
 
     /** @return array<string, mixed> */

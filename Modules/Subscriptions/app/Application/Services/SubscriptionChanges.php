@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Settings\Application\Services\ExchangeRateLookup;
@@ -185,12 +186,29 @@ final class SubscriptionChanges
         $current = $this->lifecycle->entitledSubscriptionFor($organization->id, $now)
             ?? throw SubscriptionException::scheduledChangeNotFound();
 
-        return DB::transaction(function () use ($current, $requester, $now): SubscriptionScheduledChange {
-            $locked = Subscription::query()->whereKey($current->getKey())->lockForUpdate()->firstOrFail();
+        return $this->cancelPendingChangeOf((string) $current->getKey(), $requester, $now);
+    }
+
+    /**
+     * Staff cancel the pending downgrade of a given subscription, for example
+     * when the office asks the team instead of using the app.
+     *
+     * @throws SubscriptionException
+     */
+    public function cancelScheduledChangeAsStaff(Subscription $subscription, StaffUser $staff, ?CarbonImmutable $now = null): SubscriptionScheduledChange
+    {
+        return $this->cancelPendingChangeOf($subscription->id, $staff, $now ?? CarbonImmutable::now());
+    }
+
+    /** @throws SubscriptionException */
+    private function cancelPendingChangeOf(string $subscriptionId, User|StaffUser $actor, CarbonImmutable $now): SubscriptionScheduledChange
+    {
+        return DB::transaction(function () use ($subscriptionId, $actor, $now): SubscriptionScheduledChange {
+            $locked = Subscription::query()->whereKey($subscriptionId)->lockForUpdate()->firstOrFail();
             $change = $this->pendingChangeQuery($locked->id)->first() ?? throw SubscriptionException::scheduledChangeNotFound();
 
             $change->forceFill(['status' => SubscriptionScheduledChange::STATUS_CANCELLED, 'cancelled_at' => $now])->save();
-            $this->recordEvent($locked, 'subscription.downgrade_cancelled', ['scheduled_change_id' => $change->id], $requester, $now);
+            $this->recordEvent($locked, 'subscription.downgrade_cancelled', ['scheduled_change_id' => $change->id], $actor, $now);
 
             return $change;
         });
@@ -312,13 +330,13 @@ final class SubscriptionChanges
     }
 
     /** @param  array<string, mixed>  $metadata */
-    private function recordEvent(Subscription $subscription, string $event, array $metadata, User $actor, CarbonImmutable $now): void
+    private function recordEvent(Subscription $subscription, string $event, array $metadata, User|StaffUser $actor, CarbonImmutable $now): void
     {
         SubscriptionEvent::query()->create([
             'subscription_id' => $subscription->id,
             'event' => $event,
             'metadata' => $metadata,
-            'actor_type' => 'customer',
+            'actor_type' => $actor instanceof StaffUser ? 'staff' : 'customer',
             'actor_id' => $actor->id,
             'occurred_at' => $now,
         ]);

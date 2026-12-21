@@ -17,6 +17,7 @@ use Modules\Subscriptions\Http\Requests\TrialClaimRequest;
 use Modules\Subscriptions\Http\Resources\PackageVersionResource;
 use Modules\Subscriptions\Http\Resources\SubscriptionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionEvent;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackage;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 
@@ -96,6 +97,38 @@ final class SubscriptionController extends Controller
         }
 
         return ApiResponse::success($request, ['items' => SubscriptionResource::collection($query->paginate(25))->toResponse($request)->getData(true)]);
+    }
+
+    /**
+     * FR-ADM-07 "with a record": one subscription, its office, and its
+     * lifecycle timeline (trial claimed, started at launch, manual activation,
+     * downgrade scheduled or cancelled, expiry), newest first. The actor of a
+     * staff action is in the audit log; the timeline names it when recorded.
+     */
+    public function adminShow(Request $request, Subscription $subscription): JsonResponse
+    {
+        $subscription->load('pendingChange.targetVersion');
+        $organization = Organization::query()->find($subscription->organization_id);
+        $events = SubscriptionEvent::query()->where('subscription_id', $subscription->id)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->get();
+
+        return ApiResponse::success($request, [
+            'subscription' => (new SubscriptionResource($subscription))->resolve($request),
+            'organization' => $organization === null ? null : [
+                'id' => $organization->id,
+                'commercial_name' => $organization->commercial_name,
+                'verification_status' => $organization->verification_status,
+                'account_status' => $organization->account_status,
+            ],
+            'events' => $events->map(fn (SubscriptionEvent $event): array => [
+                'id' => $event->id,
+                'event' => $event->event,
+                'metadata' => $event->metadata ?? [],
+                'actor_type' => $event->getAttribute('actor_type'),
+                'actor_id' => $event->getAttribute('actor_id'),
+                'occurred_at' => $event->occurred_at->toISOString(),
+            ])->values()->all(),
+        ]);
     }
 
     /** FR-ADM-07: manual activation recording package, duration and reason. */

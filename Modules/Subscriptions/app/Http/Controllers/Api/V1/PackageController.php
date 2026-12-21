@@ -56,6 +56,14 @@ final class PackageController extends Controller
     }
 
     /** Renaming or reordering a package, or deactivating it (AC-3). */
+    /** The package edit screen: the package and every version, newest first. */
+    public function show(Request $request, SubscriptionPackage $package): JsonResponse
+    {
+        $package->load(['versions' => fn ($query) => $query->orderByDesc('version_number')]);
+
+        return ApiResponse::success($request, ['package' => (new PackageResource($package))->resolve($request)]);
+    }
+
     public function update(PackageRequest $request, SubscriptionPackage $package): JsonResponse
     {
         $staff = $this->staff($request);

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Brokerage\Http\Controllers\Api\V1\BrokerageConsentRegisterController;
 use Modules\Brokerage\Http\Controllers\Api\V1\BrokerageReportController;
 use Modules\Brokerage\Http\Controllers\Api\V1\BrokerageTermsController;
 use Modules\Brokerage\Http\Controllers\Api\V1\InquiryAdministrationController;
@@ -22,6 +23,7 @@ Route::prefix('mobile/brokerage-terms')->name('mobile.brokerage-terms.')->middle
 Route::prefix('admin/brokerage-terms')->name('admin.brokerage-terms.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('', [BrokerageTermsController::class, 'adminIndex'])->middleware('permission:brokerage_terms.view,staff')->name('index');
     Route::post('', [BrokerageTermsController::class, 'store'])->middleware('permission:brokerage_terms.manage,staff')->name('store');
+    Route::get('consents', [BrokerageConsentRegisterController::class, 'index'])->middleware('permission:brokerage_terms.view,staff')->name('consents.index');
     Route::get('{version}', [BrokerageTermsController::class, 'adminShow'])->whereUuid('version')->middleware('permission:brokerage_terms.view,staff')->name('show');
     Route::patch('{version}', [BrokerageTermsController::class, 'update'])->whereUuid('version')->middleware('permission:brokerage_terms.manage,staff')->name('update');
     Route::delete('{version}', [BrokerageTermsController::class, 'destroy'])->whereUuid('version')->middleware('permission:brokerage_terms.manage,staff')->name('destroy');
