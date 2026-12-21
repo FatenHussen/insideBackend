@@ -4,9 +4,20 @@ info:
   title: INSIDE Backend API
   version: 1.0.0
   description: |
-    Phase 02 API. Phase 01 Identity/staff MFA/RBAC remains enabled, with dynamic
-    Catalog, D1 office verification/private documents, and exchange-rate history.
-    Health indicates application liveness, not database/Redis/storage readiness or an SLA.
+    Route-level index of every /api/v1 operation: operation id, security,
+    required permissions, delivery phase and source requirements. Field-level
+    request and response contracts are in docs/DASHBOARD_API.md (staff) and
+    docs/FLUTTER_API.md (mobile).
+
+    D1 operations are live. D2 and D3 operations are registered but answer 404
+    until their phase gate (config inside.features.*) is opened; each one names
+    its gate in x-delivery-phase.
+
+    /api/v1/health reports liveness only. /api/v1/health/ready checks the
+    database, cache and storage. Neither is a performance or availability SLA.
+
+    tests/Feature/OpenApiCoverageTest keeps this file in step with the router:
+    adding, removing or renaming a route without updating this index fails CI.
 servers:
   - url: http://127.0.0.1:8000
     description: Local development; production requires HTTPS
@@ -3297,6 +3308,265 @@ paths:
       parameters:
         - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/brokerage-terms/consents:
+    get:
+      operationId: api.v1.admin.brokerage-terms.consents.index
+      summary: Admin brokerage terms consents index
+      tags: [Brokerage]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [brokerage_terms.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/discounts/{discount}:
+    get:
+      operationId: api.v1.admin.discounts.show
+      summary: Admin discounts show
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [discounts.view]
+      parameters:
+        - {name: discount, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}/progress-updates:
+    post:
+      operationId: api.v1.admin.investments.projects.progress-updates.store
+      summary: Admin investments projects progress updates store
+      tags: [Investments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/investments/projects/{project}/units/{unit}:
+    patch:
+      operationId: api.v1.admin.investments.projects.units.update
+      summary: Admin investments projects units update
+      tags: [Investments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: [investments.publish_inside]
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: unit, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}/cover:
+    get:
+      operationId: api.v1.admin.organizations.cover
+      summary: Admin organizations cover
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.view|organizations.review]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}/logo:
+    get:
+      operationId: api.v1.admin.organizations.logo
+      summary: Admin organizations logo
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.view|organizations.review]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/packages/{package}:
+    get:
+      operationId: api.v1.admin.packages.show
+      summary: Admin packages show
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.view]
+      parameters:
+        - {name: package, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/promotions/{promotion}:
+    get:
+      operationId: api.v1.admin.promotions.show
+      summary: Admin promotions show
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [promotions.view]
+      parameters:
+        - {name: promotion, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/subscriptions/{subscription}:
+    get:
+      operationId: api.v1.admin.subscriptions.show
+      summary: Admin subscriptions show
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [subscriptions.view]
+      parameters:
+        - {name: subscription, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/subscriptions/{subscription}/scheduled-change:
+    delete:
+      operationId: api.v1.admin.subscriptions.scheduled-change.destroy
+      summary: Admin subscriptions scheduled change destroy
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-OFC-07]
+      x-delivery-phase: "D2 (gate inside.features.subscription_changes)"
+      x-required-permissions: [subscriptions.activate_manually]
+      parameters:
+        - {name: subscription, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/developer/projects/{project}/units/{unit}:
+    patch:
+      operationId: api.v1.mobile.investments.developer.projects.units.update
+      summary: Mobile investments developer projects units update
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: unit, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/featuring:
+    get:
+      operationId: api.v1.mobile.listings.featuring
+      summary: Mobile listings featuring
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/notifications/unread-count:
+    get:
+      operationId: api.v1.mobile.notifications.unread-count
+      summary: Mobile notifications unread count
+      tags: [Notifications]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/cover:
+    get:
+      operationId: api.v1.mobile.organizations.cover
+      summary: Mobile organizations cover
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/organizations/{organization}/logo:
+    get:
+      operationId: api.v1.mobile.organizations.logo
+      summary: Mobile organizations logo
+      tags: [Organizations]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/change-quote:
+    get:
+      operationId: api.v1.mobile.subscriptions.change-quote
+      summary: Mobile subscriptions change quote
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-07]
+      x-delivery-phase: "D2 (gate inside.features.subscription_changes)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/subscriptions/scheduled-change:
+    post:
+      operationId: api.v1.mobile.subscriptions.scheduled-change.store
+      summary: Mobile subscriptions scheduled change store
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-07]
+      x-delivery-phase: "D2 (gate inside.features.subscription_changes)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.subscriptions.scheduled-change.destroy
+      summary: Mobile subscriptions scheduled change destroy
+      tags: [Subscriptions]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-07]
+      x-delivery-phase: "D2 (gate inside.features.subscription_changes)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/exchange-rates/current:
+    get:
+      operationId: api.v1.public.exchange-rates.current
+      summary: Public exchange rates current
+      tags: [Settings]
+      security: []
+      x-requirements: [FR-ADM-04, FR-PAY-04]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/reference/{reference}:
+    get:
+      operationId: api.v1.public.listings.reference.show
+      summary: Public listings reference show
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: reference, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9-]{1,32}$'}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/offices:
+    get:
+      operationId: api.v1.public.offices.index
+      summary: Public offices index
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/organizations/{organization}/cover:
+    get:
+      operationId: api.v1.public.organizations.cover
+      summary: Public organizations cover
+      tags: [Organizations]
+      security: []
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/service-types:
+    get:
+      operationId: api.v1.public.service-types.index
+      summary: Public service types index
+      tags: [Services]
+      security: []
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}
