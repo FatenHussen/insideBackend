@@ -156,10 +156,18 @@ return new class extends Migration
         Schema::dropIfExists('listing_contact_tasks');
         Schema::dropIfExists('listing_availability_checks');
         Schema::dropIfExists('listing_price_changes');
+        /**
+         * The foreign key goes first. MySQL backs the revision_id foreign key
+         * with the composite (revision_id, display_order) index, so dropping
+         * that index while the key exists fails with error 1553. SQLite does
+         * not enforce this, which is why only the MySQL rollback exposed it.
+         */
+        Schema::table('listing_images', function (Blueprint $table): void {
+            $table->dropForeign(['revision_id']);
+        });
         Schema::table('listing_images', function (Blueprint $table): void {
             $table->dropIndex('listing_images_revision_order_idx');
-            $table->dropConstrainedForeignId('revision_id');
-            $table->dropColumn(['display_path', 'display_disk']);
+            $table->dropColumn(['revision_id', 'display_path', 'display_disk']);
         });
         Schema::dropIfExists('listing_revisions');
         Schema::table('listings', function (Blueprint $table): void {
