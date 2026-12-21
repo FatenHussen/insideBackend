@@ -3567,6 +3567,18 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/reschedule:
+    post:
+      operationId: api.v1.admin.service-requests.reschedule
+      summary: Admin service requests reschedule
+      tags: [Services]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      parameters:
+        - {name: serviceRequest, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}
