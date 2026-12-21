@@ -163,6 +163,35 @@ class ProjectPublicationTest extends TestCase
         $this->get($public->json('data.project.timeline.0.images.0.url'))->assertOk();
     }
 
+    /**
+     * Regression: submitted_at has one-second precision, so two updates sent
+     * in the same second tie. The newest must still lead the developer's list,
+     * otherwise a client acting on the first entry reviews a stale update.
+     * Freezing the clock forces the tie that previously only occurred by chance.
+     */
+    public function test_progress_updates_submitted_in_the_same_second_list_newest_first(): void
+    {
+        $this->freezeSecond();
+        [$developer] = $this->developer();
+        $id = $this->publishedProject($developer);
+        $url = '/api/v1/mobile/investments/developer/projects/'.$id.'/progress-updates';
+
+        $this->actingAsCustomer($developer);
+        $this->post($url, ['percentage' => 55, 'note' => 'First', 'images' => [UploadedFile::fake()->image('a.jpg', 800, 600)]], ['Accept' => 'application/json'])->assertCreated();
+        $firstId = (string) $this->getJson('/api/v1/mobile/investments/developer/projects/'.$id)->json('data.project.progress_updates.0.id');
+        $this->decide($firstId, 'approve');
+
+        $this->actingAsCustomer($developer);
+        $this->post($url, ['percentage' => 60, 'note' => 'Second', 'images' => [UploadedFile::fake()->image('b.jpg', 800, 600)]], ['Accept' => 'application/json'])->assertCreated();
+
+        $updates = $this->getJson('/api/v1/mobile/investments/developer/projects/'.$id)->assertOk()->json('data.project.progress_updates');
+        $this->assertCount(2, $updates);
+        $this->assertSame($updates[0]['submitted_at'], $updates[1]['submitted_at'], 'The two updates must tie on submitted_at for this test to be meaningful.');
+        $this->assertSame('pending_review', $updates[0]['status']);
+        $this->assertSame(60, $updates[0]['percentage']);
+        $this->assertSame($firstId, $updates[1]['id']);
+    }
+
     public function test_a_decrease_needs_explicit_confirmation_and_a_reason(): void
     {
         [$developer] = $this->developer();

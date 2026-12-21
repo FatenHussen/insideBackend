@@ -139,8 +139,13 @@ final class ProjectResource extends JsonResource
             'submission_version' => $project->submission_version,
             'last_decision_reason' => $project->last_decision_reason,
             'submitted_at' => $project->submitted_at?->toISOString(),
+            /**
+             * Newest first. submitted_at has one-second precision, so two
+             * updates in the same second tie; ids are time-ordered UUIDv7, so
+             * the tiebreaker must also descend or the older update leads.
+             */
             'progress_updates' => $this->updates($project, ProgressUpdate::query()->where('project_id', $project->id)
-                ->orderByDesc('submitted_at')->orderBy('id')->get()->all()),
+                ->orderByDesc('submitted_at')->orderByDesc('id')->get()->all()),
         ];
     }
 
