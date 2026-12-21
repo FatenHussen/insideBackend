@@ -74,6 +74,7 @@ final class PermissionCatalog
             'commissions.record' => 'Brokerage',
             'commissions.collect' => 'Brokerage',
             'brokerage_reports.view' => 'Brokerage',
+            'brokerage_reports.export' => 'Brokerage',
             'service_requests.view' => 'Services',
             'service_requests.view_all' => 'Services',
             'service_requests.assign' => 'Services',

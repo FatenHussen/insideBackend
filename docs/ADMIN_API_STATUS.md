@@ -6,9 +6,9 @@
 
 ## الجواب المختصر
 
-**نعم، واجهات لوحة التحكم الخاصة بالمرحلة الأولى (D1) مكتملة في الخادم: 196 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
+**نعم، واجهات لوحة التحكم الخاصة بالمرحلة الأولى (D1) مكتملة في الخادم: 197 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
 
-- **157 مساراً** تعمل الآن لكل أقسام D1.
+- **158 مساراً** تعمل الآن لكل أقسام D1.
 - **39 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
   - الاستثمار (D3): 28 مساراً.
   - توثيق قدرات المطوّر وشركة الاستثمار (D3): 7 مسارات.
@@ -27,7 +27,7 @@
 | المراجعة والعقارات | 23 | ✅ جاهز | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
 | صندوق الطلبات | 13 | ✅ جاهز | FR-ADM-02، FR-REQ-01..06 | §22 |
 | الاستفسارات والصفقات | 20 | ✅ جاهز | FR-ADM-03، FR-ADM-11، FR-SRCH-06 | §17، §23 |
-| الخدمات المضافة | 11 | ✅ جاهز | FR-ADM-08، FR-SRV-01/02 | §24 |
+| الخدمات المضافة | 12 | ✅ جاهز | FR-ADM-08، FR-SRV-01/02 | §24 |
 | المكاتب والباقات | 36 | ✅ جاهز (منها 7 مسارات لقدرات المطوّر والشركة خلف بوابة D3، ومسار تخفيض الباقة خلف بوابة D2) | FR-OFC-01..06، FR-ADM-05..07، FR-INV-01 | §11، §13–§16، §28 |
 | المالية (D2) | 3 | ⚠️ النشر على السوشال ميديا مبني ومغلق؛ الدفع غير موجود | FR-OFC-08، FR-ADM-13 | §29 |
 | الاستثمار (D3) | 28 | ⚠️ مبني ومغلق | FR-INV-01..06، FR-ADM-14 | §30 |
@@ -35,7 +35,7 @@
 | الإعدادات والكتالوج | 8 | ✅ جاهز | FR-ADM-04 | §12، §18 |
 | الفريق والعملاء | 21 | ✅ جاهز | FR-ADM-12، FR-ADM-15 | §8–§10 |
 | سجل التدقيق | 4 | ✅ جاهز | FR-ADM-12 | §19 |
-| **المجموع** | **196** | | | |
+| **المجموع** | **197** | | | |
 
 ## البوابات المغلقة وكيف تُفتح
 
@@ -64,7 +64,13 @@
 
 - تصحيح العمولة بعد تسجيلها، والتحصيل الجزئي، وعكس التحصيل: غير موجودة (تحتاج سياسة معتمدة).
 - لا إسناد تلقائي للاستفسارات ولا لطلبات العقار؛ الإسناد يدوي من صاحب صلاحية `*.assign`.
-- الموعد في طلب الخدمة لا يُعدّل بعد الانتقال إلى «مجدول».
+
+## قرارات اعتُمدت في 2026-12-21
+
+- **صندوق الطلبات:** موظف المتابعة (من يملك `requests.accept` أو `requests.reject` أو `requests.merge`) يرى الطلبات الجديدة غير المسندة إلى جانب طلباته، ويقبلها أو يرفضها. قبول طلب غير مسند يسنده تلقائياً لمن قبله. إرسال العروض والإغلاق وكشف رقم الباحث تبقى للموظف المسند إليه (أو لصاحب `requests.view_all`).
+- **تقرير الوساطة الشهري:** تصديره يتطلب صلاحية منفصلة `brokerage_reports.export` يملكها المدير فقط. تُنشأ على الخادم بتشغيل `php artisan db:seed --force`.
+- **موعد طلب الخدمة:** يمكن تغيير الموعد بعد الجدولة عبر `POST /admin/service-requests/{serviceRequest}/reschedule` بموعد مستقبلي وسبب؛ يُسجَّل في سجل الحالات ويُشعَر العميل.
+- **شكل ثابت للبيانات:** الكتالوج وأسعار الصرف وقرار توثيق المكتب تُعاد الآن بقائمة حقول ثابتة موثقة، لا كسجل قاعدة البيانات الخام.
 
 ## التحقق السريع
 
@@ -150,7 +156,7 @@
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
 | `GET` | `/admin/brokerage-reports/monthly` | brokerage-reports.monthly | `brokerage_reports.view` | — |
-| `GET` | `/admin/brokerage-reports/monthly/export` | brokerage-reports.monthly.export | `brokerage_reports.view` | — |
+| `GET` | `/admin/brokerage-reports/monthly/export` | brokerage-reports.monthly.export | `brokerage_reports.view` + `brokerage_reports.export` | — |
 | `GET` | `/admin/brokerage-terms` | brokerage-terms.index | `brokerage_terms.view` | — |
 | `POST` | `/admin/brokerage-terms` | brokerage-terms.store | `brokerage_terms.manage` | — |
 | `GET` | `/admin/brokerage-terms/consents` | brokerage-terms.consents.index | `brokerage_terms.view` | — |
@@ -170,7 +176,7 @@
 | `POST` | `/admin/inquiries/{inquiry}/seeker/reveal` | inquiries.seeker.reveal | `sensitive_data.reveal` | — |
 | `POST` | `/admin/inquiries/{inquiry}/stage` | inquiries.stage | `inquiries.update` | — |
 
-### الخدمات المضافة — 11 endpoint
+### الخدمات المضافة — 12 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
@@ -179,6 +185,7 @@
 | `POST` | `/admin/service-requests/{serviceRequest}/assign` | service-requests.assign | `service_requests.assign` | — |
 | `POST` | `/admin/service-requests/{serviceRequest}/claim` | service-requests.claim | `service_requests.view أو service_requests.view_all` + `service_requests.update` | — |
 | `POST` | `/admin/service-requests/{serviceRequest}/notes` | service-requests.notes.store | `service_requests.view أو service_requests.view_all` + `service_requests.update` | — |
+| `POST` | `/admin/service-requests/{serviceRequest}/reschedule` | service-requests.reschedule | `service_requests.view أو service_requests.view_all` + `service_requests.update` | — |
 | `POST` | `/admin/service-requests/{serviceRequest}/requester-phone/reveal` | service-requests.requester-phone.reveal | `service_requests.view أو service_requests.view_all` + `sensitive_data.reveal` | — |
 | `POST` | `/admin/service-requests/{serviceRequest}/status` | service-requests.status | `service_requests.view أو service_requests.view_all` + `service_requests.update` | — |
 | `GET` | `/admin/service-types` | service-types.index | `service_catalog.manage أو service_requests.view أو service_requests.view_all` | — |

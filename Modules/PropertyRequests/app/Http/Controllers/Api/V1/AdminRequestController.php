@@ -161,7 +161,9 @@ final class AdminRequestController extends Controller
     public function accept(Request $request, string $propertyRequest): JsonResponse
     {
         $staff = $this->staff($request);
-        $accepted = $this->inbox->accept($staff, $this->scope->find($staff, $propertyRequest));
+        // A reviewer without view_all who accepts a new unassigned request takes it,
+        // so it stays in their inbox for the follow-up that acceptance starts.
+        $accepted = $this->inbox->accept($staff, $this->scope->find($staff, $propertyRequest), claimIfUnassigned: ! $this->scope->seesAll($staff));
 
         return ApiResponse::success($request, ['request' => $this->present($request, $accepted->id)]);
     }
@@ -207,7 +209,7 @@ final class AdminRequestController extends Controller
         $data = $request->validated();
         /** @var list<string> $listingIds */
         $listingIds = array_values($data['listing_ids']);
-        $offers = $this->offers->send($staff, $this->scope->find($staff, $propertyRequest), $listingIds, $data['note'] ?? null)->load('sender');
+        $offers = $this->offers->send($staff, $this->scope->findAssigned($staff, $propertyRequest), $listingIds, $data['note'] ?? null)->load('sender');
         $this->labels->prime($offers->map(fn (PropertyRequestOffer $offer): ?Listing => $offer->listing));
 
         return ApiResponse::success($request, [
@@ -228,7 +230,7 @@ final class AdminRequestController extends Controller
     {
         $staff = $this->staff($request);
         $data = $request->validated();
-        $closed = $this->inbox->close($staff, $this->scope->find($staff, $propertyRequest), $data['reason'], $data['note'] ?? null);
+        $closed = $this->inbox->close($staff, $this->scope->findAssigned($staff, $propertyRequest), $data['reason'], $data['note'] ?? null);
 
         return ApiResponse::success($request, ['request' => $this->present($request, $closed->id)]);
     }
@@ -236,7 +238,7 @@ final class AdminRequestController extends Controller
     public function revealSeekerPhone(RevealSeekerPhoneRequest $request, string $propertyRequest): JsonResponse
     {
         $staff = $this->staff($request);
-        $phone = $this->inbox->revealSeekerPhone($staff, $this->scope->find($staff, $propertyRequest), (string) $request->validated('purpose'));
+        $phone = $this->inbox->revealSeekerPhone($staff, $this->scope->findAssigned($staff, $propertyRequest), (string) $request->validated('purpose'));
 
         return ApiResponse::success($request, ['phone' => $phone]);
     }

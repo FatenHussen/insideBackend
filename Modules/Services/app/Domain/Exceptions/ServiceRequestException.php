@@ -41,6 +41,11 @@ final class ServiceRequestException extends RuntimeException implements Business
         return new self('SERVICE_REQUEST_NOT_CANCELLABLE', 'An executed or already cancelled service request cannot be cancelled.', 409);
     }
 
+    public static function notScheduled(): self
+    {
+        return new self('SERVICE_REQUEST_NOT_SCHEDULED', 'Only a scheduled service request can be rescheduled.', 409);
+    }
+
     public static function closed(): self
     {
         return new self('SERVICE_REQUEST_CLOSED', 'The service request is already executed or cancelled.', 409);

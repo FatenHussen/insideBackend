@@ -81,6 +81,13 @@ class BrokerageReportTest extends TestCase
         $this->getJson('/api/v1/admin/brokerage-reports/monthly?month=2026-11')->assertForbidden();
         $this->get('/api/v1/admin/brokerage-reports/monthly/export?month=2026-11')->assertForbidden();
 
+        // Viewing the report does not include exporting it.
+        $viewer = $this->staffWithRole('follow_up');
+        $viewer->givePermissionTo('brokerage_reports.view');
+        $this->signIn($viewer);
+        $this->getJson('/api/v1/admin/brokerage-reports/monthly?month=2026-11')->assertOk();
+        $this->get('/api/v1/admin/brokerage-reports/monthly/export?month=2026-11')->assertForbidden();
+
         $this->signInAdmin();
         $this->getJson('/api/v1/admin/brokerage-reports/monthly?month=2026-13')->assertUnprocessable();
         $this->getJson('/api/v1/admin/brokerage-reports/monthly')->assertUnprocessable();

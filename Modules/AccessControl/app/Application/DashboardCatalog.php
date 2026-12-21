@@ -168,6 +168,7 @@ final class DashboardCatalog
                     'record_commission' => ['commissions.record'],
                     'collect_commission' => ['commissions.collect'],
                     'reports' => ['brokerage_reports.view'],
+                    'export_reports' => ['brokerage_reports.view', 'brokerage_reports.export'],
                 ],
             ],
             'service_requests' => [

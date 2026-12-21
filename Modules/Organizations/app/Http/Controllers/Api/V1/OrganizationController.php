@@ -238,7 +238,18 @@ final class OrganizationController extends Controller
 
         $this->notifyOwnerOfDecision($result, $data['decision'], $data['reason'] ?? null);
 
-        return ApiResponse::success($request, ['verification' => $result]);
+        $decision = DB::table('organization_verification_decisions')->where('verification_request_id', $result->id)->first();
+
+        // The same shape as the staff verification view (DASHBOARD_API §11).
+        return ApiResponse::success($request, ['verification' => [
+            ...(new VerificationRequestResource($result))->resolve($request),
+            'decision' => $decision === null ? null : [
+                'decision' => $decision->decision,
+                'reason' => $decision->reason,
+                'reviewer_id' => $decision->reviewer_id,
+                'decided_at' => $decision->created_at,
+            ],
+        ]]);
     }
 
     /**

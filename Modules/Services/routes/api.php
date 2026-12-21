@@ -36,6 +36,8 @@ Route::prefix('admin/service-requests')->name('admin.service-requests.')->middle
         ->middleware('permission:service_requests.assign,staff')->name('assign');
     Route::post('{serviceRequest}/status', [StaffServiceRequestController::class, 'changeStatus'])->whereUuid('serviceRequest')
         ->middleware([$viewer, 'permission:service_requests.update,staff'])->name('status');
+    Route::post('{serviceRequest}/reschedule', [StaffServiceRequestController::class, 'reschedule'])->whereUuid('serviceRequest')
+        ->middleware([$viewer, 'permission:service_requests.update,staff'])->name('reschedule');
     Route::post('{serviceRequest}/notes', [StaffServiceRequestController::class, 'addNote'])->whereUuid('serviceRequest')
         ->middleware([$viewer, 'permission:service_requests.update,staff'])->name('notes.store');
     Route::post('{serviceRequest}/requester-phone/reveal', [StaffServiceRequestController::class, 'revealPhone'])->whereUuid('serviceRequest')

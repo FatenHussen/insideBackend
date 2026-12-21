@@ -51,8 +51,11 @@ Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['staff.a
     Route::post('{inquiry}/owner/reveal', [InquiryAdministrationController::class, 'revealOwner'])->whereUuid('inquiry')->middleware('permission:sensitive_data.reveal,staff')->name('owner.reveal');
 });
 
-/** FR-ADM-03 AC-3: monthly per-employee report; the CSV export is audited. */
+/**
+ * FR-ADM-03 AC-3: monthly per-employee report. Exporting it is a separate,
+ * audited grant held by the administrator (business decision 2026-12-21).
+ */
 Route::prefix('admin/brokerage-reports')->name('admin.brokerage-reports.')->middleware(['staff.auth', 'permission:brokerage_reports.view,staff'])->group(function (): void {
     Route::get('monthly', [BrokerageReportController::class, 'monthly'])->name('monthly');
-    Route::get('monthly/export', [BrokerageReportController::class, 'export'])->name('monthly.export');
+    Route::get('monthly/export', [BrokerageReportController::class, 'export'])->middleware('permission:brokerage_reports.export,staff')->name('monthly.export');
 });

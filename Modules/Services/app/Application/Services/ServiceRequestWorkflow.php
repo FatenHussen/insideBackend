@@ -174,6 +174,54 @@ final class ServiceRequestWorkflow
         });
     }
 
+    /**
+     * Moves the appointment of a scheduled request. The change is kept in the
+     * status history (scheduled → scheduled, with the reason), audited, and the
+     * requester is notified once per change. Repeating the same appointment
+     * changes nothing and notifies nobody.
+     */
+    public function reschedule(StaffUser $staff, ServiceRequest $request, CarbonImmutable $scheduledAt, string $reason): ServiceRequest
+    {
+        return DB::transaction(function () use ($staff, $request, $scheduledAt, $reason): ServiceRequest {
+            $locked = $this->lock($request);
+            $this->ensureCanAct($staff, $locked);
+            if ($locked->status !== ServiceRequestStatus::Scheduled) {
+                throw ServiceRequestException::notScheduled();
+            }
+            $previous = $locked->scheduled_at;
+            if ($previous !== null && $previous->equalTo($scheduledAt)) {
+                return $locked;
+            }
+
+            $now = CarbonImmutable::now();
+            $locked->scheduled_at = $scheduledAt;
+            $locked->save();
+
+            $change = new ServiceRequestStatusChange;
+            $change->forceFill([
+                'service_request_id' => $locked->id,
+                'from_status' => ServiceRequestStatus::Scheduled->value,
+                'to_status' => ServiceRequestStatus::Scheduled->value,
+                'actor_type' => ServiceRequest::ACTOR_STAFF,
+                'actor_id' => $staff->id,
+                'note' => $reason,
+                'occurred_at' => $now,
+            ])->save();
+
+            $this->notifications->toCustomer($locked->requester_user_id, 'service_request.rescheduled', [
+                'service_request_id' => $locked->id,
+                'reference' => $locked->reference,
+                'service_code' => $locked->serviceType->code,
+                'scheduled_at' => $scheduledAt->toISOString(),
+            ], 'service_request.rescheduled:'.$change->id);
+            $this->audit->record('service_request.rescheduled', $staff, 'service_request', $locked->id,
+                ['history_id' => $change->id, 'reason' => $reason],
+                ['scheduled_at' => $previous?->toISOString()], ['scheduled_at' => $scheduledAt->toISOString()]);
+
+            return $locked;
+        });
+    }
+
     public function addNote(StaffUser $staff, ServiceRequest $request, string $body): ServiceRequestNote
     {
         return DB::transaction(function () use ($staff, $request, $body): ServiceRequestNote {

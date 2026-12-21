@@ -113,34 +113,44 @@ class RequestInboxTest extends TestCase
             ->assertJsonPath('data.request.closure.merged_into_reference', PropertyRequest::query()->findOrFail($target)->reference);
     }
 
-    public function test_follow_up_sees_and_acts_only_on_requests_assigned_to_them(): void
+    /**
+     * GAP-018 decision (2026-12-21): follow-up reviews new unassigned requests
+     * and works the ones assigned to them; another employee's request stays
+     * invisible, and post-review work needs the assignment.
+     */
+    public function test_follow_up_reviews_new_unassigned_requests_and_works_only_their_own(): void
     {
         $seeker = $this->seeker();
         $id = $this->submitRequest($seeker);
+        $othersId = $this->submitRequest($seeker);
         $followUp = $this->staffWithRole('follow_up');
-
-        $this->signIn($followUp);
-        $this->getJson('/api/v1/admin/requests')->assertOk()->assertJsonCount(0, 'data.items');
-        $this->getJson('/api/v1/admin/requests/'.$id)->assertNotFound();
-        $this->postJson('/api/v1/admin/requests/'.$id.'/accept')->assertNotFound();
-        $this->postJson('/api/v1/admin/requests/'.$id.'/reject', ['reason_code' => 'not_serious'])->assertNotFound();
-        // Assignment needs requests.assign, which follow-up does not hold.
-        $this->postJson('/api/v1/admin/requests/'.$id.'/assign', ['staff_id' => $followUp->id])->assertForbidden();
+        $colleague = $this->staffWithRole('follow_up');
 
         $admin = $this->signInAs('admin');
-        $this->postJson('/api/v1/admin/requests/'.$id.'/assign', ['staff_id' => $followUp->id])->assertOk()
-            ->assertJsonPath('data.request.assigned_staff.id', $followUp->id);
-        $this->assertDatabaseHas('notifications_inbox', ['recipient_type' => 'staff', 'recipient_id' => $followUp->id, 'type' => 'request.assigned']);
-        $this->assertDatabaseHas('audit_logs', ['event_type' => 'property_request.assigned', 'actor_id' => $admin->id, 'target_id' => $id]);
+        $this->postJson('/api/v1/admin/requests/'.$othersId.'/assign', ['staff_id' => $colleague->id])->assertOk();
+        $this->assertDatabaseHas('notifications_inbox', ['recipient_type' => 'staff', 'recipient_id' => $colleague->id, 'type' => 'request.assigned']);
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'property_request.assigned', 'actor_id' => $admin->id, 'target_id' => $othersId]);
         // Repeating the same assignment notifies nobody again.
-        $this->postJson('/api/v1/admin/requests/'.$id.'/assign', ['staff_id' => $followUp->id])->assertOk();
-        $this->assertSame(1, $this->notificationCount($followUp->id, 'request.assigned'));
+        $this->postJson('/api/v1/admin/requests/'.$othersId.'/assign', ['staff_id' => $colleague->id])->assertOk();
+        $this->assertSame(1, $this->notificationCount($colleague->id, 'request.assigned'));
 
         $this->signIn($followUp);
-        $this->getJson('/api/v1/admin/requests')->assertOk()->assertJsonCount(1, 'data.items');
+        // The new unassigned request is in the review queue; the colleague's is not.
+        $this->getJson('/api/v1/admin/requests')->assertOk()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.id', $id);
+        $this->getJson('/api/v1/admin/requests/'.$othersId)->assertNotFound();
+        $this->postJson('/api/v1/admin/requests/'.$othersId.'/accept')->assertNotFound();
+        // Assignment needs requests.assign, which follow-up does not hold.
+        $this->postJson('/api/v1/admin/requests/'.$id.'/assign', ['staff_id' => $followUp->id])->assertForbidden();
+        // Post-review work and the phone reveal need the assignment.
+        $this->postJson('/api/v1/admin/requests/'.$id.'/seeker-phone/reveal', ['purpose' => 'follow up the request'])->assertNotFound();
+
+        // Accepting a new unassigned request makes the reviewer its assignee.
         $this->getJson('/api/v1/admin/requests/'.$id)->assertOk()->assertJsonPath('data.request.id', $id);
         $this->postJson('/api/v1/admin/requests/'.$id.'/accept')->assertOk()
-            ->assertJsonPath('data.request.status', PropertyRequest::STATUS_SEARCHING);
+            ->assertJsonPath('data.request.status', PropertyRequest::STATUS_SEARCHING)
+            ->assertJsonPath('data.request.assigned_staff.id', $followUp->id);
+        $this->getJson('/api/v1/admin/requests/'.$id)->assertOk();
+        $this->assertSame(0, $this->notificationCount($followUp->id, 'request.assigned'));
     }
 
     public function test_only_staff_able_to_work_requests_can_be_assigned(): void
@@ -244,9 +254,10 @@ class RequestInboxTest extends TestCase
         $this->getJson('/api/v1/admin/notifications/counters')->assertOk()
             ->assertJsonPath('data.counters.property_requests_pending_review', 2);
 
+        // Follow-up counts its assigned request plus the new unassigned one it can review.
         $this->signIn($followUp);
         $this->getJson('/api/v1/admin/notifications/counters')->assertOk()
-            ->assertJsonPath('data.counters.property_requests_pending_review', 1)
+            ->assertJsonPath('data.counters.property_requests_pending_review', 2)
             ->assertJsonPath('data.counters.property_requests_new_responses', 0);
 
         $this->signInAs('sales');

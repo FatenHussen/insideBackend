@@ -13,6 +13,7 @@ use Modules\Services\Application\Services\ServiceRequestWorkflow;
 use Modules\Services\Domain\ServiceRequestStatus;
 use Modules\Services\Http\Requests\ServiceRequestAssignRequest;
 use Modules\Services\Http\Requests\ServiceRequestNoteRequest;
+use Modules\Services\Http\Requests\ServiceRequestRescheduleRequest;
 use Modules\Services\Http\Requests\ServiceRequestRevealRequest;
 use Modules\Services\Http\Requests\ServiceRequestStatusRequest;
 use Modules\Services\Http\Resources\ServiceRequestNoteResource;
@@ -97,6 +98,14 @@ final class StaffServiceRequestController extends Controller
         $note = $request->validated('note');
         $changed = $this->workflow->changeStatus($this->staff($request), $serviceRequest, $request->targetStatus(), is_string($note) ? $note : null,
             $request->scheduledAt());
+
+        return ApiResponse::success($request, ['service_request' => $this->present($request, $changed)]);
+    }
+
+    /** Moves the appointment of a scheduled request (business decision 2026-12-21). */
+    public function reschedule(ServiceRequestRescheduleRequest $request, ServiceRequest $serviceRequest): JsonResponse
+    {
+        $changed = $this->workflow->reschedule($this->staff($request), $serviceRequest, $request->scheduledAt(), $request->string('reason')->toString());
 
         return ApiResponse::success($request, ['service_request' => $this->present($request, $changed)]);
     }

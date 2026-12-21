@@ -29,6 +29,12 @@ class ServicesServiceProvider extends ServiceProvider
                 'body_ar' => 'أصبحت حالة طلب الخدمة :reference «:status_ar».',
                 'body_en' => 'Your service request :reference is now ":status_en".',
             ],
+            'service_request.rescheduled' => [
+                'category' => 'operational', 'screen' => 'service_request',
+                'title_ar' => 'تغيّر موعد طلب الخدمة', 'title_en' => 'Service appointment changed',
+                'body_ar' => 'تم تحديد موعد جديد لطلب الخدمة :reference.',
+                'body_en' => 'Your service request :reference has a new appointment.',
+            ],
             'service_request.assigned' => [
                 'category' => 'operational', 'screen' => 'service_request',
                 'title_ar' => 'طلب خدمة مسند إليك', 'title_en' => 'Service request assigned to you',

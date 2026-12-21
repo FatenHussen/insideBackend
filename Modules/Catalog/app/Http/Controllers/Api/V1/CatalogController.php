@@ -12,6 +12,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Modules\Catalog\Http\Resources\CatalogRecordResource;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
@@ -51,7 +52,7 @@ final class CatalogController extends Controller
             $query->where(fn ($names) => $names->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term));
         }
 
-        return ApiResponse::success($request, ['items' => $query->limit(500)->get()]);
+        return ApiResponse::success($request, ['items' => CatalogRecordResource::collection($query->limit(500)->get())->resolve($request)]);
     }
 
     public function formSchema(Request $request, PropertyType $propertyType): JsonResponse
@@ -77,7 +78,11 @@ final class CatalogController extends Controller
             ? $model::query()->orderBy('code')
             : $model::query()->orderBy('display_order')->orderBy('code');
 
-        return ApiResponse::success($request, ['items' => $query->paginate(PageSize::from($request, 50))]);
+        // Same paginator envelope as before; each record in its documented shape.
+        $page = $query->paginate(PageSize::from($request, 50));
+        $page->through(fn (Model $record): array => (new CatalogRecordResource($record))->resolve($request));
+
+        return ApiResponse::success($request, ['items' => $page]);
     }
 
     public function store(Request $request, string $resource): JsonResponse
@@ -90,7 +95,7 @@ final class CatalogController extends Controller
             return $record;
         });
 
-        return ApiResponse::success($request, ['item' => $record], 201);
+        return ApiResponse::success($request, ['item' => (new CatalogRecordResource($record->refresh()))->resolve($request)], 201);
     }
 
     public function update(Request $request, string $resource, string $id): JsonResponse
@@ -110,7 +115,7 @@ final class CatalogController extends Controller
             return $record;
         });
 
-        return ApiResponse::success($request, ['item' => $record]);
+        return ApiResponse::success($request, ['item' => (new CatalogRecordResource($record))->resolve($request)]);
     }
 
     public function mapAttribute(Request $request, PropertyType $propertyType): JsonResponse

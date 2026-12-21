@@ -11,6 +11,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Settings\Http\Resources\ExchangeRateResource;
 use Modules\Settings\Infrastructure\Persistence\Models\ExchangeRate;
 
 final class ExchangeRateController extends Controller
@@ -25,7 +26,11 @@ final class ExchangeRateController extends Controller
             $query->where($column, mb_strtoupper($value));
         }
 
-        return ApiResponse::success($request, ['items' => $query->paginate(PageSize::from($request, 50))]);
+        // Same paginator envelope as before; each rate in its documented shape.
+        $page = $query->paginate(PageSize::from($request, 50));
+        $page->through(fn (ExchangeRate $rate): array => (new ExchangeRateResource($rate))->resolve($request));
+
+        return ApiResponse::success($request, ['items' => $page]);
     }
 
     public function store(Request $request): JsonResponse
@@ -50,6 +55,6 @@ final class ExchangeRateController extends Controller
             return $rate;
         });
 
-        return ApiResponse::success($request, ['exchange_rate' => $rate], 201);
+        return ApiResponse::success($request, ['exchange_rate' => (new ExchangeRateResource($rate->refresh()))->resolve($request)], 201);
     }
 }

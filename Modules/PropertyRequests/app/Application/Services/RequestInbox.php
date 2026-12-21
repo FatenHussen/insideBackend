@@ -40,11 +40,11 @@ final class RequestInbox
      *
      * @throws PropertyRequestException
      */
-    public function accept(StaffUser $staff, PropertyRequest $request, ?CarbonImmutable $now = null): PropertyRequest
+    public function accept(StaffUser $staff, PropertyRequest $request, ?CarbonImmutable $now = null, bool $claimIfUnassigned = false): PropertyRequest
     {
         $now ??= CarbonImmutable::now();
 
-        return DB::transaction(function () use ($staff, $request, $now): PropertyRequest {
+        return DB::transaction(function () use ($staff, $request, $now, $claimIfUnassigned): PropertyRequest {
             $locked = $this->lock($request);
             if ($locked->status !== PropertyRequest::STATUS_PENDING_REVIEW) {
                 throw PropertyRequestException::invalidTransition();
@@ -55,8 +55,17 @@ final class RequestInbox
                 'accepted_at' => $locked->accepted_at ?? $now,
                 'accepted_by' => $locked->accepted_by ?? $staff->id,
             ]);
+            $claimed = $claimIfUnassigned && $locked->assigned_staff_id === null;
+            if ($claimed) {
+                $locked->forceFill(['assigned_staff_id' => $staff->id, 'assigned_at' => $now]);
+            }
             $locked->recordActivity($now);
             $locked->save();
+
+            if ($claimed) {
+                $this->timeline->record($locked, 'request.assigned', PropertyRequestEvent::ACTOR_STAFF, $staff->id,
+                    ['assignee_id' => $staff->id, 'previous_assignee_id' => null, 'claimed_on_accept' => true], null, null, false, $now);
+            }
 
             $event = $this->timeline->record($locked, 'request.accepted', PropertyRequestEvent::ACTOR_STAFF, $staff->id, [],
                 PropertyRequest::STATUS_PENDING_REVIEW, PropertyRequest::STATUS_SEARCHING, true, $now);
