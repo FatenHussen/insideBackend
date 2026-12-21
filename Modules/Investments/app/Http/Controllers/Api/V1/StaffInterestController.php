@@ -3,6 +3,7 @@
 namespace Modules\Investments\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -32,7 +33,7 @@ final class StaffInterestController extends Controller
         ]);
         $page = Interest::query()
             ->when(isset($filters['opportunity_id']), fn ($query) => $query->where('opportunity_id', $filters['opportunity_id']))
-            ->latest('created_at')->orderBy('id')->paginate(25);
+            ->latest('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => StaffInterestResource::collection($page->getCollection())->resolve($request),

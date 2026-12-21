@@ -4,6 +4,7 @@ namespace Modules\Brokerage\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -34,7 +35,7 @@ final class BrokerageTermsController extends Controller
         $versions = BrokerageTermsVersion::query()
             ->withCount('consents')
             ->orderByDesc('version_number')
-            ->paginate(25);
+            ->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, ['items' => BrokerageTermsVersionResource::collection($versions)->toResponse($request)->getData(true)]);
     }
@@ -93,7 +94,7 @@ final class BrokerageTermsController extends Controller
         $consents = BrokerageConsent::query()
             ->where('terms_version_id', $version->id)
             ->orderByDesc('accepted_at')
-            ->paginate(50);
+            ->paginate(PageSize::from($request, 50));
 
         // The register is the authorized staff view, so it carries the
         // accepting user and the recorded acceptance evidence.

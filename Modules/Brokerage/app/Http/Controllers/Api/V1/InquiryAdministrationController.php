@@ -3,6 +3,7 @@
 namespace Modules\Brokerage\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -62,7 +63,7 @@ final class InquiryAdministrationController extends Controller
                 : $query->whereIn('stage', BrokerageInquiry::TERMINAL_STAGES);
         }
 
-        $inquiries = $query->orderByDesc('last_contacted_at')->orderByDesc('id')->paginate(25);
+        $inquiries = $query->orderByDesc('last_contacted_at')->orderByDesc('id')->paginate(PageSize::from($request, 25));
         $inquiries->setCollection($inquiries->getCollection()->map(
             fn (BrokerageInquiry $inquiry): array => (new StaffInquiryResource($inquiry))->resolve($request)
         ));

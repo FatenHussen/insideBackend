@@ -4,6 +4,7 @@ namespace Modules\Moderation\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -59,7 +60,7 @@ final class ReportController extends Controller
         ]);
         $page = ListingReport::query()->where('status', $filters['status'] ?? ListingReport::STATUS_OPEN)
             ->when(isset($filters['listing_id']), fn ($query) => $query->where('listing_id', $filters['listing_id']))
-            ->orderBy('created_at')->orderBy('id')->paginate(25);
+            ->orderBy('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             // Reporter identity stays out of the queue; the reason is what matters.
@@ -105,7 +106,7 @@ final class ReportController extends Controller
     {
         $filters = $request->validate(['status' => ['sometimes', Rule::in([DuplicateCandidate::STATUS_OPEN, DuplicateCandidate::STATUS_CONFIRMED, DuplicateCandidate::STATUS_DISMISSED])]]);
         $page = DuplicateCandidate::query()->where('status', $filters['status'] ?? DuplicateCandidate::STATUS_OPEN)
-            ->orderByDesc('score')->orderBy('id')->paginate(25);
+            ->orderByDesc('score')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (DuplicateCandidate $candidate): array => [

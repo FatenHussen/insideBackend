@@ -3,6 +3,7 @@
 namespace Modules\Investments\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -37,7 +38,7 @@ final class StaffOpportunityController extends Controller
         $page = Opportunity::query()
             ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
             ->when(isset($filters['publisher_type']), fn ($query) => $query->where('publisher_type', $filters['publisher_type']))
-            ->latest('updated_at')->orderBy('id')->paginate(20);
+            ->latest('updated_at')->orderBy('id')->paginate(PageSize::from($request, 20));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (Opportunity $opportunity): array => OpportunityResource::for($opportunity, ProjectResource::AUDIENCE_STAFF)->resolve($request))->values()->all(),

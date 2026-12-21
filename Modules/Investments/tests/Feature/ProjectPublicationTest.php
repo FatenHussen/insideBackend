@@ -220,6 +220,41 @@ class ProjectPublicationTest extends TestCase
         $this->postJson('/api/v1/admin/investments/projects/'.$developerProject.'/publish')->assertConflict();
     }
 
+    public function test_the_team_posts_progress_on_an_inside_project_without_a_review_step(): void
+    {
+        $admin = $this->signInStaff('admin');
+        $id = (string) $this->postJson('/api/v1/admin/investments/projects', $this->projectPayload())->assertCreated()->json('data.project.id');
+        $url = '/api/v1/admin/investments/projects/'.$id.'/progress-updates';
+        $image = fn (): array => [UploadedFile::fake()->image('p.jpg', 800, 600)];
+
+        // Only a published project carries progress.
+        $this->post($url, ['percentage' => 55, 'note' => 'Slabs poured', 'images' => $image()], ['Accept' => 'application/json'])
+            ->assertConflict()->assertJsonPath('error.code', 'PROJECT_NOT_PUBLISHED');
+        $this->post('/api/v1/admin/investments/projects/'.$id.'/media', ['kind' => 'current_state', 'file' => UploadedFile::fake()->image('site.jpg', 800, 600)], ['Accept' => 'application/json'])->assertCreated();
+        $this->postJson('/api/v1/admin/investments/projects/'.$id.'/publish')->assertOk();
+
+        $this->post($url, ['percentage' => 55, 'note' => 'Slabs poured', 'images' => $image()], ['Accept' => 'application/json'])->assertCreated()
+            ->assertJsonPath('data.project.completion_percentage', 55)
+            ->assertJsonPath('data.project.progress_updates.0.status', 'approved');
+        $this->post($url, ['percentage' => 30, 'note' => 'Re-surveyed', 'images' => $image()], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'PROGRESS_DECREASE_NOT_CONFIRMED');
+
+        $this->getJson('/api/v1/public/investments/projects/'.$id)->assertOk()
+            ->assertJsonPath('data.project.completion_percentage', 55)
+            ->assertJsonPath('data.project.timeline.0.note', 'Slabs poured');
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'investment.progress_update_published', 'actor_id' => $admin->id]);
+        $this->assertDatabaseHas('analytics_events', ['event_type' => 'investment.progress_update_approved', 'subject_id' => $id]);
+        $this->assertDatabaseCount('investment_review_tasks', 0);
+
+        [$developer] = $this->developer();
+        $developerProject = $this->publishedProject($developer);
+        $this->signInStaff('admin');
+        $this->post('/api/v1/admin/investments/projects/'.$developerProject.'/progress-updates', ['percentage' => 90, 'note' => 'Not ours', 'images' => $image()], ['Accept' => 'application/json'])
+            ->assertConflict()->assertJsonPath('error.code', 'NOT_AN_INSIDE_DRAFT');
+        $this->signInStaff('reviewer');
+        $this->post($url, ['percentage' => 60, 'note' => 'No grant', 'images' => $image()], ['Accept' => 'application/json'])->assertForbidden();
+    }
+
     private function taskIdFor(string $subjectId, int $submissionVersion): string
     {
         return (string) ReviewTask::query()

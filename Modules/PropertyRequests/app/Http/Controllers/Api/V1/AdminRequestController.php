@@ -3,6 +3,7 @@
 namespace Modules\PropertyRequests\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -76,7 +77,7 @@ final class AdminRequestController extends Controller
             $query->whereNull('assigned_staff_id');
         }
 
-        $page = $query->orderByDesc('created_at')->orderBy('id')->paginate(25);
+        $page = $query->orderByDesc('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => AdminRequestResource::collection($page->getCollection())->resolve($request),
@@ -147,7 +148,7 @@ final class AdminRequestController extends Controller
             ->whereNull('removed_at')
             ->whereHas('listing', fn (Builder $listing) => $listing->publiclyVisible($now))
             ->orderByDesc('score')->orderByDesc('matched_at')->orderBy('id')
-            ->paginate(25);
+            ->paginate(PageSize::from($request, 25));
         $this->labels->prime($page->getCollection()->map(fn (PropertyRequestMatch $match): ?Listing => $match->listing));
 
         return ApiResponse::success($request, [

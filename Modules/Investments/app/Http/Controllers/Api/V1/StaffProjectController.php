@@ -3,12 +3,15 @@
 namespace Modules\Investments\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
+use Modules\Investments\Application\Services\ProgressUpdates;
 use Modules\Investments\Application\Services\ProjectPublishing;
 use Modules\Investments\Domain\Exceptions\InvestmentException;
+use Modules\Investments\Http\Requests\ProgressUpdateRequest;
 use Modules\Investments\Http\Requests\ProjectRequest;
 use Modules\Investments\Http\Resources\ProjectResource;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
@@ -38,7 +41,7 @@ final class StaffProjectController extends Controller
         $page = Project::query()
             ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
             ->when(isset($filters['publisher_type']), fn ($query) => $query->where('publisher_type', $filters['publisher_type']))
-            ->latest('updated_at')->orderBy('id')->paginate(20);
+            ->latest('updated_at')->orderBy('id')->paginate(PageSize::from($request, 20));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (Project $project): array => ProjectResource::for($project, ProjectResource::AUDIENCE_STAFF)->resolve($request))->values()->all(),
@@ -105,6 +108,20 @@ final class StaffProjectController extends Controller
         $this->projects->setUnitAvailability($project, $unit, $data['availability'], $this->staff($request));
 
         return $this->respond($request, $project->refresh());
+    }
+
+    /** FR-ADM-14: progress of a published INSIDE project, posted by the team without a review step. */
+    public function storeProgressUpdate(ProgressUpdateRequest $request, Project $project, ProgressUpdates $progress): JsonResponse
+    {
+        $this->assertInside($project);
+        $data = $request->validated();
+        $files = $request->file('images', []);
+        $images = array_values(is_array($files) ? $files : [$files]);
+
+        $progress->publishAsInside($project, $this->staff($request), (int) $data['percentage'], $data['note'],
+            (bool) ($data['confirm_decrease'] ?? false), $data['decrease_reason'] ?? null, $images);
+
+        return $this->respond($request, $project->refresh(), 201);
     }
 
     public function publish(Request $request, Project $project): JsonResponse

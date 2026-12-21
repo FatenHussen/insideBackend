@@ -150,6 +150,25 @@ class NotificationCenterTest extends TestCase
         $this->assertDatabaseCount('notifications_inbox', 1);
     }
 
+    public function test_an_immediate_send_carries_only_its_own_campaign(): void
+    {
+        User::factory()->create(['marketing_opt_in' => true]);
+        $this->signIn('admin');
+        $content = ['category' => 'operational', 'title_ar' => 'صيانة', 'title_en' => 'Maintenance', 'body_ar' => 'نص', 'body_en' => 'Body', 'audience' => []];
+        $waiting = $this->postJson('/api/v1/admin/campaigns', $content)->json('data.campaign.id');
+        $this->postJson('/api/v1/admin/campaigns/'.$waiting.'/send', ['scheduled_at' => now()->addMinute()->toIso8601String()])->assertOk();
+        $this->travel(2)->minutes();
+
+        // The scheduled campaign is now due, but only the scheduled run sends it.
+        $now = $this->postJson('/api/v1/admin/campaigns', $content)->json('data.campaign.id');
+        $this->postJson('/api/v1/admin/campaigns/'.$now.'/send')->assertOk()->assertJsonPath('data.campaign.status', 'sent');
+        $this->getJson('/api/v1/admin/campaigns/'.$waiting)->assertOk()->assertJsonPath('data.campaign.status', 'scheduled');
+
+        Artisan::call('notifications:dispatch-campaigns');
+        $this->getJson('/api/v1/admin/campaigns/'.$waiting)->assertOk()->assertJsonPath('data.campaign.status', 'sent');
+        $this->assertDatabaseCount('notifications_inbox', 2);
+    }
+
     public function test_staff_counters_aggregate_module_queues(): void
     {
         $this->signIn('reviewer');

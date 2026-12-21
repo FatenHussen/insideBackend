@@ -3,6 +3,7 @@
 namespace Modules\Investments\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -37,7 +38,7 @@ final class StaffReviewController extends Controller
         ]);
         $page = ReviewTask::query()->where('status', $filters['status'] ?? ReviewTask::STATUS_OPEN)
             ->when(isset($filters['subject_type']), fn ($query) => $query->where('subject_type', $filters['subject_type']))
-            ->orderBy('submitted_at')->orderBy('id')->paginate(25);
+            ->orderBy('submitted_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (ReviewTask $task): array => $this->taskSummary($task, $request))->values()->all(),

@@ -4,6 +4,7 @@ namespace Modules\Organizations\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ final class StaffCapabilityController extends Controller
         ]);
         $page = CapabilityRequest::query()->where('status', $filters['status'] ?? CapabilityRequest::STATUS_PENDING)
             ->when(isset($filters['type']), fn ($query) => $query->where('capability_type', $filters['type']))
-            ->oldest('submitted_at')->orderBy('id')->paginate(20);
+            ->oldest('submitted_at')->orderBy('id')->paginate(PageSize::from($request, 20));
         $organizations = Organization::query()->whereIn('id', $page->getCollection()->pluck('organization_id'))->get()->keyBy('id');
 
         return ApiResponse::success($request, [

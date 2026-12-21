@@ -44,6 +44,12 @@ class PackageAdministrationTest extends TestCase
 
         $this->assertDatabaseHas('subscription_package_versions', ['id' => $firstVersionId, 'status' => 'retired']);
         $this->assertDatabaseHas('subscription_package_versions', ['id' => $secondVersionId, 'status' => 'published']);
+
+        $this->getJson('/api/v1/admin/packages/'.$packageId)->assertOk()
+            ->assertJsonPath('data.package.id', $packageId)
+            ->assertJsonPath('data.package.versions.0.id', $secondVersionId)
+            ->assertJsonPath('data.package.versions.1.status', 'retired');
+        $this->getJson('/api/v1/admin/packages/'.fake()->uuid())->assertNotFound();
     }
 
     public function test_published_version_cannot_be_edited_so_prices_and_limits_stay_frozen(): void

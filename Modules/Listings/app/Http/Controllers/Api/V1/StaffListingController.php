@@ -4,6 +4,7 @@ namespace Modules\Listings\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -46,6 +47,7 @@ final class StaffListingController extends Controller
             'organization_id' => ['sometimes', 'uuid'],
             'visibility' => ['sometimes', Rule::in(['public', 'hidden', 'archived'])],
             'reference' => ['sometimes', 'string', 'max:32'],
+            'search' => ['sometimes', 'string', 'min:2', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
@@ -55,6 +57,11 @@ final class StaffListingController extends Controller
                 $query->where($column, $filters[$column]);
             }
         }
+        if (isset($filters['search'])) {
+            $term = '%'.addcslashes($filters['search'], '%_\\').'%';
+            $query->where(fn ($match) => $match->where('reference', 'like', $term)
+                ->orWhere('title_ar', 'like', $term)->orWhere('title_en', 'like', $term));
+        }
         match ($filters['visibility'] ?? null) {
             'public' => $query->publiclyVisible(),
             'hidden' => $query->whereNotNull('hidden_at')->whereNull('archived_at'),
@@ -62,7 +69,7 @@ final class StaffListingController extends Controller
             default => null,
         };
 
-        $page = $query->paginate(25);
+        $page = $query->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => StaffListingResource::collection($page->getCollection())->resolve($request),
@@ -177,7 +184,7 @@ final class StaffListingController extends Controller
         $filters = $request->validate(['status' => ['sometimes', Rule::in([ListingContactTask::STATUS_OPEN, ListingContactTask::STATUS_DONE])]]);
         $page = ListingContactTask::query()->with('listing')
             ->where('status', $filters['status'] ?? ListingContactTask::STATUS_OPEN)
-            ->orderBy('created_at')->orderBy('id')->paginate(25);
+            ->orderBy('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (ListingContactTask $task): array => [

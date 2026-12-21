@@ -4,6 +4,7 @@ namespace Modules\Settings\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -24,7 +25,7 @@ final class ExchangeRateController extends Controller
             $query->where($column, mb_strtoupper($value));
         }
 
-        return ApiResponse::success($request, ['items' => $query->paginate(50)]);
+        return ApiResponse::success($request, ['items' => $query->paginate(PageSize::from($request, 50))]);
     }
 
     public function store(Request $request): JsonResponse

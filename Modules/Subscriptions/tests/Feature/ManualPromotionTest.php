@@ -56,6 +56,9 @@ class ManualPromotionTest extends TestCase
             'reason' => 'Launch campaign for the Damascus pilot',
         ]);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'promotion.activated_manually', 'target_id' => $promotionId]);
+        $this->getJson('/api/v1/admin/promotions/'.$promotionId)->assertOk()
+            ->assertJsonPath('data.promotion.id', $promotionId)
+            ->assertJsonPath('data.promotion.placement', 'home');
     }
 
     public function test_promotion_requires_placement_duration_and_reason_and_rejects_derived_fields(): void

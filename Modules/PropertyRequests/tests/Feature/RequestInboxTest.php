@@ -187,9 +187,16 @@ class RequestInboxTest extends TestCase
         $this->postJson('/api/v1/admin/requests/'.$id.'/notes', ['body' => 'Seeker sounded hesitant on the phone'])->assertCreated()
             ->assertJsonPath('data.event.visible_to_seeker', false);
 
-        $content = (string) $this->getJson('/api/v1/admin/requests/'.$id)->assertOk()->getContent();
+        $detail = $this->getJson('/api/v1/admin/requests/'.$id)->assertOk();
+        $content = (string) $detail->getContent();
         $this->assertStringContainsString('Seeker sounded hesitant on the phone', $content);
         $this->assertStringNotContainsString($seeker->phone, $content);
+        // NFR-PRV-02: the number is shown masked by default, so a nameless seeker is still recognisable.
+        $masked = (string) $detail->json('data.request.seeker.phone_masked');
+        $this->assertStringStartsWith(substr($seeker->phone, 0, 4), $masked);
+        $this->assertStringEndsWith(substr($seeker->phone, -2), $masked);
+        $this->assertStringContainsString('*', $masked);
+        $this->getJson('/api/v1/admin/requests')->assertOk()->assertJsonPath('data.items.0.seeker.phone_masked', $masked);
 
         // UC-38 A1: an assigned follow-up employee reveals the number with an access record.
         $this->postJson('/api/v1/admin/requests/'.$id.'/seeker-phone/reveal', ['purpose' => 'Arrange a viewing'])->assertOk()

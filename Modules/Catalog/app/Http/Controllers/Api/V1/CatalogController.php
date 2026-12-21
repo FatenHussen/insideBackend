@@ -4,6 +4,7 @@ namespace Modules\Catalog\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,7 +77,7 @@ final class CatalogController extends Controller
             ? $model::query()->orderBy('code')
             : $model::query()->orderBy('display_order')->orderBy('code');
 
-        return ApiResponse::success($request, ['items' => $query->paginate(50)]);
+        return ApiResponse::success($request, ['items' => $query->paginate(PageSize::from($request, 50))]);
     }
 
     public function store(Request $request, string $resource): JsonResponse

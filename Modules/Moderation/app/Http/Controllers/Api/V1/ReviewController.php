@@ -5,6 +5,7 @@ namespace Modules\Moderation\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AnalyticsRecorder;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -65,7 +66,7 @@ final class ReviewController extends Controller
         $page = ReviewTask::query()
             ->where('status', $filters['status'] ?? ReviewTask::STATUS_OPEN)
             ->when(isset($filters['queue']), fn ($query) => $query->where('queue', $filters['queue']))
-            ->orderBy('submitted_at')->orderBy('id')->paginate(25);
+            ->orderBy('submitted_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (ReviewTask $task): array => $this->taskSummary($task, $request))->values()->all(),

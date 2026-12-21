@@ -5,6 +5,7 @@ namespace Modules\Subscriptions\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Contracts\NotificationDispatcher;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -96,7 +97,7 @@ final class SubscriptionController extends Controller
             $query->where($column, $value);
         }
 
-        return ApiResponse::success($request, ['items' => SubscriptionResource::collection($query->paginate(25))->toResponse($request)->getData(true)]);
+        return ApiResponse::success($request, ['items' => SubscriptionResource::collection($query->paginate(PageSize::from($request, 25)))->toResponse($request)->getData(true)]);
     }
 
     /**

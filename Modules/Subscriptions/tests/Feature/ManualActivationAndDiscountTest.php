@@ -180,9 +180,13 @@ class ManualActivationAndDiscountTest extends TestCase
         $this->getJson('/api/v1/mobile/subscriptions/discounts')->assertOk()->assertJsonCount(1, 'data.items');
 
         $this->signInAdmin();
+        $this->getJson('/api/v1/admin/discounts/'.$activeId)->assertOk()
+            ->assertJsonPath('data.special_discount.id', $activeId)
+            ->assertJsonPath('data.special_discount.is_redeemable', true);
         $this->postJson('/api/v1/admin/discounts/'.$activeId.'/revoke')->assertOk()
             ->assertJsonPath('data.special_discount.is_redeemable', false);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'special_discount.revoked']);
+        $this->getJson('/api/v1/admin/discounts/'.$activeId)->assertOk()->assertJsonPath('data.special_discount.is_redeemable', false);
 
         $this->actingAsCustomer($owner);
         $this->getJson('/api/v1/mobile/subscriptions/discounts')->assertOk()->assertJsonCount(0, 'data.items');

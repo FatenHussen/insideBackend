@@ -4,6 +4,7 @@ namespace Modules\Subscriptions\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ final class PackageController extends Controller
         $packages = SubscriptionPackage::query()
             ->with(['versions' => fn ($query) => $query->orderByDesc('version_number')])
             ->orderBy('display_order')
-            ->paginate(25);
+            ->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, ['items' => PackageResource::collection($packages)->toResponse($request)->getData(true)]);
     }

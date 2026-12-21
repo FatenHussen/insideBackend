@@ -4,6 +4,7 @@ namespace Modules\Subscriptions\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,7 +79,7 @@ final class SocialPublicationController extends Controller
             ->when(isset($filters['organization_id']), fn ($query) => $query->where('organization_id', $filters['organization_id']))
             ->when(isset($filters['from']), fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($filters['from'])->startOfDay()))
             ->when(isset($filters['to']), fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($filters['to'])->endOfDay()))
-            ->orderBy('created_at')->orderBy('id')->paginate(25);
+            ->orderBy('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (SocialPublicationRequest $item): array => $this->staffPayload($item))->values()->all(),

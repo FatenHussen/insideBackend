@@ -4,6 +4,7 @@ namespace Modules\Notifications\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ final class CampaignController extends Controller
         $filters = $request->validate(['status' => ['sometimes', Rule::in(['draft', 'scheduled', 'sending', 'sent', 'cancelled'])]]);
         $page = NotificationCampaign::query()
             ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
-            ->latest('created_at')->paginate(25);
+            ->latest('created_at')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
             'items' => CampaignResource::collection($page->getCollection())->resolve($request),
@@ -94,7 +95,7 @@ final class CampaignController extends Controller
         ]);
 
         if ($at === null) {
-            $this->campaigns->dispatchDue();
+            $this->campaigns->dispatch($scheduled);
         }
 
         return ApiResponse::success($request, ['campaign' => (new CampaignResource($scheduled->refresh()))->resolve($request)]);

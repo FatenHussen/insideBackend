@@ -80,6 +80,7 @@ Route::prefix('admin/investments')->name('admin.investments.')->middleware(['fea
         Route::delete('{project}/media/{media}', 'removeMedia')->whereUuid('project')->whereUuid('media')->middleware('permission:investments.publish_inside,staff')->name('media.destroy');
         Route::patch('{project}/units/{unit}', 'updateUnit')->whereUuid('project')->whereUuid('unit')->middleware('permission:investments.publish_inside,staff')->name('units.update');
         Route::post('{project}/publish', 'publish')->whereUuid('project')->middleware('permission:investments.publish_inside,staff')->name('publish');
+        Route::post('{project}/progress-updates', 'storeProgressUpdate')->whereUuid('project')->middleware('permission:investments.publish_inside,staff')->name('progress-updates.store');
     });
 
     Route::prefix('opportunities')->name('opportunities.')->controller(StaffOpportunityController::class)->group(function (): void {

@@ -4,11 +4,13 @@ namespace Modules\PropertyRequests\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Http\Resources\StaffCustomerResource;
 use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
 
 /**
  * A request in the dashboard inbox (FR-ADM-02). The seeker is identified by
- * id and display name only: the phone number is released solely through the
+ * id, display name and a masked number (NFR-PRV-02), so a seeker without a
+ * name is still recognisable; the full number is released solely through the
  * logged reveal action (BR-34, UC-38 A1).
  *
  * @mixin PropertyRequest
@@ -28,6 +30,7 @@ final class AdminRequestResource extends JsonResource
             'seeker' => [
                 'id' => $model->seeker_user_id,
                 'display_name' => $model->seeker?->display_name,
+                'phone_masked' => $model->seeker === null ? null : StaffCustomerResource::mask($model->seeker->phone),
             ],
             'criteria' => SeekerRequestResource::criteria($model),
             'rejection' => $model->status === PropertyRequest::STATUS_REJECTED ? [

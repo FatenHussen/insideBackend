@@ -159,6 +159,40 @@ class SubscriptionChangeTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'subscription.downgrade_cancelled']);
     }
 
+    public function test_staff_see_the_subscription_timeline_and_cancel_a_scheduled_downgrade(): void
+    {
+        [$owner, $organization] = $this->officeOnProfessional();
+        $this->travel(5)->minutes();
+        $this->actingAsCustomer($owner);
+        $subscriptionId = $this->postJson('/api/v1/mobile/subscriptions/scheduled-change', ['package_version_id' => $this->versions['basic']])
+            ->assertCreated()->json('data.subscription.id');
+        $path = '/api/v1/admin/subscriptions/'.$subscriptionId;
+
+        $this->signInAdmin();
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.subscription.scheduled_change.name_en', 'Basic')
+            ->assertJsonPath('data.organization.id', $organization->id)
+            ->assertJsonPath('data.events.0.event', 'subscription.downgrade_scheduled')
+            ->assertJsonPath('data.events.0.actor_type', 'customer')
+            ->assertJsonPath('data.events.0.actor_id', $owner->id)
+            ->assertJsonPath('data.events.1.event', 'subscription.activated_manually');
+
+        $this->travel(5)->minutes();
+        $this->deleteJson($path.'/scheduled-change')->assertUnprocessable();
+        $this->deleteJson($path.'/scheduled-change', ['reason' => 'The office asked by phone'])->assertOk()
+            ->assertJsonPath('data.subscription.scheduled_change', null);
+        $this->deleteJson($path.'/scheduled-change', ['reason' => 'Again'])
+            ->assertNotFound()->assertJsonPath('error.code', 'SCHEDULED_CHANGE_NOT_FOUND');
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('data.events.0.event', 'subscription.downgrade_cancelled')
+            ->assertJsonPath('data.events.0.actor_type', 'staff');
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'subscription.downgrade_cancelled', 'actor_type' => (new StaffUser)->getMorphClass()]);
+
+        config(['inside.features.subscription_changes' => false]);
+        $this->deleteJson($path.'/scheduled-change', ['reason' => 'Gate closed'])->assertNotFound();
+        $this->getJson($path)->assertOk();
+    }
+
     public function test_a_downgrade_left_pending_is_not_shown_once_the_package_ends(): void
     {
         [$owner] = $this->officeOnProfessional();

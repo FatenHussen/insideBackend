@@ -81,24 +81,39 @@ final class CampaignService
             ->orderBy('scheduled_at')->get();
 
         foreach ($due as $campaign) {
-            $claimed = DB::transaction(function () use ($campaign, $now): bool {
-                $locked = NotificationCampaign::query()->whereKey($campaign->id)->lockForUpdate()->first();
-                if (! $locked instanceof NotificationCampaign || ! in_array($locked->status, [NotificationCampaign::STATUS_SCHEDULED, NotificationCampaign::STATUS_SENDING], true)) {
-                    return false;
-                }
-                $locked->forceFill(['status' => NotificationCampaign::STATUS_SENDING, 'dispatch_started_at' => $locked->dispatch_started_at ?? $now])->save();
-
-                return true;
-            });
-            if (! $claimed) {
-                continue;
+            if ($this->dispatch($campaign, $now)) {
+                $sent++;
             }
-
-            $this->sendTo($campaign->refresh(), $now);
-            $sent++;
         }
 
         return $sent;
+    }
+
+    /**
+     * Send one campaign now, as the immediate "send" action does: other due
+     * campaigns stay with the scheduled run, so the request only carries the
+     * audience of the campaign it sends. Returns false when the campaign was
+     * no longer waiting to be sent.
+     */
+    public function dispatch(NotificationCampaign $campaign, ?CarbonImmutable $now = null): bool
+    {
+        $now ??= CarbonImmutable::now();
+        $claimed = DB::transaction(function () use ($campaign, $now): bool {
+            $locked = NotificationCampaign::query()->whereKey($campaign->id)->lockForUpdate()->first();
+            if (! $locked instanceof NotificationCampaign || ! in_array($locked->status, [NotificationCampaign::STATUS_SCHEDULED, NotificationCampaign::STATUS_SENDING], true)) {
+                return false;
+            }
+            $locked->forceFill(['status' => NotificationCampaign::STATUS_SENDING, 'dispatch_started_at' => $locked->dispatch_started_at ?? $now])->save();
+
+            return true;
+        });
+        if (! $claimed) {
+            return false;
+        }
+
+        $this->sendTo($campaign->refresh(), $now);
+
+        return true;
     }
 
     /**

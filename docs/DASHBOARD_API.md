@@ -1,6 +1,6 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-14
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-21
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
 
@@ -222,11 +222,11 @@ api.interceptors.response.use(
 
 ## 4. أشكال الترقيم (Pagination)
 
-⚠️ يوجد **أربعة أشكال** مختلفة حالياً. اكتب محوّلاً (adapter) واحداً في الواجهة يوحّدها.
+⚠️ يوجد **أربعة أشكال** مختلفة لجسم القائمة. اكتب محوّلاً (adapter) واحداً في الواجهة يوحّدها.
+
+**حجم الصفحة:** كل قائمة مرقّمة في اللوحة تقبل `?page=` و `?per_page=` (1–100). إن لم تُرسل `per_page` تبقى القائمة على حجمها الافتراضي المذكور في الجداول أدناه. القيمة خارج المدى تُرفض بـ **422** على الحقل `per_page` (الاستثناء: `notifications` حدّها الأقصى 50).
 
 ### الشكل A — `items` + `pagination` (الأكثر شيوعاً)
-
-يُستخدم في: `staff`, `roles`, `customers`, `organizations`, `organizations/verifications`, `promotions`, `service-requests`, `banners`, `notifications` — وكلها تدعم `per_page`.
 
 ```json
 {
@@ -237,20 +237,16 @@ api.interceptors.response.use(
 }
 ```
 
-يدعم `?page=` و `?per_page=` (1–100، الافتراضي 20؛ في `notifications` الحد الأقصى 50).
-
-**نفس الشكل لكن بحجم صفحة ثابت** (`per_page` يُتجاهل، و`page` فقط يعمل):
-
-| الحجم | القوائم |
+| الحجم الافتراضي | القوائم |
 | --- | --- |
-| 25 | `reviews`, `reviews/duplicates`, `reviews/reports`, `listings`, `listings/contact-tasks`, `requests`, `requests/{id}/matches`, `campaigns`, `social-publications`, `investments/reviews`, `investments/interests` |
-| 20 | `organizations/capability-requests`, `investments/projects`, `investments/opportunities` |
+| 20 | `staff`, `roles`, `customers`, `organizations`, `organizations/verifications`, `organizations/capability-requests`, `promotions`, `service-requests`, `banners`, `notifications`, `investments/projects`, `investments/opportunities` |
+| 25 | `reviews`, `reviews/duplicates`, `reviews/reports`, `listings`, `listings/contact-tasks`, `requests`, `requests/{id}/matches`, `campaigns`, `social-publications`, `investments/reviews`, `investments/interests`, `brokerage-terms/consents` |
 
 **قوائم بلا ترقيم** (`data.items[]` كاملة): `permissions`, `reviews/rejection-reasons`, `service-types`, `organizations/document-requirements`, `investments/disclaimers`.
 
 ### الشكل B — `data[]` + `meta.pagination`
 
-يُستخدم في: `audit-logs`, `sensitive-access-logs`.
+يُستخدم في: `audit-logs`, `sensitive-access-logs` (الافتراضي 25).
 
 ```json
 {
@@ -263,11 +259,9 @@ api.interceptors.response.use(
 }
 ```
 
-يدعم `?page=` و `?per_page=` (1–100، الافتراضي 25).
-
 ### الشكل C — Laravel Resource Collection داخل `items`
 
-يُستخدم في: `brokerage-terms` (index), `packages`, `subscriptions`, `discounts`. حجم الصفحة **ثابت 25**، و`per_page` يُتجاهل.
+يُستخدم في: `brokerage-terms` (index), `packages`, `subscriptions`, `discounts` (الافتراضي 25).
 
 ```json
 {
@@ -283,7 +277,7 @@ api.interceptors.response.use(
 
 ### الشكل D — Paginator خام داخل `items`
 
-يُستخدم في: `catalog/{resource}` (حجم 50)، `settings/exchange-rates` (50)، `brokerage-terms/{id}/consents` (50)، `inquiries` (25).
+يُستخدم في: `catalog/{resource}` (الافتراضي 50)، `settings/exchange-rates` (50)، `brokerage-terms/{id}/consents` (50)، `inquiries` (25).
 
 ```json
 {
@@ -1147,6 +1141,12 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 `GET /admin/packages` · **الصلاحية:** `packages.view` · **ترقيم:** الشكل C (25) · مع كل النسخ (الأحدث أولاً)
 
+### 13.1.1 عرض باقة
+
+`GET /admin/packages/{package}` · **الصلاحية:** `packages.view` ← `{ "package": Package }`
+
+الباقة مع **كل** نسخها (الأحدث رقماً أولاً). لشاشة تعديل الباقة وروابطها المباشرة. `404` إن لم توجد.
+
 ### 13.2 إنشاء باقة
 
 `POST /admin/packages` · **الصلاحية:** `packages.manage` · **201** ← `{ "package": Package }`
@@ -1198,18 +1198,26 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 ```json
 {
-  "id": "uuid", "organization_id": "uuid", "package_version_id": "uuid",
+  "id": "uuid", "organization_id": "uuid", "package_version_id": "uuid", "package_id": "uuid",
   "origin": "manual", "status": "active", "grants_entitlement": true,
   "starts_at": "…", "ends_at": "…", "activated_at": "…", "expired_at": null,
+  "price": { "amount": "59.0000", "currency": "USD" },
+  "duration_days": 30, "days_remaining": 12, "period_progress": 0.6,
   "package": { "name_ar": "…", "name_en": "Gold", "version_number": 2 },
   "counters": {
     "listing_limit": 50,
     "featured_credit": { "total": 5, "used": 1, "remaining": 4 },
     "social_publication_quota": { "total": 2, "used": 0, "remaining": 2 }
   },
-  "features": { "verified_badge": true, "search_priority": false }
+  "features": { "verified_badge": true, "search_priority": false },
+  "scheduled_change": null
 }
 ```
+
+- `origin`: `trial` \| `manual`؛ `price` و `duration_days` من لقطة الشروط وقت الاشتراك.
+- `period_progress`: نسبة المنقضي من المدة (0–1)، و `days_remaining` بالأيام مقرّبة للأعلى.
+- `scheduled_change` (D2): تخفيض باقة ينتظر التجديد، أو `null`. يظهر فقط على اشتراك `active`:
+  `{ "id", "kind": "downgrade", "package_version_id", "package_id", "name_ar", "name_en", "listing_limit", "effective_at", "requested_at" }`.
 
 ### 14.1 القائمة
 
@@ -1219,6 +1227,41 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 | --- | --- |
 | `organization_id` | UUID |
 | `status` | `scheduled` \| `active` \| `expired` \| `cancelled` |
+
+### 14.1.1 عرض اشتراك وسجلّه
+
+`GET /admin/subscriptions/{subscription}` · **الصلاحية:** `subscriptions.view`
+
+```json
+{
+  "data": {
+    "subscription": Subscription,
+    "organization": { "id": "uuid", "commercial_name": "مكتب النور", "verification_status": "verified", "account_status": "active" },
+    "events": [
+      { "id": "uuid", "event": "subscription.downgrade_scheduled", "metadata": { "target_package_version_id": "uuid", "effective_at": "…" }, "actor_type": "customer", "actor_id": "uuid", "occurred_at": "…" },
+      { "id": "uuid", "event": "subscription.activated_manually", "metadata": { "duration_days": 30, "reason": "…" }, "actor_type": null, "actor_id": null, "occurred_at": "…" }
+    ]
+  }
+}
+```
+
+- `events` هو السجل الزمني للاشتراك، **الأحدث أولاً**. القيم الممكنة لـ `event`: `subscription.trial_claimed`، `subscription.started_at_launch`، `subscription.activated_manually`، `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled`، `subscription.expired`.
+- `actor_type`: `customer` \| `staff` \| `null` (حدث آلي، أو إجراء موظف مسجَّل في سجل التدقيق باسمه). `metadata` كائن يختلف حسب الحدث؛ اعرضه كتفاصيل إضافية.
+- `organization` قد تكون `null` إن حُذف المكتب.
+
+### 14.1.2 إلغاء تخفيض مجدول (D2 — مغلق افتراضياً)
+
+`DELETE /admin/subscriptions/{subscription}/scheduled-change` · **الصلاحية:** `subscriptions.activate_manually` · خلف البوابة `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` (404 ما دامت مغلقة)
+
+| الحقل | القواعد |
+| --- | --- |
+| `reason` | مطلوب، 3–1000 (يُحفظ في سجل التدقيق) |
+
+**200** ← `{ "subscription": Subscription }` مع `scheduled_change: null`.
+
+- يُسجَّل حدث `subscription.downgrade_cancelled` بـ `actor_type: staff`، وحدث تدقيق بالاسم نفسه مع السبب.
+- **404 `SCHEDULED_CHANGE_NOT_FOUND`** إن لم يكن للاشتراك تخفيض منتظر.
+- لا يُرسل إشعار للمكتب؛ بطاقة الباقة في التطبيق تتوقف عن عرض التخفيض.
 
 ### 14.2 التفعيل اليدوي
 
@@ -1261,6 +1304,10 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 ### 15.1 القائمة
 
 `GET /admin/discounts` · **الصلاحية:** `discounts.view` · **ترقيم:** الشكل C (25) · فلتر `organization_id` (UUID)
+
+### 15.1.1 عرض خصم
+
+`GET /admin/discounts/{discount}` · **الصلاحية:** `discounts.view` ← `{ "special_discount": SpecialDiscount }` · `404` إن لم يوجد.
 
 ### 15.2 إنشاء خصم
 
@@ -1313,6 +1360,10 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 | `placement` | `home` \| `search` |
 | `status` | `scheduled` \| `active` \| `ended` \| `cancelled` |
 | `page`, `per_page` | ≤100 (افتراضي 20) |
+
+### 16.1.1 عرض ترويج
+
+`GET /admin/promotions/{promotion}` · **الصلاحية:** `promotions.view` ← `{ "promotion": Promotion }` · `404` إن لم يوجد.
 
 ### 16.2 تفعيل ترويج
 
@@ -1405,6 +1456,32 @@ GET  /admin/dashboard/capabilities                              Authorization: B
   "user_id": "uuid", "accepted_ip": "203.0.113.5", "accepted_user_agent": "Dart/3.5 …"
 }
 ```
+
+### 17.8 البحث في سجل الموافقات (بالمالك أو بالعقار)
+
+`GET /admin/brokerage-terms/consents` · **الصلاحية:** `brokerage_terms.view` · **ترقيم:** الشكل A (25) · الأحدث موافقةً أولاً
+
+يغطي **كل النسخ** معاً (UC-47 أ1: «يبحث عن مالك أو عقار فيعرض النظام النسخة التي وافق عليها ووقت الموافقة»).
+
+| Query | القواعد |
+| --- | --- |
+| `user_id` | UUID المالك: كل موافقاته عبر النسخ |
+| `listing_id` | UUID العقار: الموافقة (أو الموافقات) التي قُدّمت بها نسخ هذا العقار |
+| `listing_reference` | رقم العقار المرجعي (تطابق تام، ≤32) بدل `listing_id` |
+| `terms_version_id` | UUID نسخة واحدة |
+| `page`, `per_page` | ≤100 (افتراضي 25) |
+
+كل عنصر = عنصر §17.7 مع:
+
+```json
+{
+  "owner": { "id": "uuid", "display_name": "أحمد" , "phone_masked": "+963*******56" },
+  "listings": [{ "id": "uuid", "reference": "LST-2026-000123" }]
+}
+```
+
+- `owner` قد يكون `null` (حساب محذوف)، و `display_name` قد يكون `null` (عميل بلا اسم). الرقم الكامل لا يُرسل هنا؛ اكشفه من صفحة العميل (§10.4) إن لزم.
+- `listings`: العقارات التي قُدّمت إحدى نسخها للمراجعة بهذه الموافقة. الفلاتر تُجمع بـ AND.
 
 ---
 
@@ -1916,7 +1993,7 @@ URL.revokeObjectURL(url);
 
 ### 21.1 قائمة الإعلانات
 
-`GET /admin/listings` · **الصلاحية:** `listings.view` · **ترقيم:** الشكل A بحجم **ثابت 25** (`per_page` غير مدعوم) · **الترتيب:** الأحدث تعديلاً أولاً
+`GET /admin/listings` · **الصلاحية:** `listings.view` · **ترقيم:** الشكل A (25) · **الترتيب:** الأحدث تعديلاً أولاً
 
 | Query | القواعد |
 | --- | --- |
@@ -1926,9 +2003,8 @@ URL.revokeObjectURL(url);
 | `organization_id` | UUID |
 | `visibility` | `public` (ظاهر للعامة الآن) \| `hidden` (مخفي وغير مؤرشف) \| `archived` |
 | `reference` | ≤32، تطابق **تام** (مثل `LST-00412345`) |
-| `page` | ≥1 |
-
-لا يوجد بحث نصي في العنوان أو الوصف.
+| `search` | 2–100، بحث **جزئي** في الرقم المرجعي والعنوانين العربي والإنجليزي (لا يشمل الوصف) |
+| `page`, `per_page` | ≤100 (افتراضي 25) |
 
 ### 21.2 تفاصيل إعلان
 
@@ -2129,7 +2205,7 @@ pending_review ─────────▶ searching ────────
   "id": "uuid",
   "reference": "REQ-261205-7KQ2XM",
   "status": "searching",
-  "seeker": { "id": "uuid", "display_name": "Ahmad" },
+  "seeker": { "id": "uuid", "display_name": "Ahmad", "phone_masked": "+963*******45" },
   "criteria": {
     "purpose_id": "uuid",
     "property_type_id": "uuid",
@@ -3266,7 +3342,7 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 **200** ← `{ "campaign": Campaign }`
 
 - **جدولة:** الحالة `scheduled` حتى يحين الموعد ثم ترسلها المهمة الدورية.
-- **فوري:** يُرسَل داخل نفس الطلب، فتعود الحملة عادة بحالة `sent` مع `sent_at` و `statistics`. (الإرسال الفوري يعالج أيضاً أي حملة أخرى حان موعدها، فقد يطول الطلب مع جمهور كبير.)
+- **فوري:** تُرسَل **هذه الحملة وحدها** داخل نفس الطلب، فتعود عادة بحالة `sent` مع `sent_at` و `statistics`. الحملات المجدولة الأخرى التي حان موعدها تبقى للمهمة الدورية (كل دقيقة). مع جمهور كبير جداً قد يطول الطلب؛ إن انقطع يكمل المُرسِل الدوري من حيث توقف دون تكرار.
 - 409 `CAMPAIGN_NOT_DRAFT` إن لم تكن مسودة (لا يمكن إعادة إرسال حملة).
 
 ### 26.7 إلغاء حملة
@@ -3973,7 +4049,28 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 422 `PROJECT_UNITS_REQUIRED` | لا توجد وحدات |
 | 422 `PROJECT_INCOMPLETE` | لا توجد صورة `current_state` واحدة على الأقل (`details.missing: ["current_state_images"]`) |
 
-> لا يوجد مسار موظف لإضافة **تحديث إنجاز** لمشروع INSIDE؛ تحديثات الإنجاز متاحة للمطوّر من التطبيق فقط.
+### 30.8.1 تحديث إنجاز لمشروع INSIDE منشور
+
+`POST /admin/investments/projects/{project}/progress-updates` · **الصلاحية:** `investments.publish_inside` · **multipart** · **201** ← `{ "project": Project }`
+
+| الحقل | القواعد |
+| --- | --- |
+| `percentage` | مطلوب، 0–100 |
+| `note` | مطلوب، 3–2000 |
+| `images[]` | مطلوب، 1–10 صور `jpg`/`jpeg`/`png`/`webp`، كل صورة ≤8192 KB |
+| `confirm_decrease` | اختياري، `1`/`0`؛ مطلوب `1` إن كانت النسبة أقل من الحالية |
+| `decrease_reason` | 3–1000؛ مطلوب عند الانخفاض |
+| `status` | ممنوع |
+
+- INSIDE هو الناشر، فالتحديث **يُعتمد فوراً** دون طابور مراجعة: يظهر في `timeline` و `progress_updates` بحالة `approved`، وتتغير `completion_percentage` العامة مباشرة.
+- يُسجَّل حدث تدقيق `investment.progress_update_published` باسم الموظف، وحدث مؤشرات `investment.progress_update_approved`.
+
+| خطأ | السبب |
+| --- | --- |
+| 409 `NOT_AN_INSIDE_DRAFT` | المشروع لمطوّر (تحديثاته من التطبيق وتمر بالمراجعة) |
+| 409 `PROJECT_NOT_PUBLISHED` | المشروع غير منشور بعد |
+| 422 `PROGRESS_DECREASE_NOT_CONFIRMED` | انخفاض دون `confirm_decrease=1` و `decrease_reason`؛ `details.current_percentage` |
+| 422 `INVALID_MEDIA` | تعذّر فك إحدى الصور |
 
 ### 30.9 قائمة الفرص
 
@@ -4203,7 +4300,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 403 | لا تملك الصلاحية المطلوبة |
 | 422 `VALIDATION_ERROR` | حقل غير صالح، أو حقل دفع/حقل ممنوع مُرسل |
 
-أحداث التدقيق: `investment.project_draft_created`, `investment.project_draft_updated`, `investment.project_media_added`, `investment.project_media_removed`, `investment.project_published_as_inside`, `investment.opportunity_draft_created`, `investment.opportunity_draft_updated`, `investment.opportunity_file_added`, `investment.opportunity_file_removed`, `investment.opportunity_published_as_inside`, `investment.review_decided`, `investment.interests_exported`, `investment.interest_phone_revealed`, `investment.disclaimer_published`.
+أحداث التدقيق: `investment.project_draft_created`, `investment.project_draft_updated`, `investment.project_media_added`, `investment.project_media_removed`, `investment.project_published_as_inside`, `investment.project_unit_availability_changed`, `investment.progress_update_published`, `investment.opportunity_draft_created`, `investment.opportunity_draft_updated`, `investment.opportunity_file_added`, `investment.opportunity_file_removed`, `investment.opportunity_published_as_inside`, `investment.review_decided`, `investment.interests_exported`, `investment.interest_phone_revealed`, `investment.disclaimer_published`.
 
 ---
 
@@ -4271,7 +4368,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | OTP | `otp.rate_limit_exceeded`, `otp.verification_locked`, `otp.delivery_unavailable` |
 | المكاتب | `organization.registered`, `organization.profile_updated`, `organization.verification_submitted`, `organization.verification_decided`, `organization.document_accessed`, `organization.suspended`, `organization.reactivated` |
 | الكتالوج | `catalog.created`, `catalog.updated`, `catalog.attribute_mapping_changed` |
-| الباقات والاشتراكات | `subscription_package.created`, `subscription_package.updated`, `subscription_package_version.drafted`, `subscription_package_version.updated`, `subscription_package_version.published`, `subscription.trial_claimed`, `subscription.activated_manually` |
+| الباقات والاشتراكات | `subscription_package.created`, `subscription_package.updated`, `subscription_package_version.drafted`, `subscription_package_version.updated`, `subscription_package_version.published`, `subscription.trial_claimed`, `subscription.activated_manually`, `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled` (D2) |
 | الخصومات والترويج | `special_discount.created`, `special_discount.revoked`, `promotion.activated_manually`, `promotion.cancelled` |
 | شروط الوساطة | `brokerage_terms.drafted`, `brokerage_terms.updated`, `brokerage_terms.published`, `brokerage_terms.draft_deleted`, `brokerage_terms.accepted` |
 | الإعدادات | `settings.authentication.updated`, `exchange_rate.created` |
@@ -4285,7 +4382,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | الحملات والمؤشرات | `campaign.created`, `campaign.updated`, `campaign.scheduled`, `campaign.cancelled`, `analytics.exported` |
 | القدرات (D3) | `organization.capability_decided`, `organization.capability_document_accessed`, `organization.document_requirement_created`, `organization.document_requirement_updated` |
 | السوشال (D2) | `social_publication.requested`, `social_publication.scheduled`, `social_publication.published` |
-| الاستثمار (D3) | `investment.project_draft_created`, `investment.project_draft_updated`, `investment.project_media_added`, `investment.project_media_removed`, `investment.project_published_as_inside`, `investment.opportunity_draft_created`, `investment.opportunity_draft_updated`, `investment.opportunity_file_added`, `investment.opportunity_file_removed`, `investment.opportunity_published_as_inside`, `investment.review_decided`, `investment.interests_exported`, `investment.interest_phone_revealed`, `investment.disclaimer_published` |
+| الاستثمار (D3) | `investment.project_draft_created`, `investment.project_draft_updated`, `investment.project_media_added`, `investment.project_media_removed`, `investment.project_published_as_inside`, `investment.project_unit_availability_changed`, `investment.progress_update_published`, `investment.opportunity_draft_created`, `investment.opportunity_draft_updated`, `investment.opportunity_file_added`, `investment.opportunity_file_removed`, `investment.opportunity_published_as_inside`, `investment.review_decided`, `investment.interests_exported`, `investment.interest_phone_revealed`, `investment.disclaimer_published` |
 
 ## ملحق ج: ملاحظات وقيود معروفة
 
@@ -4293,7 +4390,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 
 1. ~~`GET /admin/catalog/attributes` يفشل بـ 500 على MySQL/MariaDB~~ — **أُصلح (2026-12-14):** القائمة تُرتَّب الآن بـ `code`.
 2. ~~هيدرات غير مكشوفة عبر CORS~~ — **أُصلح (2026-12-14):** صارت `Content-Disposition` و `Retry-After` و `X-Export-Row-Count` و `X-Export-Truncated` مكشوفة مع `X-Request-ID` (§2.3).
-3. **أشكال ترقيم غير موحّدة** (§4). كثير من القوائم لها حجم صفحة ثابت (20 أو 25 أو 50) وتتجاهل `per_page`، كما أن الكتالوج وأسعار الصرف وشروط الوساطة لا تقبل فلاتر بحث، وقائمة العقارات لا تقبل بحثاً نصياً (`reference` تطابق تام فقط).
+3. **أشكال ترقيم غير موحّدة** (§4). ~~حجم صفحة ثابت~~ — **أُصلح (2026-12-21):** كل قائمة مرقّمة تقبل `per_page` (1–100) مع حجمها الافتراضي، وقائمة العقارات تقبل بحثاً جزئياً `search` (§21.1)، وسجل الموافقات يُبحث بالمالك أو بالعقار (§17.8). يبقى: أربعة أشكال لجسم القائمة (اكتب adapter واحداً)، والكتالوج وأسعار الصرف وقائمة نسخ الشروط بلا فلاتر بحث.
 4. ~~409 بدون كود تجاري~~ — **أُصلح (2026-12-15):** لم يبقَ أي `abort(409)` عام؛ كل تعارض حالة يحمل كوداً ثابتاً (§3.3).
 5. **مخرجات خام:** الكتالوج وأسعار الصرف وقرار التوثيق تُرجع السجل كما هو من قاعدة البيانات، وليس عبر Resource ثابت. لا تبنِ على حقول غير موثقة أعلاه.
 6. ~~أقسام مخفية عن أصحاب صلاحيات صحيحة~~ — **أُصلح (2026-12-14):** أقسام `requests` و `inquiries` و `service_requests` تظهر الآن بكل صلاحية يقبلها مسار قائمتها (`*.view_all` و `inquiries.assign`). يبقى أن صلاحية «إجراء» وحدها لا تُظهر القسم: `analytics.export` بدون `analytics.view`، و `organizations.capabilities.review` بدون `investments.view`، و `brokerage_reports.view` بدون `inquiries.view`. أعطِ هذه الأدوار صلاحية العرض أيضاً.
@@ -4303,7 +4400,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 10. **أذونات غير متوقعة:** رفض مرشح تكرار (`dismissed`) يتطلب `listings.reject`. وعرض متطلبات المستندات يتطلب `organizations.capabilities.review` بينما تعديلها يتطلب `organizations.manage`.
 11. **المبالغ نصوص:** `deal_value` ومبلغ العمولة يجب إرسالهما كسلاسل JSON (`"1500.00"`). الرقم المجرّد يُرفض بـ 422.
 12. ~~عدّ مزدوج على حدّ الفترة في المؤشرات~~ — **أُصلح (2026-12-14):** كل المؤشرات تستخدم فترة نصف مفتوحة `[from, to)` (§27).
-13. **الحملات (§26):** ~~`statistics.recipients` يشمل مستلمين لم يُسلَّم لهم~~ — **أُصلح (2026-12-15):** صارت الإحصاءات تفصل `delivered` عن `skipped`. يبقى أن الإرسال الفوري يعالج كل الحملات المستحقة داخل الطلب نفسه، فقد ينتهي وقته مع جمهور كبير.
+13. ~~**الحملات (§26):** `statistics.recipients` يشمل مستلمين لم يُسلَّم لهم، والإرسال الفوري يعالج كل الحملات المستحقة~~ — **أُصلح:** الإحصاءات تفصل `delivered` عن `skipped` (2026-12-15)، والإرسال الفوري يرسل حملته وحدها وتبقى المستحقة الأخرى للمهمة الدورية (2026-12-21).
 14. **ملفات محمية:** صور البانرات والعقارات الأصلية ومستندات التوثيق وملفات الاستثمار تتطلب `Authorization`. حمّلها كـ blob ثم `URL.createObjectURL`، ولا تضعها في `<img src>` مباشرة. وفي `multipart` أرسل القيم المنطقية كـ `1`/`0`.
 15. ~~تصدير تسجيلات الاهتمام مقطوع بصمت~~ — **أُصلح (2026-12-14):** التصدير يحمل `X-Export-Row-Count` و `X-Export-Truncated` (§30).
 16. **صلاحيات غير منفصلة:** تصدير التقرير الشهري للوساطة لا يتطلب صلاحية تصدير منفصلة؛ تكفي `brokerage_reports.view`.
@@ -4357,150 +4454,157 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 43 | PATCH | `/catalog/{resource}/{id}` | `catalog.manage` |
 | 44 | PUT | `/catalog/property-types/{id}/attributes` | `catalog.manage` |
 | 45 | GET | `/packages` | `packages.view` |
-| 46 | POST | `/packages` | `packages.manage` |
-| 47 | PATCH | `/packages/{id}` | `packages.manage` |
-| 48 | POST | `/packages/{id}/versions` | `packages.manage` |
-| 49 | PATCH | `/packages/versions/{id}` | `packages.manage` |
-| 50 | POST | `/packages/versions/{id}/publish` | `packages.manage` |
-| 51 | GET | `/subscriptions` | `subscriptions.view` |
-| 52 | POST | `/subscriptions/manual-activation` | `subscriptions.activate_manually` |
-| 53 | GET | `/discounts` | `discounts.view` |
-| 54 | POST | `/discounts` | `discounts.create` |
-| 55 | POST | `/discounts/{id}/revoke` | `discounts.create` |
-| 56 | GET | `/promotions` | `promotions.view` |
-| 57 | POST | `/promotions` | `promotions.activate_manually` |
-| 58 | POST | `/promotions/{id}/cancel` | `promotions.activate_manually` |
-| 59 | GET | `/brokerage-terms` | `brokerage_terms.view` |
-| 60 | POST | `/brokerage-terms` | `brokerage_terms.manage` |
-| 61 | GET | `/brokerage-terms/{id}` | `brokerage_terms.view` |
-| 62 | PATCH | `/brokerage-terms/{id}` | `brokerage_terms.manage` |
-| 63 | DELETE | `/brokerage-terms/{id}` | `brokerage_terms.manage` |
-| 64 | POST | `/brokerage-terms/{id}/publish` | `brokerage_terms.publish` |
-| 65 | GET | `/brokerage-terms/{id}/consents` | `brokerage_terms.view` |
-| 66 | GET | `/settings/authentication` | `settings.view` |
-| 67 | PATCH | `/settings/authentication` | `settings.manage` |
-| 68 | GET | `/settings/exchange-rates` | `exchange_rates.view` |
-| 69 | POST | `/settings/exchange-rates` | `exchange_rates.manage` |
-| 70 | GET | `/audit-logs` | `audit.view` |
-| 71 | GET | `/audit-logs/export` | `audit.view` + `audit.export` |
-| 72 | GET | `/sensitive-access-logs` | `audit.view` |
-| 73 | GET | `/sensitive-access-logs/export` | `audit.view` + `audit.export` |
-| 74 | GET | `/reviews/summary` | `listings.review` |
-| 75 | GET | `/reviews` | `listings.review` |
-| 76 | GET | `/reviews/{id}` | `listings.review` |
-| 77 | POST | `/reviews/{id}/claim` | `listings.review` |
-| 78 | POST | `/reviews/{id}/release` | `listings.review` |
-| 79 | POST | `/reviews/{id}/decision` | `listings.review` + `listings.approve`/`listings.reject` |
-| 80 | GET | `/reviews/duplicates` | `listings.review` |
-| 81 | POST | `/reviews/duplicates/{id}/decision` | `listings.reject` |
-| 82 | GET | `/reviews/reports` | `listing_reports.manage` |
-| 83 | POST | `/reviews/reports/{id}/resolve` | `listing_reports.manage` |
-| 84 | GET | `/reviews/rejection-reasons` | `listings.review` |
-| 85 | POST | `/reviews/rejection-reasons` | `rejection_reasons.manage` |
-| 86 | PATCH | `/reviews/rejection-reasons/{id}` | `rejection_reasons.manage` |
-| 87 | GET | `/listings` | `listings.view` |
-| 88 | GET | `/listings/{id}` | `listings.view` |
-| 89 | GET | `/listings/settings` | `listings.view` |
-| 90 | PUT | `/listings/settings` | `listings.settings.manage` |
-| 91 | GET | `/listings/{id}/images/{image}/original` | `listings.originals.view` |
-| 92 | POST | `/listings/{id}/hide` | `listings.manage` |
-| 93 | POST | `/listings/{id}/unhide` | `listings.manage` |
-| 94 | POST | `/listings/transfer-to-office` | `listings.manage` |
-| 95 | GET | `/listings/contact-tasks` | `listings.follow_up` |
-| 96 | POST | `/listings/contact-tasks/{id}/resolve` | `listings.follow_up` |
-| 97 | GET | `/requests` | `requests.view` \| `requests.view_all` |
-| 98 | GET | `/requests/settings` | `settings.view` |
-| 99 | PUT | `/requests/settings` | `settings.manage` |
-| 100 | GET | `/requests/{id}` | `requests.view` \| `requests.view_all` |
-| 101 | GET | `/requests/{id}/matches` | `requests.view` \| `requests.view_all` |
-| 102 | POST | `/requests/{id}/notes` | `requests.view` \| `requests.view_all` |
-| 103 | POST | `/requests/{id}/accept` | `requests.accept` |
-| 104 | POST | `/requests/{id}/reject` | `requests.reject` |
-| 105 | POST | `/requests/{id}/merge` | `requests.merge` |
-| 106 | POST | `/requests/{id}/assign` | `requests.assign` |
-| 107 | POST | `/requests/{id}/offers` | `offers.send` |
-| 108 | POST | `/requests/{id}/close` | `offers.send` |
-| 109 | POST | `/requests/{id}/seeker-phone/reveal` | `sensitive_data.reveal` |
-| 110 | GET | `/inquiries` | `inquiries.view` \| `.view_all` \| `.assign` |
-| 111 | GET | `/inquiries/{id}` | `inquiries.view` \| `.view_all` \| `.assign` |
-| 112 | POST | `/inquiries/{id}/assign` | `inquiries.assign` |
-| 113 | POST | `/inquiries/{id}/stage` | `inquiries.update` |
-| 114 | POST | `/inquiries/{id}/notes` | `inquiries.update` |
-| 115 | POST | `/inquiries/{id}/deal` | `deals.create` |
-| 116 | POST | `/inquiries/{id}/commission` | `commissions.record` |
-| 117 | POST | `/inquiries/{id}/commission/collect` | `commissions.collect` |
-| 118 | POST | `/inquiries/{id}/seeker/reveal` | `sensitive_data.reveal` |
-| 119 | POST | `/inquiries/{id}/owner/reveal` | `sensitive_data.reveal` |
-| 120 | GET | `/brokerage-reports/monthly` | `brokerage_reports.view` |
-| 121 | GET | `/brokerage-reports/monthly/export` | `brokerage_reports.view` |
-| 122 | GET | `/service-requests` | `service_requests.view` \| `.view_all` |
-| 123 | GET | `/service-requests/{id}` | `service_requests.view` \| `.view_all` |
-| 124 | POST | `/service-requests/{id}/claim` | viewer + `service_requests.update` |
-| 125 | POST | `/service-requests/{id}/assign` | `service_requests.assign` |
-| 126 | POST | `/service-requests/{id}/status` | viewer + `service_requests.update` |
-| 127 | POST | `/service-requests/{id}/notes` | viewer + `service_requests.update` |
-| 128 | POST | `/service-requests/{id}/requester-phone/reveal` | viewer + `sensitive_data.reveal` |
-| 129 | GET | `/service-types` | `service_catalog.manage` \| `service_requests.view*` |
-| 130 | POST | `/service-types` | `service_catalog.manage` |
-| 131 | PATCH | `/service-types/{id}` | `service_catalog.manage` |
-| 132 | DELETE | `/service-types/{id}` | `service_catalog.manage` |
-| 133 | GET | `/banners` | `content.view` |
-| 134 | POST | `/banners` | `content.manage` |
-| 135 | GET | `/banners/{id}` | `content.view` |
-| 136 | GET | `/banners/{id}/image` | `content.view` |
-| 137 | PATCH | `/banners/{id}` | `content.manage` |
-| 138 | POST | `/banners/{id}/image` | `content.manage` |
-| 139 | DELETE | `/banners/{id}` | `content.manage` |
-| 140 | GET | `/campaigns` | `campaigns.view` |
-| 141 | POST | `/campaigns` | `campaigns.manage` |
-| 142 | POST | `/campaigns/preview` | `campaigns.manage` |
-| 143 | GET | `/campaigns/{id}` | `campaigns.view` |
-| 144 | PATCH | `/campaigns/{id}` | `campaigns.manage` |
-| 145 | POST | `/campaigns/{id}/send` | `campaigns.send` |
-| 146 | POST | `/campaigns/{id}/cancel` | `campaigns.manage` |
-| 147 | GET | `/notifications` | مصادَق |
-| 148 | GET | `/notifications/counters` | مصادَق (العدّادات حسب الصلاحية) |
-| 149 | POST | `/notifications/read-all` | مصادَق |
-| 150 | POST | `/notifications/{id}/read` | مصادَق |
-| 151 | GET | `/metrics` | `analytics.view` |
-| 152 | GET | `/metrics/export` | `analytics.export` |
-| 153 | GET | `/organizations/capability-requests` | `organizations.capabilities.review` · D3 |
-| 154 | GET | `/organizations/capability-requests/{id}` | `organizations.capabilities.review` · D3 |
-| 155 | POST | `/organizations/capability-requests/{id}/decision` | `organizations.capabilities.review` · D3 |
-| 156 | GET | `/organizations/capability-documents/{id}` | `organizations.capabilities.review` · D3 |
-| 157 | GET | `/organizations/document-requirements` | `organizations.capabilities.review` · D3 |
-| 158 | POST | `/organizations/document-requirements` | `organizations.manage` · D3 |
-| 159 | PATCH | `/organizations/document-requirements/{id}` | `organizations.manage` · D3 |
-| 160 | GET | `/social-publications` | `social_publications.manage` · D2 |
-| 161 | POST | `/social-publications/{id}/schedule` | `social_publications.manage` · D2 |
-| 162 | POST | `/social-publications/{id}/publish` | `social_publications.manage` · D2 |
-| 163 | GET | `/investments/projects` | `investments.view` · D3 |
-| 164 | POST | `/investments/projects` | `investments.publish_inside` · D3 |
-| 165 | GET | `/investments/projects/{id}` | `investments.view` · D3 |
-| 166 | PATCH | `/investments/projects/{id}` | `investments.publish_inside` · D3 |
-| 167 | POST | `/investments/projects/{id}/media` | `investments.publish_inside` · D3 |
-| 168 | GET | `/investments/projects/{id}/media/{media}` | `investments.view` · D3 |
-| 169 | DELETE | `/investments/projects/{id}/media/{media}` | `investments.publish_inside` · D3 |
-| 170 | PATCH | `/investments/projects/{id}/units/{unit}` | `investments.publish_inside` · D3 |
-| 171 | POST | `/investments/projects/{id}/publish` | `investments.publish_inside` · D3 |
-| 172 | GET | `/investments/opportunities` | `investments.view` · D3 |
-| 173 | POST | `/investments/opportunities` | `investments.publish_inside` · D3 |
-| 174 | GET | `/investments/opportunities/{id}` | `investments.view` · D3 |
-| 175 | PATCH | `/investments/opportunities/{id}` | `investments.publish_inside` · D3 |
-| 176 | POST | `/investments/opportunities/{id}/files` | `investments.publish_inside` · D3 |
-| 177 | GET | `/investments/opportunities/{id}/files/{file}` | `investments.view` · D3 |
-| 178 | DELETE | `/investments/opportunities/{id}/files/{file}` | `investments.publish_inside` · D3 |
-| 179 | POST | `/investments/opportunities/{id}/publish` | `investments.publish_inside` · D3 |
-| 180 | GET | `/investments/reviews` | `investments.review` · D3 |
-| 181 | GET | `/investments/reviews/{id}` | `investments.review` · D3 |
-| 182 | POST | `/investments/reviews/{id}/claim` | `investments.review` · D3 |
-| 183 | POST | `/investments/reviews/{id}/release` | `investments.review` · D3 |
-| 184 | POST | `/investments/reviews/{id}/decision` | `investments.review` · D3 |
-| 185 | GET | `/investments/interests` | `investment_interests.export` · D3 |
-| 186 | GET | `/investments/interests/export` | `investment_interests.export` · D3 |
-| 187 | POST | `/investments/interests/{id}/reveal-phone` | `investment_interests.export` + `sensitive_data.reveal` · D3 |
-| 188 | GET | `/investments/disclaimers` | `investment_disclaimer.manage` · D3 |
-| 189 | POST | `/investments/disclaimers` | `investment_disclaimer.manage` · D3 |
+| 46 | GET | `/packages/{id}` | `packages.view` |
+| 47 | POST | `/packages` | `packages.manage` |
+| 48 | PATCH | `/packages/{id}` | `packages.manage` |
+| 49 | POST | `/packages/{id}/versions` | `packages.manage` |
+| 50 | PATCH | `/packages/versions/{id}` | `packages.manage` |
+| 51 | POST | `/packages/versions/{id}/publish` | `packages.manage` |
+| 52 | GET | `/subscriptions` | `subscriptions.view` |
+| 53 | GET | `/subscriptions/{id}` | `subscriptions.view` |
+| 54 | DELETE | `/subscriptions/{id}/scheduled-change` | `subscriptions.activate_manually` · D2 |
+| 55 | POST | `/subscriptions/manual-activation` | `subscriptions.activate_manually` |
+| 56 | GET | `/discounts` | `discounts.view` |
+| 57 | GET | `/discounts/{id}` | `discounts.view` |
+| 58 | POST | `/discounts` | `discounts.create` |
+| 59 | POST | `/discounts/{id}/revoke` | `discounts.create` |
+| 60 | GET | `/promotions` | `promotions.view` |
+| 61 | GET | `/promotions/{id}` | `promotions.view` |
+| 62 | POST | `/promotions` | `promotions.activate_manually` |
+| 63 | POST | `/promotions/{id}/cancel` | `promotions.activate_manually` |
+| 64 | GET | `/brokerage-terms` | `brokerage_terms.view` |
+| 65 | POST | `/brokerage-terms` | `brokerage_terms.manage` |
+| 66 | GET | `/brokerage-terms/{id}` | `brokerage_terms.view` |
+| 67 | PATCH | `/brokerage-terms/{id}` | `brokerage_terms.manage` |
+| 68 | DELETE | `/brokerage-terms/{id}` | `brokerage_terms.manage` |
+| 69 | POST | `/brokerage-terms/{id}/publish` | `brokerage_terms.publish` |
+| 70 | GET | `/brokerage-terms/{id}/consents` | `brokerage_terms.view` |
+| 71 | GET | `/brokerage-terms/consents` | `brokerage_terms.view` |
+| 72 | GET | `/settings/authentication` | `settings.view` |
+| 73 | PATCH | `/settings/authentication` | `settings.manage` |
+| 74 | GET | `/settings/exchange-rates` | `exchange_rates.view` |
+| 75 | POST | `/settings/exchange-rates` | `exchange_rates.manage` |
+| 76 | GET | `/audit-logs` | `audit.view` |
+| 77 | GET | `/audit-logs/export` | `audit.view` + `audit.export` |
+| 78 | GET | `/sensitive-access-logs` | `audit.view` |
+| 79 | GET | `/sensitive-access-logs/export` | `audit.view` + `audit.export` |
+| 80 | GET | `/reviews/summary` | `listings.review` |
+| 81 | GET | `/reviews` | `listings.review` |
+| 82 | GET | `/reviews/{id}` | `listings.review` |
+| 83 | POST | `/reviews/{id}/claim` | `listings.review` |
+| 84 | POST | `/reviews/{id}/release` | `listings.review` |
+| 85 | POST | `/reviews/{id}/decision` | `listings.review` + `listings.approve`/`listings.reject` |
+| 86 | GET | `/reviews/duplicates` | `listings.review` |
+| 87 | POST | `/reviews/duplicates/{id}/decision` | `listings.reject` |
+| 88 | GET | `/reviews/reports` | `listing_reports.manage` |
+| 89 | POST | `/reviews/reports/{id}/resolve` | `listing_reports.manage` |
+| 90 | GET | `/reviews/rejection-reasons` | `listings.review` |
+| 91 | POST | `/reviews/rejection-reasons` | `rejection_reasons.manage` |
+| 92 | PATCH | `/reviews/rejection-reasons/{id}` | `rejection_reasons.manage` |
+| 93 | GET | `/listings` | `listings.view` |
+| 94 | GET | `/listings/{id}` | `listings.view` |
+| 95 | GET | `/listings/settings` | `listings.view` |
+| 96 | PUT | `/listings/settings` | `listings.settings.manage` |
+| 97 | GET | `/listings/{id}/images/{image}/original` | `listings.originals.view` |
+| 98 | POST | `/listings/{id}/hide` | `listings.manage` |
+| 99 | POST | `/listings/{id}/unhide` | `listings.manage` |
+| 100 | POST | `/listings/transfer-to-office` | `listings.manage` |
+| 101 | GET | `/listings/contact-tasks` | `listings.follow_up` |
+| 102 | POST | `/listings/contact-tasks/{id}/resolve` | `listings.follow_up` |
+| 103 | GET | `/requests` | `requests.view` \| `requests.view_all` |
+| 104 | GET | `/requests/settings` | `settings.view` |
+| 105 | PUT | `/requests/settings` | `settings.manage` |
+| 106 | GET | `/requests/{id}` | `requests.view` \| `requests.view_all` |
+| 107 | GET | `/requests/{id}/matches` | `requests.view` \| `requests.view_all` |
+| 108 | POST | `/requests/{id}/notes` | `requests.view` \| `requests.view_all` |
+| 109 | POST | `/requests/{id}/accept` | `requests.accept` |
+| 110 | POST | `/requests/{id}/reject` | `requests.reject` |
+| 111 | POST | `/requests/{id}/merge` | `requests.merge` |
+| 112 | POST | `/requests/{id}/assign` | `requests.assign` |
+| 113 | POST | `/requests/{id}/offers` | `offers.send` |
+| 114 | POST | `/requests/{id}/close` | `offers.send` |
+| 115 | POST | `/requests/{id}/seeker-phone/reveal` | `sensitive_data.reveal` |
+| 116 | GET | `/inquiries` | `inquiries.view` \| `.view_all` \| `.assign` |
+| 117 | GET | `/inquiries/{id}` | `inquiries.view` \| `.view_all` \| `.assign` |
+| 118 | POST | `/inquiries/{id}/assign` | `inquiries.assign` |
+| 119 | POST | `/inquiries/{id}/stage` | `inquiries.update` |
+| 120 | POST | `/inquiries/{id}/notes` | `inquiries.update` |
+| 121 | POST | `/inquiries/{id}/deal` | `deals.create` |
+| 122 | POST | `/inquiries/{id}/commission` | `commissions.record` |
+| 123 | POST | `/inquiries/{id}/commission/collect` | `commissions.collect` |
+| 124 | POST | `/inquiries/{id}/seeker/reveal` | `sensitive_data.reveal` |
+| 125 | POST | `/inquiries/{id}/owner/reveal` | `sensitive_data.reveal` |
+| 126 | GET | `/brokerage-reports/monthly` | `brokerage_reports.view` |
+| 127 | GET | `/brokerage-reports/monthly/export` | `brokerage_reports.view` |
+| 128 | GET | `/service-requests` | `service_requests.view` \| `.view_all` |
+| 129 | GET | `/service-requests/{id}` | `service_requests.view` \| `.view_all` |
+| 130 | POST | `/service-requests/{id}/claim` | viewer + `service_requests.update` |
+| 131 | POST | `/service-requests/{id}/assign` | `service_requests.assign` |
+| 132 | POST | `/service-requests/{id}/status` | viewer + `service_requests.update` |
+| 133 | POST | `/service-requests/{id}/notes` | viewer + `service_requests.update` |
+| 134 | POST | `/service-requests/{id}/requester-phone/reveal` | viewer + `sensitive_data.reveal` |
+| 135 | GET | `/service-types` | `service_catalog.manage` \| `service_requests.view*` |
+| 136 | POST | `/service-types` | `service_catalog.manage` |
+| 137 | PATCH | `/service-types/{id}` | `service_catalog.manage` |
+| 138 | DELETE | `/service-types/{id}` | `service_catalog.manage` |
+| 139 | GET | `/banners` | `content.view` |
+| 140 | POST | `/banners` | `content.manage` |
+| 141 | GET | `/banners/{id}` | `content.view` |
+| 142 | GET | `/banners/{id}/image` | `content.view` |
+| 143 | PATCH | `/banners/{id}` | `content.manage` |
+| 144 | POST | `/banners/{id}/image` | `content.manage` |
+| 145 | DELETE | `/banners/{id}` | `content.manage` |
+| 146 | GET | `/campaigns` | `campaigns.view` |
+| 147 | POST | `/campaigns` | `campaigns.manage` |
+| 148 | POST | `/campaigns/preview` | `campaigns.manage` |
+| 149 | GET | `/campaigns/{id}` | `campaigns.view` |
+| 150 | PATCH | `/campaigns/{id}` | `campaigns.manage` |
+| 151 | POST | `/campaigns/{id}/send` | `campaigns.send` |
+| 152 | POST | `/campaigns/{id}/cancel` | `campaigns.manage` |
+| 153 | GET | `/notifications` | مصادَق |
+| 154 | GET | `/notifications/counters` | مصادَق (العدّادات حسب الصلاحية) |
+| 155 | POST | `/notifications/read-all` | مصادَق |
+| 156 | POST | `/notifications/{id}/read` | مصادَق |
+| 157 | GET | `/metrics` | `analytics.view` |
+| 158 | GET | `/metrics/export` | `analytics.export` |
+| 159 | GET | `/organizations/capability-requests` | `organizations.capabilities.review` · D3 |
+| 160 | GET | `/organizations/capability-requests/{id}` | `organizations.capabilities.review` · D3 |
+| 161 | POST | `/organizations/capability-requests/{id}/decision` | `organizations.capabilities.review` · D3 |
+| 162 | GET | `/organizations/capability-documents/{id}` | `organizations.capabilities.review` · D3 |
+| 163 | GET | `/organizations/document-requirements` | `organizations.capabilities.review` · D3 |
+| 164 | POST | `/organizations/document-requirements` | `organizations.manage` · D3 |
+| 165 | PATCH | `/organizations/document-requirements/{id}` | `organizations.manage` · D3 |
+| 166 | GET | `/social-publications` | `social_publications.manage` · D2 |
+| 167 | POST | `/social-publications/{id}/schedule` | `social_publications.manage` · D2 |
+| 168 | POST | `/social-publications/{id}/publish` | `social_publications.manage` · D2 |
+| 169 | GET | `/investments/projects` | `investments.view` · D3 |
+| 170 | POST | `/investments/projects` | `investments.publish_inside` · D3 |
+| 171 | GET | `/investments/projects/{id}` | `investments.view` · D3 |
+| 172 | PATCH | `/investments/projects/{id}` | `investments.publish_inside` · D3 |
+| 173 | POST | `/investments/projects/{id}/media` | `investments.publish_inside` · D3 |
+| 174 | GET | `/investments/projects/{id}/media/{media}` | `investments.view` · D3 |
+| 175 | DELETE | `/investments/projects/{id}/media/{media}` | `investments.publish_inside` · D3 |
+| 176 | PATCH | `/investments/projects/{id}/units/{unit}` | `investments.publish_inside` · D3 |
+| 177 | POST | `/investments/projects/{id}/publish` | `investments.publish_inside` · D3 |
+| 178 | POST | `/investments/projects/{id}/progress-updates` | `investments.publish_inside` · D3 |
+| 179 | GET | `/investments/opportunities` | `investments.view` · D3 |
+| 180 | POST | `/investments/opportunities` | `investments.publish_inside` · D3 |
+| 181 | GET | `/investments/opportunities/{id}` | `investments.view` · D3 |
+| 182 | PATCH | `/investments/opportunities/{id}` | `investments.publish_inside` · D3 |
+| 183 | POST | `/investments/opportunities/{id}/files` | `investments.publish_inside` · D3 |
+| 184 | GET | `/investments/opportunities/{id}/files/{file}` | `investments.view` · D3 |
+| 185 | DELETE | `/investments/opportunities/{id}/files/{file}` | `investments.publish_inside` · D3 |
+| 186 | POST | `/investments/opportunities/{id}/publish` | `investments.publish_inside` · D3 |
+| 187 | GET | `/investments/reviews` | `investments.review` · D3 |
+| 188 | GET | `/investments/reviews/{id}` | `investments.review` · D3 |
+| 189 | POST | `/investments/reviews/{id}/claim` | `investments.review` · D3 |
+| 190 | POST | `/investments/reviews/{id}/release` | `investments.review` · D3 |
+| 191 | POST | `/investments/reviews/{id}/decision` | `investments.review` · D3 |
+| 192 | GET | `/investments/interests` | `investment_interests.export` · D3 |
+| 193 | GET | `/investments/interests/export` | `investment_interests.export` · D3 |
+| 194 | POST | `/investments/interests/{id}/reveal-phone` | `investment_interests.export` + `sensitive_data.reveal` · D3 |
+| 195 | GET | `/investments/disclaimers` | `investment_disclaimer.manage` · D3 |
+| 196 | POST | `/investments/disclaimers` | `investment_disclaimer.manage` · D3 |
 
 > **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة.
 
