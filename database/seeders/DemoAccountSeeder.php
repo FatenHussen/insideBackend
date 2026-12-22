@@ -179,8 +179,8 @@ class DemoAccountSeeder extends Seeder
         $office = $this->organization($owner, 'مكتب الشام العقاري (تجريبي)', 'damascus-malki', 'دمشق، المالكي، شارع عبد المنعم رياض');
         $office->forceFill([
             'verification_status' => 'verified', 'verified_at' => now(),
-            'logo_path' => $this->image('logo', 400, 400)->store('organization-logos/'.$office->id, 'public'),
-            'cover_path' => $this->image('cover', 1200, 600)->store('organization-covers/'.$office->id, 'public'),
+            'logo_path' => $this->image('logo', 320, 320)->store('organization-logos/'.$office->id, 'public'),
+            'cover_path' => $this->image('cover', 960, 480)->store('organization-covers/'.$office->id, 'public'),
         ])->save();
         OrganizationCapability::query()->where('organization_id', $office->id)->where('type', OrganizationCapability::TYPE_OFFICE)
             ->update(['status' => OrganizationCapability::STATUS_ACTIVE]);
@@ -276,8 +276,8 @@ class DemoAccountSeeder extends Seeder
                 ['unit_code' => 'C-101', 'details' => 'استوديو', 'rooms' => 1, 'area_sqm' => '45', 'price_amount' => '450000000', 'price_currency' => 'SYP', 'availability' => 'available'],
             ],
         ], Project::PUBLISHER_DEVELOPER, $organization->id, $owner);
-        $projects->addMedia($project, ProjectMedia::KIND_CURRENT_STATE, $this->image('site', 1200, 800), $owner);
-        $projects->addMedia($project, ProjectMedia::KIND_RENDER, $this->image('render', 1200, 800), $owner);
+        $projects->addMedia($project, ProjectMedia::KIND_CURRENT_STATE, $this->image('site', 960, 640), $owner);
+        $projects->addMedia($project, ProjectMedia::KIND_RENDER, $this->image('render', 960, 640), $owner);
         $projects->submit($project, $owner);
         $this->approveInvestment(InvestmentReviewTask::SUBJECT_PROJECT, $project->id);
 
@@ -310,7 +310,7 @@ class DemoAccountSeeder extends Seeder
             'funds_return_on' => now()->addYears(3)->toDateString(),
             'completion_percentage' => 10,
         ], Opportunity::PUBLISHER_COMPANY, $organization->id, $owner);
-        $opportunities->addFile($opportunity, OpportunityFile::KIND_IMAGE, true, $this->image('hotel', 1200, 800), $owner);
+        $opportunities->addFile($opportunity, OpportunityFile::KIND_IMAGE, true, $this->image('hotel', 960, 640), $owner);
         $opportunities->submit($opportunity, $owner);
         $this->approveInvestment(InvestmentReviewTask::SUBJECT_OPPORTUNITY, $opportunity->id);
 
@@ -355,7 +355,7 @@ class DemoAccountSeeder extends Seeder
         $verification->request($owner, $organization, $type);
         $required = DocumentRequirement::query()->where('organization_type', $type)->where('is_active', true)->where('is_required', true)->pluck('code');
         foreach ($required as $documentType) {
-            $verification->uploadDocument($owner, $organization, $type, (string) $documentType, $this->image('document', 900, 1200));
+            $verification->uploadDocument($owner, $organization, $type, (string) $documentType, $this->image('document', 600, 800));
         }
         $request = $verification->submit($owner, $organization, $type);
         $verification->decide($this->reviewer, $request, CapabilityRequest::DECISION_APPROVED, null);
@@ -384,7 +384,7 @@ class DemoAccountSeeder extends Seeder
         }
         $publishing->updateDraft($listing, $publisher, $fields);
         for ($i = 0; $i < $images; $i++) {
-            $publishing->addImage($listing, $publisher, $this->image('listing', 1200, 800));
+            $publishing->addImage($listing, $publisher, $this->image('listing', 960, 640));
         }
         if ($submit) {
             $publishing->submit($listing->refresh(), $publisher, $termsVersionId, '127.0.0.1', 'DemoAccountSeeder');

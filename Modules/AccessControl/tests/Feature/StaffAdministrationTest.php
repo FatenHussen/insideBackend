@@ -332,6 +332,34 @@ class StaffAdministrationTest extends TestCase
         }
     }
 
+    /**
+     * Releases re-run the seed. An administrator's edit of a built-in role
+     * survives it, a permission the release introduces still reaches the role,
+     * and a role nobody edited returns to its defaults.
+     */
+    public function test_reseeding_keeps_dashboard_role_edits_and_still_delivers_new_defaults(): void
+    {
+        $this->signIn($this->administrator());
+        $support = Role::findByName('support', 'staff');
+        $kept = Permission::query()->where('guard_name', 'staff')->whereIn('name', $support->permissions->pluck('name'))
+            ->where('name', '!=', 'sensitive_data.reveal')->pluck('id')->all();
+        $this->putJson("/api/v1/admin/roles/{$support->id}/permissions", [
+            'permission_ids' => $kept, 'reason' => 'Support stops revealing numbers',
+        ])->assertOk();
+        Permission::findByName('social_publications.manage', 'staff')->delete();
+        Role::findByName('sales', 'staff')->revokePermissionTo('discounts.create');
+
+        $this->seed(AccessControlDatabaseSeeder::class);
+
+        $supportGrants = Role::findByName('support', 'staff')->permissions->pluck('name')->all();
+        $this->assertNotContains('sensitive_data.reveal', $supportGrants);
+        $this->assertContains('social_publications.manage', $supportGrants);
+        $this->assertContains('customers.view', $supportGrants);
+        $this->assertContains('discounts.create', Role::findByName('sales', 'staff')->permissions->pluck('name')->all());
+        $this->assertContains('social_publications.manage', Role::findByName('admin', 'staff')->permissions->pluck('name')->all());
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'role.permissions_seeded', 'target_id' => $support->id]);
+    }
+
     public function test_bootstrap_command_rejects_noninteractive_execution_without_creating_credentials(): void
     {
         $this->artisan('inside:staff:create-admin', ['--no-interaction' => true])->assertExitCode(1);

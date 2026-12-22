@@ -200,11 +200,14 @@ php artisan down --retry=60
 git pull
 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan migrate --force
+php artisan db:seed --class="Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder" --force
 php artisan optimize
 php artisan queue:restart
 php artisan up
 ```
 
+- **الصلاحيات في كل رفع:** سطر `db:seed` أعلاه يُنشئ الصلاحيات الجديدة ويمنحها لأدوارها الافتراضية. لا يلغي تعديلاً أجراه المدير على دور مدمج من اللوحة: الدور المعدّل يحتفظ بصلاحياته ويضاف إليه فقط ما استجد في هذه النسخة. الدور الذي لم يُعدَّل يعود إلى الافتراضي. كل تغيير يُسجَّل في التدقيق بالحدث `role.permissions_seeded`.
+- لا تشغّل `php artisan db:seed --force` الكامل عند كل رفع. بذور الكتالوج تعيد الأسماء والترتيب التي عدّلها المدير، وبذرة الخدمات تعيد إنشاء نوع خدمة حذفه المدير. الكامل للتثبيت الأول فقط (§4).
 - لا ترفع نسخة لم تنجح في CI (التنسيق، التحليل الساكن، الاختبارات على SQLite وعلى MySQL 8.4).
 - **التراجع:** خذ نسخة احتياطية من قاعدة البيانات قبل `migrate`. إن فشلت نسخة، أعد الكود السابق واستعد النسخة الاحتياطية. `migrate:rollback` مختبر في CI، لكنه يحذف أعمدة وجداول ببياناتها، فلا تعتمد عليه في الإنتاج بعد دخول بيانات حقيقية.
 - لا تشغّل `migrate:fresh` أو `db:wipe` على قاعدة الإنتاج أبداً.
