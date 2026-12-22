@@ -147,6 +147,13 @@ jobs:
           cp .env.example .env
           php artisan key:generate --ansi
 
+      # The Audit migration protects audit_logs and sensitive_access_logs with
+      # BEFORE UPDATE/DELETE triggers. MySQL 8 enables binary logging by
+      # default, and with it a non-SUPER account cannot create triggers unless
+      # this is set. Production needs the same (see docs/DEPLOYMENT.md).
+      - name: Allow the application account to create the audit triggers
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e "SET GLOBAL log_bin_trust_function_creators = 1;"
+
       - name: Migrate from scratch, then roll back and migrate again
         run: |
           php artisan migrate --force --no-interaction

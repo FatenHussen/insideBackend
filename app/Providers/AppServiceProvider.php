@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Http\TrustedProxies;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
 use Modules\Audit\Application\Services\DatabaseAuditRecorder;
@@ -34,5 +35,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+        TrustedProxies::apply(config('app.trusted_proxies'));
     }
 }

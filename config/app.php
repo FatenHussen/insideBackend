@@ -56,6 +56,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Reverse Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated IPs or CIDR ranges of the proxy or load balancer that
+    | terminates TLS in front of the API, or "*" when the API is reachable
+    | only through that proxy. Its X-Forwarded-* headers are then honoured
+    | for the client address and scheme. Leave empty when PHP is reached
+    | directly. See App\Shared\Http\TrustedProxies.
+    |
+    */
+
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |
