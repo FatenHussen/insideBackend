@@ -31,13 +31,17 @@ final class PromotionController extends Controller
         $filters = $request->validate([
             'target_id' => ['sometimes', 'uuid'],
             'placement' => ['sometimes', Rule::in(SubscriptionPromotion::PLACEMENTS)],
+            // FR-OFC-09: tell manual promotions from those an office paid for.
+            'source' => ['sometimes', Rule::in([SubscriptionPromotion::SOURCE_MANUAL, SubscriptionPromotion::SOURCE_PAID])],
+            'target_type' => ['sometimes', Rule::in(SubscriptionPromotion::TARGETS)],
+            'payment_id' => ['sometimes', 'uuid'],
             'status' => ['sometimes', Rule::in(SubscriptionPromotion::STATUSES)],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
         $query = SubscriptionPromotion::query()->latest('starts_at')->orderByDesc('id');
 
-        foreach (['target_id', 'placement'] as $column) {
+        foreach (['target_id', 'placement', 'source', 'target_type', 'payment_id'] as $column) {
             if (isset($filters[$column])) {
                 $query->where($column, $filters[$column]);
             }

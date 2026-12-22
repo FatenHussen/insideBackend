@@ -5,6 +5,8 @@ namespace Modules\Analytics\Tests\Feature;
 use App\Shared\Contracts\AnalyticsRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
@@ -88,6 +90,36 @@ class MetricsDashboardTest extends TestCase
         $this->signIn('admin');
         $this->get('/api/v1/admin/metrics/export?from=2026-11-01&to=2026-11-30')->assertOk();
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'analytics.exported']);
+    }
+
+    /** D2/D3 indicators appear only while their phase gate is open. */
+    public function test_payment_and_investment_indicators_follow_their_phase_gates(): void
+    {
+        $payer = User::factory()->create();
+        foreach ([['2026-11-20 10:00:00', 'succeeded', 'listing_featuring', '120000.00'], ['2026-11-21 10:00:00', 'succeeded', 'promotion', '250000.50'],
+            ['2026-11-22 10:00:00', 'failed', 'promotion', '99.00'], ['2026-10-01 10:00:00', 'succeeded', 'promotion', '1.00']] as $index => [$paidAt, $status, $purpose, $amount]) {
+            DB::table('payments')->insert([
+                'id' => (string) Str::uuid(), 'reference' => 'PAY-TEST-'.$index, 'payer_user_id' => $payer->id, 'purpose' => $purpose,
+                'subject' => '{}', 'description_ar' => 'دفعة', 'description_en' => 'Payment', 'price_usd' => '10', 'amount_usd' => '10',
+                'exchange_rate' => '12000', 'amount_gateway' => $amount, 'gateway_currency' => 'SYP', 'method' => 'sham_cash',
+                'status' => $status, 'expires_at' => $paidAt, 'paid_at' => $status === 'succeeded' ? $paidAt : null,
+                'created_at' => $paidAt, 'updated_at' => $paidAt,
+            ]);
+        }
+
+        $this->signIn('admin');
+        $this->getJson('/api/v1/admin/metrics?from=2026-11-15&to=2026-11-30')->assertOk()
+            ->assertJsonMissingPath('data.metrics.payments_succeeded')
+            ->assertJsonMissingPath('data.metrics.investment_interests');
+
+        config(['inside.features.payments' => true, 'inside.features.investments' => true]);
+        $this->getJson('/api/v1/admin/metrics?from=2026-11-15&to=2026-11-30')->assertOk()
+            ->assertJsonPath('data.metrics.payments_succeeded', 2)
+            ->assertJsonPath('data.metrics.payments_collected', ['SYP' => '370000.50'])
+            ->assertJsonPath('data.metrics.payments_by_purpose', ['listing_featuring' => 1, 'promotion' => 1])
+            ->assertJsonPath('data.metrics.investment_projects_published', 0)
+            ->assertJsonPath('data.metrics.investment_opportunities_published', 0)
+            ->assertJsonPath('data.metrics.investment_interests', 0);
     }
 
     private function signIn(string $role): void

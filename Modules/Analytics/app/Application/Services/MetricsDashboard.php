@@ -15,6 +15,9 @@ use Modules\Analytics\Infrastructure\Persistence\Models\AnalyticsEvent;
  *
  * Money is summed per currency and never converted (GAP-011).
  *
+ * D2 payment and D3 investment indicators join the report only while their
+ * phase gate is open, so a D1 report keeps its exact set of keys.
+ *
  * @phpstan-type Period array{from: CarbonImmutable, to: CarbonImmutable}
  */
 final class MetricsDashboard
@@ -56,7 +59,7 @@ final class MetricsDashboard
     {
         $firstOffer = $this->dimensionAverage('request.first_offer_sent', 'seconds_since_acceptance', $period);
 
-        return [
+        $metrics = [
             'genuine_requests' => $this->eventCount('request.accepted', $period),
             'requests_submitted' => $this->eventCount('request.submitted', $period),
             'listings_published' => $this->eventCount('listing.published', $period),
@@ -71,6 +74,59 @@ final class MetricsDashboard
             'average_review_seconds' => $this->averageReviewSeconds($period),
             'average_first_offer_seconds' => $firstOffer,
             'service_requests' => $this->eventCount('service_request.created', $period),
+        ];
+        if ((bool) config('inside.features.payments')) {
+            $metrics += $this->paymentMetrics($period);
+        }
+        if ((bool) config('inside.features.investments')) {
+            $metrics += $this->investmentMetrics($period);
+        }
+
+        return $metrics;
+    }
+
+    /**
+     * FR-ADM-13 (D2): payments the gateway confirmed in the period, the money
+     * actually collected per gateway currency, and what was bought.
+     *
+     * @param  Period  $period
+     * @return array{payments_succeeded: int, payments_collected: array<string, string>, payments_by_purpose: array<string, int>}
+     */
+    private function paymentMetrics(array $period): array
+    {
+        $succeeded = $this->inPeriod(DB::table('payments')->where('status', 'succeeded'), 'paid_at', $period)
+            ->get(['amount_gateway', 'gateway_currency', 'purpose']);
+
+        $collected = [];
+        $byPurpose = [];
+        foreach ($succeeded as $payment) {
+            $currency = (string) $payment->gateway_currency;
+            $collected[$currency] = bcadd($collected[$currency] ?? '0', (string) $payment->amount_gateway, 2);
+            $purpose = (string) $payment->purpose;
+            $byPurpose[$purpose] = ($byPurpose[$purpose] ?? 0) + 1;
+        }
+        ksort($byPurpose);
+
+        return [
+            'payments_succeeded' => $succeeded->count(),
+            'payments_collected' => $collected,
+            'payments_by_purpose' => $byPurpose,
+        ];
+    }
+
+    /**
+     * FR-ADM-14 (D3): projects and opportunities published in the period and
+     * the interest registered on opportunities.
+     *
+     * @param  Period  $period
+     * @return array{investment_projects_published: int, investment_opportunities_published: int, investment_interests: int}
+     */
+    private function investmentMetrics(array $period): array
+    {
+        return [
+            'investment_projects_published' => $this->inPeriod(DB::table('investment_projects')->whereNotNull('published_at'), 'published_at', $period)->count(),
+            'investment_opportunities_published' => $this->inPeriod(DB::table('investment_opportunities')->whereNotNull('published_at'), 'published_at', $period)->count(),
+            'investment_interests' => $this->inPeriod(DB::table('investment_interests'), 'created_at', $period)->count(),
         ];
     }
 

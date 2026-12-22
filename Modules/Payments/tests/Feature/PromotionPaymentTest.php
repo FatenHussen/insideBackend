@@ -106,6 +106,16 @@ class PromotionPaymentTest extends TestCase
             ->assertJsonPath('data.items.0.organization.id', $organization->id)
             ->assertJsonPath('data.items.0.promoted', true);
 
+        // The administration tells bought promotions from manual ones.
+        $this->asAdmin();
+        $this->getJson('/api/v1/admin/promotions?source=paid&target_type=organization')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.payment_id', $payment->id)
+            ->assertJsonPath('data.items.0.purchased_by_user_id', $owner->id)
+            ->assertJsonPath('data.items.0.created_by', null);
+        $this->getJson('/api/v1/admin/promotions?payment_id='.$payment->id)->assertOk()->assertJsonPath('data.pagination.total', 1);
+        $this->getJson('/api/v1/admin/promotions?source=manual')->assertOk()->assertJsonPath('data.pagination.total', 0);
+
         // UC-28 ر1: the home placement holds one promotion, so a second office is offered its end.
         [$secondOwner] = $this->subscribedOffice('CR 902');
         $this->asCustomer($secondOwner);
