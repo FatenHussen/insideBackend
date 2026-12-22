@@ -22,8 +22,10 @@ class IdentityServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->commands([ProcessAccountDeletions::class]);
+        /** Email templates such as the staff invitation, referenced as identity::mail.*. */
+        $this->loadViewsFrom(module_path('Identity', 'resources/views'), 'identity');
 
-        // Shared by the staff login and MFA endpoints, per client IP.
+        // Shared by the staff login, MFA and invitation acceptance endpoints, per client IP.
         RateLimiter::for('staff-auth', fn (Request $request): Limit => Limit::perMinute(30)->by('staff-auth:'.$request->ip()));
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {

@@ -25,14 +25,19 @@ class StoreStaffRequest extends FormRequest
         return $this->user('staff')?->can('create', StaffUser::class) === true;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * UC-48: without a password the member is invited by email to set one,
+     * so the email address becomes required.
+     *
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return [
             'username' => ['required', 'string', 'min:3', 'max:100', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('staff_users', 'username')],
             'full_name' => ['required', 'string', 'max:150'],
-            'email' => ['nullable', 'email:rfc', 'max:254', Rule::unique('staff_users', 'email')],
-            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'email' => ['required_without:password', 'nullable', 'email:rfc', 'max:254', Rule::unique('staff_users', 'email')],
+            'password' => ['nullable', 'string', 'max:128', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
             'roles' => ['prohibited'],
             'role_ids' => ['prohibited'],
             'permissions' => ['prohibited'],

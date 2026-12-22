@@ -3,8 +3,9 @@
 namespace Modules\Notifications\Domain\Contracts;
 
 /**
- * Push provider boundary. No official provider credentials exist yet
- * (GAP-008), so the default binding reports that nothing was sent rather than
+ * Push provider boundary. Firebase Cloud Messaging is bound only when
+ * `notifications.push` selects it and its credentials parse (GAP-008);
+ * otherwise the default binding reports that nothing was sent rather than
  * pretending delivery succeeded.
  */
 interface PushGateway

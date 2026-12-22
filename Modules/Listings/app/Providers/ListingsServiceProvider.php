@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Modules\Listings\Console\RunListingLifecycle;
 use Modules\Listings\Infrastructure\Integrations\ArchiveListingsOnDeletion;
+use Modules\Listings\Infrastructure\Integrations\FeaturingPaymentFulfiller;
 use Modules\Listings\Infrastructure\Integrations\ListingOfficeDirectory;
 use Modules\Listings\Infrastructure\Integrations\ListingOwnerAudienceSource;
 use Modules\Listings\Infrastructure\Integrations\ListingWorkloadCounter;
@@ -21,6 +22,7 @@ class ListingsServiceProvider extends ServiceProvider
         $this->app->tag([ListingOwnerAudienceSource::class], 'inside.campaign_audience_sources');
         $this->app->tag([ListingWorkloadCounter::class], 'inside.staff_workload_counters');
         $this->app->tag([ArchiveListingsOnDeletion::class], 'inside.customer_deletion_participants');
+        $this->app->tag([FeaturingPaymentFulfiller::class], 'inside.payment_fulfillers');
     }
 
     public function boot(): void

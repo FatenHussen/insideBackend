@@ -134,7 +134,14 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `CAMPAIGN_NOT_CANCELLABLE` | 409 | Notifications: A campaign that is sending or sent cannot be cancelled. |
 | `CAMPAIGN_NOT_DRAFT` | 409 | Notifications: Only a draft campaign can be edited or sent. |
 | `COMMISSION_ALREADY_COLLECTED` | 409 | Brokerage: This commission is already marked as collected. |
-| `COMMISSION_ALREADY_RECORDED` | 409 | Brokerage: A commission has already been recorded for this deal; corrections are not supported. |
+| `COMMISSION_ALREADY_RECORDED` | 409 | Brokerage: A commission has already been recorded for this deal; correct it through the adjustment instead. |
+| `COMMISSION_BELOW_COLLECTED` | 422 | Brokerage: The corrected amount must be more than zero and not below what has already been collected (`details.collected_amount`). |
+| `COLLECTION_EXCEEDS_BALANCE` | 422 | Brokerage: The collected amount must be more than zero and not exceed the remaining balance (`details.remaining_amount`). |
+| `COLLECTION_ALREADY_REVERSED` | 409 | Brokerage: This collection has already been reversed. |
+| `ACTIVE_SUBSCRIPTION_REQUIRED` | 409 | Subscriptions: Promotion needs an active package for the office. |
+| `PROMOTION_OPTION_UNKNOWN` | 422 | Subscriptions: This promotion placement and duration is not offered. |
+| `PROMOTION_TARGET_NOT_PROMOTABLE` | 409 | Subscriptions: Only the office page or one of its listings visible to the public can be promoted. |
+| `PROMOTION_SLOT_UNAVAILABLE` | 409 | Subscriptions: This placement is full for the chosen dates (`details.earliest_starts_at`, null when nothing fits within a year). |
 | `COMMISSION_NOT_RECORDED` | 409 | Brokerage: No commission has been recorded for this inquiry. |
 | `COMMISSION_REQUIRES_DEAL` | 409 | Brokerage: Record the deal before its commission. |
 | `DEAL_ALREADY_RECORDED` | 409 | Brokerage: A deal has already been recorded for this inquiry. |
@@ -182,6 +189,22 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `STALE_REVISION` | 409 | Listings: The listing changed since this revision was submitted. |
 | `TERMS_VERSION_MISMATCH` | 422 | Listings: Accept the current version of the brokerage terms to submit. |
 | `UNKNOWN_REJECTION_REASON` | 422 | Moderation: Choose an active rejection reason. |
+| `PAYMENT_GATEWAY_UNAVAILABLE` | 503 | Payments: the payment method has no working gateway driver yet (GAP-012); nothing is recorded; `details.method` |
+| `PAYMENT_METHOD_NOT_ENABLED` | 422 | Payments: the payment method is not enabled; `details.method` |
+| `PACKAGE_CHANGE_NOT_PAYABLE` | 422 | Payments: a lower package is scheduled for renewal without payment (BR-30) |
+| `PAYMENT_NOTHING_TO_PAY` | 422 | Payments: the price after discount is zero |
+| `EXCHANGE_RATE_MISSING` | 422 | Payments: no exchange rate converts the price to the gateway currency; `details.from`, `details.to` |
+| `RENEWAL_ALREADY_SCHEDULED` | 409 | Payments / Subscriptions: the next period of the package is already paid |
+| `OFFICE_REQUIRED` | 403 | Payments: only an active, verified office owner can buy a package |
+| `FEATURING_OPTION_UNKNOWN` | 422 | Payments: the featuring duration is not offered; `details.days` |
+| `PAYMENT_ALREADY_PENDING` | 409 | Payments: a checkout for the same purchase is still open; `details.payment_id` |
+| `PAYMENT_NOT_PENDING` | 409 | Payments: cancelling a payment that is no longer waiting for the gateway |
+| `PAYMENT_NOT_FULFILLABLE` | 409 | Payments: retrying the fulfilment of a payment that is not succeeded or already applied |
+| `PAYMENT_CALLBACK_INVALID` | 400 | Payments: a gateway notification that cannot be authenticated |
+| `FEATURING_PAID_NOT_CANCELLABLE` | 409 | Listings: a bought featuring is not refunded, so it cannot be cancelled |
+| `STAFF_INVITATION_INVALID` | 422 | Identity: unknown, used or revoked invitation token, or the account is no longer invited |
+| `STAFF_INVITATION_EXPIRED` | 422 | Identity: the invitation link expired; ask for a new one |
+| `STAFF_INVITATION_NOT_PENDING` | 409 | Identity: resending an invitation to an account that is not invited |
 
 ## React Dashboard connection and CORS
 

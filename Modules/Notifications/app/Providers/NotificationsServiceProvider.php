@@ -4,12 +4,15 @@ namespace Modules\Notifications\Providers;
 
 use App\Shared\Contracts\NotificationDispatcher;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Modules\Notifications\Application\Services\DatabaseNotificationDispatcher;
 use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\Notifications\Console\DispatchDueCampaigns;
 use Modules\Notifications\Domain\Contracts\PushGateway;
 use Modules\Notifications\Infrastructure\Integrations\DeregisterDevicesOnDeletion;
+use Modules\Notifications\Infrastructure\Integrations\FcmCredentials;
+use Modules\Notifications\Infrastructure\Integrations\FcmPushGateway;
 use Modules\Notifications\Infrastructure\Integrations\UnavailablePushGateway;
 
 class NotificationsServiceProvider extends ServiceProvider
@@ -19,7 +22,17 @@ class NotificationsServiceProvider extends ServiceProvider
         $this->app->register(RouteServiceProvider::class);
         $this->app->singleton(NotificationTemplates::class);
         $this->app->bind(NotificationDispatcher::class, DatabaseNotificationDispatcher::class);
-        $this->app->bind(PushGateway::class, UnavailablePushGateway::class);
+
+        /** FCM only when selected and its credentials parse; otherwise nothing pretends to deliver. */
+        $this->app->bind(PushGateway::class, function (Application $app): PushGateway {
+            $credentials = config('notifications.push.driver') === 'fcm'
+                ? FcmCredentials::fromConfiguration((string) config('notifications.push.fcm.credentials'), (string) config('notifications.push.fcm.project_id'))
+                : null;
+
+            return $credentials === null
+                ? new UnavailablePushGateway
+                : $app->make(FcmPushGateway::class, ['credentials' => $credentials]);
+        });
         $this->app->tag([DeregisterDevicesOnDeletion::class], 'inside.customer_deletion_participants');
     }
 

@@ -10,6 +10,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Modules\Brokerage\Domain\Exceptions\InquiryException;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageCommission;
+use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageCommissionAdjustment;
+use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageCommissionCollection;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageDeal;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiryActivity;
@@ -26,8 +28,9 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
  * concurrent or retried requests cannot both apply.
  *
  * Commission is entered manually and collected offline (BR-05); this service
- * never derives an amount from a percentage. Corrections, partial collection
- * and reversals are deliberately absent until a policy exists.
+ * never derives an amount from a percentage. Collections form a ledger of
+ * instalments that can be reversed, and the amount can be corrected, each with
+ * a reason (business decision 2026-12-22).
  */
 final class InquiryFollowUp
 {
@@ -236,43 +239,184 @@ final class InquiryFollowUp
     }
 
     /**
-     * UC-39 step 6: mark the commission collected offline. A repeated call is
-     * rejected and leaves the first collection untouched.
+     * UC-39 step 6: record an offline collection against the commission.
+     *
+     * Without an amount the whole remaining balance is collected, which keeps
+     * the original one-step behaviour. With an amount it is one instalment
+     * (business decision 2026-12-22). A fully collected commission refuses
+     * further collections, and an identical instalment repeated by the same
+     * employee within a minute is treated as a retry, not a second payment.
      */
-    public function collectCommission(StaffUser $actor, BrokerageInquiry $inquiry, string $collectedOn, string $methodNote, ?CarbonImmutable $now = null): BrokerageCommission
+    public function collectCommission(StaffUser $actor, BrokerageInquiry $inquiry, string $collectedOn, string $methodNote, ?CarbonImmutable $now = null, ?string $amount = null): BrokerageCommission
     {
         $now ??= CarbonImmutable::now();
 
-        $commission = DB::transaction(function () use ($actor, $inquiry, $collectedOn, $methodNote, $now): BrokerageCommission {
+        $commission = DB::transaction(function () use ($actor, $inquiry, $collectedOn, $methodNote, $now, $amount): BrokerageCommission {
             $locked = $this->lock($inquiry);
-            $commission = BrokerageCommission::query()->where('inquiry_id', $locked->id)->lockForUpdate()->first();
-            if (! $commission instanceof BrokerageCommission) {
-                throw InquiryException::commissionNotRecorded();
-            }
+            $commission = $this->lockCommission($locked);
             if ($commission->isCollected()) {
                 throw InquiryException::commissionAlreadyCollected();
             }
 
-            $commission->forceFill([
-                'status' => BrokerageCommission::STATUS_COLLECTED,
-                'collected_at' => $collectedOn,
-                'collected_by' => $actor->id,
-                'collection_method_note' => $methodNote,
-                'collection_recorded_at' => $now,
-            ])->save();
+            $remaining = $commission->remainingAmount();
+            $instalment = $amount === null ? $remaining : bcadd($amount, '0', 4);
+            if (bccomp($instalment, '0', 4) <= 0 || bccomp($instalment, $remaining, 4) > 0) {
+                throw InquiryException::collectionExceedsBalance($remaining);
+            }
+
+            $retry = BrokerageCommissionCollection::query()->where('commission_id', $commission->id)
+                ->whereNull('reversed_at')->where('recorded_by', $actor->id)->where('method_note', $methodNote)
+                ->where('recorded_at', '>=', $now->subMinute())->get()
+                ->contains(fn (BrokerageCommissionCollection $previous): bool => bccomp((string) $previous->amount, $instalment, 4) === 0
+                    && $previous->collected_on->toDateString() === $collectedOn);
+            if ($retry) {
+                return $commission;
+            }
+
+            $collection = BrokerageCommissionCollection::query()->create([
+                'commission_id' => $commission->id,
+                'amount' => $instalment,
+                'collected_on' => $collectedOn,
+                'method_note' => $methodNote,
+                'recorded_by' => $actor->id,
+                'recorded_at' => $now,
+            ]);
+
+            $before = $commission->status;
+            $this->applyCollected($commission, bcadd((string) $commission->collected_amount, $instalment, 4), $actor, $collectedOn, $methodNote, $now);
 
             BrokerageInquiryActivity::record($locked, BrokerageInquiryActivity::TYPE_COMMISSION_COLLECTED,
-                BrokerageInquiryActivity::ACTOR_STAFF, $actor->id, ['note' => $methodNote], $now);
+                BrokerageInquiryActivity::ACTOR_STAFF, $actor->id,
+                ['note' => $instalment.' '.$commission->currency.' — '.$methodNote], $now);
             $this->audit->record('commission.collected', $actor, 'brokerage_commission', $commission->id,
-                ['inquiry_id' => $locked->id, 'collected_at' => $collectedOn],
-                ['status' => BrokerageCommission::STATUS_DUE], ['status' => BrokerageCommission::STATUS_COLLECTED]);
+                ['inquiry_id' => $locked->id, 'collected_at' => $collectedOn, 'amount' => $instalment, 'collection_id' => $collection->id],
+                ['status' => $before], ['status' => $commission->status, 'collected_amount' => $commission->collected_amount]);
 
             return $commission;
         });
 
-        $this->analytics->record('commission.collected', 'commission:'.$commission->id, ['currency' => $commission->currency], $commission->id, $now);
+        if ($commission->isCollected()) {
+            $this->analytics->record('commission.collected', 'commission:'.$commission->id, ['currency' => $commission->currency], $commission->id, $now);
+        }
 
         return $commission->refresh();
+    }
+
+    /**
+     * Correct the commission amount with a reason. The new amount cannot fall
+     * below what has already been collected; the status follows the new
+     * balance, and the previous amount is kept in the adjustment history.
+     */
+    public function adjustCommission(StaffUser $actor, BrokerageInquiry $inquiry, string $newAmount, string $reason, ?CarbonImmutable $now = null): BrokerageCommission
+    {
+        $now ??= CarbonImmutable::now();
+
+        $commission = DB::transaction(function () use ($actor, $inquiry, $newAmount, $reason, $now): BrokerageCommission {
+            $locked = $this->lock($inquiry);
+            $commission = $this->lockCommission($locked);
+            $newAmount = bcadd($newAmount, '0', 4);
+            $oldAmount = (string) $commission->amount;
+            if (bccomp($newAmount, '0', 4) <= 0 || bccomp($newAmount, (string) $commission->collected_amount, 4) < 0) {
+                throw InquiryException::adjustmentBelowCollected((string) $commission->collected_amount);
+            }
+            if (bccomp($newAmount, $oldAmount, 4) === 0) {
+                return $commission;
+            }
+
+            BrokerageCommissionAdjustment::query()->create([
+                'commission_id' => $commission->id,
+                'old_amount' => $oldAmount,
+                'new_amount' => $newAmount,
+                'reason' => $reason,
+                'adjusted_by' => $actor->id,
+                'adjusted_at' => $now,
+            ]);
+            $before = $commission->status;
+            $commission->forceFill(['amount' => $newAmount])->save();
+            $this->applyCollected($commission, (string) $commission->collected_amount, $actor, null, null, $now);
+
+            BrokerageInquiryActivity::record($locked, BrokerageInquiryActivity::TYPE_COMMISSION_ADJUSTED,
+                BrokerageInquiryActivity::ACTOR_STAFF, $actor->id,
+                ['note' => $oldAmount.' → '.$newAmount.' '.$commission->currency.' — '.$reason], $now);
+            $this->audit->record('commission.adjusted', $actor, 'brokerage_commission', $commission->id,
+                ['inquiry_id' => $locked->id, 'reason' => $reason],
+                ['amount' => $oldAmount, 'status' => $before], ['amount' => $newAmount, 'status' => $commission->status]);
+
+            return $commission;
+        });
+
+        return $commission->refresh();
+    }
+
+    /**
+     * Reverse one collection with a reason, for example a payment recorded in
+     * error. The row stays in the ledger marked reversed; reversing it twice is
+     * refused.
+     */
+    public function reverseCollection(StaffUser $actor, BrokerageInquiry $inquiry, string $collectionId, string $reason, ?CarbonImmutable $now = null): BrokerageCommission
+    {
+        $now ??= CarbonImmutable::now();
+
+        $commission = DB::transaction(function () use ($actor, $inquiry, $collectionId, $reason, $now): BrokerageCommission {
+            $locked = $this->lock($inquiry);
+            $commission = $this->lockCommission($locked);
+            $collection = BrokerageCommissionCollection::query()->where('commission_id', $commission->id)
+                ->whereKey($collectionId)->lockForUpdate()->firstOrFail();
+            if ($collection->isReversed()) {
+                throw InquiryException::collectionAlreadyReversed();
+            }
+
+            $collection->forceFill(['reversed_at' => $now, 'reversed_by' => $actor->id, 'reversal_reason' => $reason])->save();
+            $before = $commission->status;
+            $this->applyCollected($commission, bcsub((string) $commission->collected_amount, (string) $collection->amount, 4), $actor, null, null, $now);
+
+            BrokerageInquiryActivity::record($locked, BrokerageInquiryActivity::TYPE_COLLECTION_REVERSED,
+                BrokerageInquiryActivity::ACTOR_STAFF, $actor->id,
+                ['note' => $collection->amount.' '.$commission->currency.' — '.$reason], $now);
+            $this->audit->record('commission.collection_reversed', $actor, 'brokerage_commission', $commission->id,
+                ['inquiry_id' => $locked->id, 'collection_id' => $collection->id, 'reason' => $reason],
+                ['status' => $before], ['status' => $commission->status, 'collected_amount' => $commission->collected_amount]);
+
+            return $commission;
+        });
+
+        return $commission->refresh();
+    }
+
+    private function lockCommission(BrokerageInquiry $locked): BrokerageCommission
+    {
+        $commission = BrokerageCommission::query()->where('inquiry_id', $locked->id)->lockForUpdate()->first();
+        if (! $commission instanceof BrokerageCommission) {
+            throw InquiryException::commissionNotRecorded();
+        }
+
+        return $commission;
+    }
+
+    /**
+     * Store the collected total and the status it implies. The legacy
+     * `collected_*` fields describe the moment the commission became fully
+     * collected and are cleared when it no longer is.
+     */
+    private function applyCollected(BrokerageCommission $commission, string $collected, StaffUser $actor, ?string $collectedOn, ?string $methodNote, CarbonImmutable $now): void
+    {
+        $status = BrokerageCommission::statusFor((string) $commission->amount, $collected);
+        $fields = ['collected_amount' => $collected, 'status' => $status];
+
+        if ($status === BrokerageCommission::STATUS_COLLECTED && ! $commission->isCollected()) {
+            $last = BrokerageCommissionCollection::query()->where('commission_id', $commission->id)->whereNull('reversed_at')
+                ->orderByDesc('collected_on')->orderByDesc('recorded_at')->first();
+            $fields += [
+                'collected_at' => $collectedOn ?? $last?->collected_on->toDateString(),
+                'collected_by' => $actor->id,
+                'collection_method_note' => $methodNote ?? $last?->method_note,
+                'collection_recorded_at' => $now,
+            ];
+        } elseif ($status !== BrokerageCommission::STATUS_COLLECTED) {
+            $fields += ['collected_at' => null, 'collected_by' => null, 'collection_method_note' => null, 'collection_recorded_at' => null];
+        }
+
+        $commission->forceFill($fields)->save();
     }
 
     private function lock(BrokerageInquiry $inquiry): BrokerageInquiry

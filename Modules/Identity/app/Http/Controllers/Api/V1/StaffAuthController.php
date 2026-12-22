@@ -9,8 +9,10 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\NewAccessToken;
 use Modules\Identity\Application\Services\StaffAuthentication;
+use Modules\Identity\Application\Services\StaffInvitations;
 use Modules\Identity\Application\Services\StaffTokens;
 use Modules\Identity\Http\Requests\StaffEnrollmentConfirmRequest;
+use Modules\Identity\Http\Requests\StaffInvitationAcceptRequest;
 use Modules\Identity\Http\Requests\StaffLoginRequest;
 use Modules\Identity\Http\Requests\StaffMfaRequest;
 use Modules\Identity\Http\Requests\StaffPasswordChangeRequest;
@@ -19,7 +21,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 
 final class StaffAuthController extends Controller
 {
-    public function __construct(private StaffAuthentication $authentication) {}
+    public function __construct(private StaffAuthentication $authentication, private StaffInvitations $invitations) {}
 
     public function login(StaffLoginRequest $request): JsonResponse
     {
@@ -73,6 +75,18 @@ final class StaffAuthController extends Controller
         $this->authentication->changePassword($this->staff(), $request->string('current_password')->toString(), $request->string('password')->toString());
 
         return $this->respond($request, ['password_changed' => true, 'reauthentication_required' => true]);
+    }
+
+    /** UC-48: sets the first password from an emailed invitation; the member then signs in and enrolls MFA. */
+    public function acceptInvitation(StaffInvitationAcceptRequest $request): JsonResponse
+    {
+        $staff = $this->invitations->accept($request->string('token')->toString(), $request->string('password')->toString());
+
+        return $this->respond($request, [
+            'invitation_accepted' => true,
+            'username' => $staff->username,
+            'mfa_enrollment_required' => $staff->mfa_confirmed_at === null,
+        ]);
     }
 
     private function staff(): StaffUser

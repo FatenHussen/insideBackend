@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $target_type
  * @property string $target_id
  * @property string $placement
- * @property string $source
+ * @property string $source manual (FR-ADM-07) or paid (FR-OFC-09)
+ * @property string|null $payment_id
+ * @property string|null $purchased_by_user_id
  * @property string $reason
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable $ends_at
- * @property string $created_by
+ * @property string|null $created_by staff member for a manual promotion; null when paid
  * @property CarbonImmutable|null $cancelled_at
  * @property string|null $cancelled_by
  * @property string|null $cancellation_reason
@@ -27,6 +29,16 @@ final class SubscriptionPromotion extends Model
     use HasUuids;
 
     public const TARGET_ORGANIZATION = 'organization';
+
+    /** FR-OFC-09 / UC-28: an office may promote one of its own listings. */
+    public const TARGET_LISTING = 'listing';
+
+    /** @var list<string> */
+    public const TARGETS = [self::TARGET_ORGANIZATION, self::TARGET_LISTING];
+
+    public const SOURCE_MANUAL = 'manual';
+
+    public const SOURCE_PAID = 'paid';
 
     /** @var list<string> UC-43 A1: promotion appears on the home page and in search. */
     public const PLACEMENTS = ['home', 'search'];

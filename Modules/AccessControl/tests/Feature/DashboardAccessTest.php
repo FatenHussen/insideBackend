@@ -47,7 +47,7 @@ class DashboardAccessTest extends TestCase
     public function test_administrator_sees_every_dashboard_section_with_all_actions_enabled(): void
     {
         // Every delivery phase open, so every catalog section is reachable.
-        config(['inside.features.social_publication' => true, 'inside.features.investments' => true]);
+        config(['inside.features.social_publication' => true, 'inside.features.payments' => true, 'inside.features.investments' => true]);
         $this->signIn($this->administrator());
 
         $response = $this->getJson('/api/v1/admin/dashboard/capabilities')->assertOk();

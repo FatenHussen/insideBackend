@@ -3,7 +3,9 @@
 namespace Modules\Search\Application\Services;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
@@ -209,7 +211,23 @@ final class ListingSearch
     }
 
     /**
-     * FR-SRCH-03 ordering: featured listings lead, then the requested order,
+     * Listings holding a running promotion (FR-OFC-09 / FR-ADM-07) in a
+     * placement, as a subquery of listing ids.
+     *
+     * @return Closure(QueryBuilder): void
+     */
+    public static function promotedIn(string $placement, CarbonImmutable $at): Closure
+    {
+        return function (QueryBuilder $promotions) use ($placement, $at): void {
+            $promotions->select('target_id')->from('subscription_promotions')
+                ->where('target_type', 'listing')->where('placement', $placement)
+                ->whereNull('cancelled_at')->where('starts_at', '<=', $at)->where('ends_at', '>', $at);
+        };
+    }
+
+    /**
+     * FR-SRCH-03 ordering: a listing promoted to the top of search (FR-OFC-09)
+     * leads, then featured listings, then the requested order,
      * with recency as the default and a stable id tiebreaker so pagination
      * cannot repeat or skip a row.
      *
@@ -217,6 +235,12 @@ final class ListingSearch
      */
     private function applySort(Builder $query, string $sort, CarbonImmutable $at): void
     {
+        // A paid or manual top-of-search promotion leads every ordering.
+        $query->orderByRaw(
+            'case when id in (select target_id from subscription_promotions where target_type = ? and placement = ? and cancelled_at is null and starts_at <= ? and ends_at > ?) then 0 else 1 end',
+            ['listing', 'search', $at, $at],
+        );
+
         // Featured placement is part of the package entitlement, so it leads
         // every ordering rather than being an opt-in sort.
         $query->orderByRaw('case when featured_until is not null and featured_until > ? and (featured_from is null or featured_from <= ?) then 0 else 1 end', [$at, $at]);

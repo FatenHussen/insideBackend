@@ -76,6 +76,9 @@ final class ListingFeaturingService
             if (! $featuring instanceof ListingFeaturing) {
                 throw ListingException::invalidTransition();
             }
+            if ($featuring->payment_id !== null) {
+                throw ListingException::paidFeaturingNotCancellable();
+            }
 
             $beforeStart = $featuring->starts_at->greaterThan($now);
             if ($beforeStart && $featuring->feature_usage_id !== null) {

@@ -78,6 +78,12 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
         return new self('PACKAGE_VERSION_NOT_PUBLISHED', 'Only a published package version can be subscribed to.', 422);
     }
 
+    /** UC-26: the next period of the package is already paid for. */
+    public static function renewalAlreadyScheduled(): self
+    {
+        return new self('RENEWAL_ALREADY_SCHEDULED', 'The next period of this package is already paid.', 409);
+    }
+
     public static function subscriptionNotActive(): self
     {
         return new self('SUBSCRIPTION_NOT_ACTIVE', 'The subscription does not currently grant entitlement.', 409);

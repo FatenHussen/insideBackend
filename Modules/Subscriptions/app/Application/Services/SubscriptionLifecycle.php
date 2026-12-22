@@ -15,6 +15,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionEvent;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionExpiryNotice;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionFeatureUsage;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionScheduledChange;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionTrialEligibility;
 
 /**
@@ -157,6 +158,131 @@ final class SubscriptionLifecycle
     }
 
     /**
+     * UC-26 (D2): a new package bought online starts now for the version's
+     * duration, once the gateway confirmed the payment.
+     *
+     * @throws SubscriptionException
+     */
+    public function activatePaid(string $organizationId, SubscriptionPackageVersion $version, string $paymentId, ?CarbonImmutable $now = null): Subscription
+    {
+        $now ??= CarbonImmutable::now();
+
+        return DB::transaction(function () use ($organizationId, $version, $paymentId, $now): Subscription {
+            $locked = Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail();
+            if ($this->hasLiveSubscription($locked->id)) {
+                throw SubscriptionException::activeSubscriptionExists();
+            }
+
+            $subscription = $this->createSubscription(
+                organizationId: $locked->id,
+                version: $version,
+                origin: Subscription::ORIGIN_PAID,
+                status: Subscription::STATUS_ACTIVE,
+                startsAt: $now,
+                endsAt: $now->addDays($version->duration_days),
+                activatedAt: $now,
+                activationReason: null,
+                activatedBy: null,
+            );
+            $this->recordEvent($subscription, 'subscription.activated_by_payment', ['payment_id' => $paymentId], $now);
+
+            return $subscription;
+        });
+    }
+
+    /**
+     * UC-26 (D2): a paid renewal is the next period, starting when the current
+     * one ends (or now if it already ended). Renewing into the package of a
+     * pending downgrade applies that downgrade; renewing into any other
+     * package replaces it.
+     *
+     * @throws SubscriptionException
+     */
+    public function renewPaid(Subscription $current, SubscriptionPackageVersion $version, string $paymentId, ?CarbonImmutable $now = null): Subscription
+    {
+        $now ??= CarbonImmutable::now();
+
+        return DB::transaction(function () use ($current, $version, $paymentId, $now): Subscription {
+            $locked = Organization::query()->whereKey($current->organization_id)->lockForUpdate()->firstOrFail();
+            if (Subscription::query()->where('organization_id', $locked->id)->where('status', Subscription::STATUS_SCHEDULED)->exists()) {
+                throw SubscriptionException::renewalAlreadyScheduled();
+            }
+
+            $startsAt = $current->ends_at !== null && $current->ends_at->greaterThan($now) ? $current->ends_at : $now;
+            $startsNow = ! $startsAt->greaterThan($now);
+            $renewal = $this->createSubscription(
+                organizationId: $locked->id,
+                version: $version,
+                origin: Subscription::ORIGIN_PAID,
+                status: $startsNow ? Subscription::STATUS_ACTIVE : Subscription::STATUS_SCHEDULED,
+                startsAt: $startsAt,
+                endsAt: $startsAt->addDays($version->duration_days),
+                activatedAt: $startsNow ? $now : null,
+                activationReason: null,
+                activatedBy: null,
+            );
+            $this->recordEvent($renewal, 'subscription.renewed_by_payment', ['payment_id' => $paymentId, 'previous_subscription_id' => $current->id], $now);
+
+            $pending = SubscriptionScheduledChange::query()->where('subscription_id', $current->id)
+                ->where('status', SubscriptionScheduledChange::STATUS_PENDING)->lockForUpdate()->get();
+            foreach ($pending as $change) {
+                $applied = $change->target_package_version_id === $version->id;
+                $change->forceFill($applied
+                    ? ['status' => SubscriptionScheduledChange::STATUS_APPLIED, 'applied_at' => $now]
+                    : ['status' => SubscriptionScheduledChange::STATUS_CANCELLED, 'cancelled_at' => $now])->save();
+                $this->recordEvent($current, $applied ? 'subscription.downgrade_applied' : 'subscription.downgrade_cancelled', [
+                    'scheduled_change_id' => $change->id, 'renewal_subscription_id' => $renewal->id,
+                ], $now);
+            }
+
+            return $renewal;
+        });
+    }
+
+    /**
+     * BR-30 / UC-26 A1 (D2): a paid upgrade applies at once to the running
+     * subscription. Its period stays; the entitlements become the higher
+     * package's, and what was already used still counts. A pending downgrade
+     * no longer makes sense and is cancelled.
+     *
+     * @throws SubscriptionException
+     */
+    public function upgradePaid(Subscription $current, SubscriptionPackageVersion $version, string $paymentId, ?CarbonImmutable $now = null): Subscription
+    {
+        $now ??= CarbonImmutable::now();
+
+        return DB::transaction(function () use ($current, $version, $paymentId, $now): Subscription {
+            $locked = Subscription::query()->whereKey($current->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Subscription::STATUS_ACTIVE || ! $locked->grantsEntitlement($now)) {
+                throw SubscriptionException::subscriptionNotActive();
+            }
+
+            $from = $locked->package_version_id;
+            $locked->forceFill([
+                'package_version_id' => $version->id,
+                'package_snapshot' => $version->entitlementSnapshot(),
+                'listing_limit' => $version->listing_limit,
+                'featured_credit' => $version->featured_credit,
+                'social_publication_quota' => $version->social_publication_quota,
+                'includes_verified_badge' => $version->includes_verified_badge,
+                'includes_search_priority' => $version->includes_search_priority,
+            ])->save();
+            $this->recordEvent($locked, 'subscription.upgraded_by_payment', [
+                'payment_id' => $paymentId, 'from_package_version_id' => $from, 'to_package_version_id' => $version->id,
+            ], $now);
+
+            $pending = SubscriptionScheduledChange::query()->where('subscription_id', $locked->id)
+                ->where('status', SubscriptionScheduledChange::STATUS_PENDING)->lockForUpdate()->get();
+            foreach ($pending as $change) {
+                $change->forceFill(['status' => SubscriptionScheduledChange::STATUS_CANCELLED, 'cancelled_at' => $now])->save();
+                $this->recordEvent($locked, 'subscription.downgrade_cancelled', ['scheduled_change_id' => $change->id, 'reason' => 'upgraded'], $now);
+            }
+
+            return $locked;
+        });
+    }
+
+    /**
      * Consume featured-listing credit or social publication quota. The
      * idempotency key makes a retry return the existing usage rather than
      * deducting a second unit.
@@ -250,8 +376,9 @@ final class SubscriptionLifecycle
     }
 
     /**
-     * Start scheduled prelaunch subscriptions whose launch day has arrived
-     * (BR-14). Processing is idempotent: an already-started subscription is not
+     * Start scheduled subscriptions whose start has arrived: prelaunch trials
+     * on launch day (BR-14) and paid renewals when the previous period ends.
+     * Processing is idempotent: an already-started subscription is not
      * matched again.
      *
      * @return int Number of subscriptions started.
@@ -273,7 +400,7 @@ final class SubscriptionLifecycle
                         return false;
                     }
                     $locked->forceFill(['status' => Subscription::STATUS_ACTIVE, 'activated_at' => $now])->save();
-                    $this->recordEvent($locked, 'subscription.started_at_launch', [], $now);
+                    $this->recordEvent($locked, $locked->origin === Subscription::ORIGIN_PAID ? 'subscription.started' : 'subscription.started_at_launch', [], $now);
 
                     return true;
                 });

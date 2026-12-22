@@ -133,10 +133,13 @@ final class MetricsDashboard
          * The collection date has no time: a day is counted where its midnight
          * falls, so a period ending at midnight leaves that day to the next one.
          */
-        DB::table('brokerage_commissions')->where('status', 'collected')
-            ->where('collected_at', '>=', $this->firstMidnightFrom($period['from'])->toDateString())
-            ->where('collected_at', '<', $this->firstMidnightFrom($period['to'])->toDateString())
-            ->get(['amount', 'currency'])
+        // Every collected instalment that is not reversed, in the commission currency.
+        DB::table('brokerage_commission_collections as collection')
+            ->join('brokerage_commissions as commission', 'commission.id', '=', 'collection.commission_id')
+            ->whereNull('collection.reversed_at')
+            ->where('collection.collected_on', '>=', $this->firstMidnightFrom($period['from'])->toDateString())
+            ->where('collection.collected_on', '<', $this->firstMidnightFrom($period['to'])->toDateString())
+            ->get(['collection.amount', 'commission.currency'])
             ->each(function (object $row) use (&$totals): void {
                 $currency = (string) $row->currency;
                 $totals[$currency] = bcadd($totals[$currency] ?? '0', (string) $row->amount, 4);

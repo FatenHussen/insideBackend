@@ -2,8 +2,10 @@
 
 namespace Modules\Search\Http\Resources;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
@@ -82,6 +84,8 @@ final class PublicListingResource extends JsonResource
             ],
             'specifications' => $this->whenLoaded('attributeValues', fn (): array => $this->specifications($listing)),
             'is_featured' => $listing->isFeatured(),
+            // FR-OFC-09 AC-2: a listing in a running promotion carries the «مروّج» tag.
+            'is_promoted' => self::promoted($listing->id),
             'published_at' => $listing->published_at?->toISOString(),
             'publisher' => $this->publisher($listing),
             // FR-SRCH-08: a stable public link that opens the app or the web.
@@ -121,6 +125,26 @@ final class PublicListingResource extends JsonResource
                 : null,
             'location' => self::location($listing),
         ];
+    }
+
+    /**
+     * Whether the listing holds a running promotion in any placement. The
+     * promoted ids are read once per request.
+     */
+    public static function promoted(string $listingId): bool
+    {
+        $request = request();
+        /** @var array<string, true>|null $promoted */
+        $promoted = $request->attributes->get('inside.promoted_listings');
+        if ($promoted === null) {
+            $now = CarbonImmutable::now();
+            $promoted = DB::table('subscription_promotions')->where('target_type', 'listing')
+                ->whereNull('cancelled_at')->where('starts_at', '<=', $now)->where('ends_at', '>', $now)
+                ->pluck('target_id')->mapWithKeys(fn (mixed $id): array => [(string) $id => true])->all();
+            $request->attributes->set('inside.promoted_listings', $promoted);
+        }
+
+        return isset($promoted[$listingId]);
     }
 
     /**

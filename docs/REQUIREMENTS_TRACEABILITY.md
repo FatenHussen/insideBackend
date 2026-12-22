@@ -2,7 +2,7 @@
 
 Reviewed source baseline: INS-SRS-001 v1.0, INS-UCS-002 v1.0 and INS-ROL-101–107 v1.0 (November 2026), plus the engineering specification §21. See [REQUIREMENTS_GAPS.md](REQUIREMENTS_GAPS.md) for source paths, approval status and remaining issues.
 
-**Implementation state (2026-12-22):** every D1 functional requirement is implemented and has executable test evidence. D2 social publication and package changes, and all of D3 investments, are built behind closed phase gates. D2 payments are in progress; real gateways wait on provider documents. See [Implementation status and executable evidence](#implementation-status-and-executable-evidence) for the per-requirement state. The exact routes are in `openapi.yaml`, which a test keeps in step with the router.
+**Implementation state (2026-12-22):** every D1 functional requirement is implemented and has executable test evidence. D2 social publication and package changes, and all of D3 investments, are built behind closed phase gates. D2 payments (checkout, gateway confirmation, receipts, account transactions, reconciliation) are built behind the closed `payments` gate; real gateway drivers wait on provider documents. See [Implementation status and executable evidence](#implementation-status-and-executable-evidence) for the per-requirement state. The exact routes are in `openapi.yaml`, which a test keeps in step with the router.
 
 Module/entity/API/permission assignments are engineering mappings. FR→UC→phase is transcribed from SRS Appendix D. BR links are the union of the referenced UCs' explicit BR mappings in the UCS trace matrix; a dash means that source mapping supplies no BR. These links must be refined to acceptance-clause/test-method granularity during implementation.
 
@@ -74,7 +74,7 @@ State on main at 2026-12-22. "Executable evidence" names the test classes that e
 | FR-LST-06 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, OfficeListingTest |
 | FR-LST-07 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest |
 | FR-LST-08 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, OfficeListingTest |
-| FR-LST-09 | D1 office credits; D2 owner paid feature (FR text) | Implemented | ListingFeaturingOverviewTest, OfficeListingTest |
+| FR-LST-09 | D1 office credits; D2 owner paid feature (FR text) | Implemented (D1); paid featuring built behind the closed gate `payments` | ListingFeaturingOverviewTest, OfficeListingTest, FeaturingPaymentAndAdministrationTest |
 | FR-LST-10 | D1 | Implemented | ReportsAndDuplicatesTest |
 | FR-OFC-01 | D1 | Implemented | OrganizationVerificationTest, OfficeOnboardingTest, StaffOrganizationAdministrationTest |
 | FR-OFC-02 | D1 | Implemented | TrialAndEntitlementTest |
@@ -82,7 +82,7 @@ State on main at 2026-12-22. "Executable evidence" names the test classes that e
 | FR-OFC-04 | D1 | Implemented | LifecycleCommandTest, TrialAndEntitlementTest |
 | FR-OFC-05 | D1 | Implemented | LifecycleCommandTest, OfficeListingTest, TrialAndEntitlementTest, VerifiedBadgeEntitlementTest |
 | FR-OFC-06 | D1 | Implemented | VerifiedBadgeEntitlementTest |
-| FR-OFC-07 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-OFC-07 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012) | PackagePaymentTest |
 | FR-OFC-08 | D2 | Built; closed gate `social_publication` | SocialPublicationTest |
 | FR-OFC-09 | D3 | Not built: paid promoted placement depends on live payments (D3) | — |
 | FR-OFC-10 | D3 | No separate API needed: the web portal uses the mobile endpoints and phone sign-in; allow its origin in CORS | OfficeWebPortalAccessTest |
@@ -105,14 +105,14 @@ State on main at 2026-12-22. "Executable evidence" names the test classes that e
 | FR-ADM-09 | D1 | Implemented | NotificationCenterTest, RequestIntegrationsTest |
 | FR-ADM-10 | D1 | Implemented | MetricsDashboardTest |
 | FR-ADM-11 | D1 | Implemented | BrokerageTermsTest |
-| FR-ADM-12 | D1 | Implemented | AuditExportLimitsTest, StaffCustomerAdministrationTest |
-| FR-ADM-13 | D2 | Social publication queue built (closed gate `social_publication`); payments, receipts and reconciliation in progress, not on main yet | SocialPublicationTest (social queue only) |
+| FR-ADM-12 | D1 | Implemented | AuditExportLimitsTest, StaffCustomerAdministrationTest, StaffInvitationTest |
+| FR-ADM-13 | D2 | Social publication queue built (closed gate `social_publication`); payments, receipts, account transactions, export and reconciliation built (closed gate `payments`). Real gateway drivers need the provider documents (GAP-011, GAP-012) | SocialPublicationTest, FeaturingPaymentAndAdministrationTest |
 | FR-ADM-14 | D3 | Built; closed gate `investments` | OpportunityInterestTest, ProjectPublicationTest |
 | FR-ADM-15 | Existing | Implemented (banners, customer administration, campaigns); parity with the legacy system unverified (GAP-013) | BannerTest, StaffCustomerAdministrationTest |
-| FR-PAY-01 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
-| FR-PAY-02 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
-| FR-PAY-03 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
-| FR-PAY-04 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-PAY-01 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012) | PackagePaymentTest, FeaturingPaymentAndAdministrationTest |
+| FR-PAY-02 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012); Paymera is disabled by default (`PAYMENT_PAYMERA_ENABLED`) | PackagePaymentTest |
+| FR-PAY-03 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012). Paid promotion (D3) is separate | PackagePaymentTest, FeaturingPaymentAndAdministrationTest |
+| FR-PAY-04 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012) | PackagePaymentTest, FeaturingPaymentAndAdministrationTest |
 | FR-PAY-05 | D1 | Satisfied: no Syriatel Cash, MTN Cash or Fatora code, route or payment method | LegacyPaymentMethodsAbsentTest |
 | FR-NTF-01 | D1 | Implemented | SeekerRequestTest, RequestOffersTest, ContinuationAndDigestTest, RequestInboxTest, NotificationCenterTest |
 | FR-NTF-02 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, NotificationActionsTest |

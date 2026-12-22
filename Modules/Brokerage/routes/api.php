@@ -47,6 +47,8 @@ Route::prefix('admin/inquiries')->name('admin.inquiries.')->middleware(['staff.a
     Route::post('{inquiry}/deal', [InquiryAdministrationController::class, 'recordDeal'])->whereUuid('inquiry')->middleware('permission:deals.create,staff')->name('deal.store');
     Route::post('{inquiry}/commission', [InquiryAdministrationController::class, 'recordCommission'])->whereUuid('inquiry')->middleware('permission:commissions.record,staff')->name('commission.store');
     Route::post('{inquiry}/commission/collect', [InquiryAdministrationController::class, 'collectCommission'])->whereUuid('inquiry')->middleware('permission:commissions.collect,staff')->name('commission.collect');
+    Route::post('{inquiry}/commission/adjust', [InquiryAdministrationController::class, 'adjustCommission'])->whereUuid('inquiry')->middleware('permission:commissions.adjust,staff')->name('commission.adjust');
+    Route::post('{inquiry}/commission/collections/{collection}/reverse', [InquiryAdministrationController::class, 'reverseCollection'])->whereUuid('inquiry')->whereUuid('collection')->middleware('permission:commissions.adjust,staff')->name('commission.collections.reverse');
     Route::post('{inquiry}/seeker/reveal', [InquiryAdministrationController::class, 'revealSeeker'])->whereUuid('inquiry')->middleware('permission:sensitive_data.reveal,staff')->name('seeker.reveal');
     Route::post('{inquiry}/owner/reveal', [InquiryAdministrationController::class, 'revealOwner'])->whereUuid('inquiry')->middleware('permission:sensitive_data.reveal,staff')->name('owner.reveal');
 });

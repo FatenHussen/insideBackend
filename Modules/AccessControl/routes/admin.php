@@ -18,6 +18,7 @@ Route::post('staff/{staff}/reactivate', [StaffController::class, 'reactivate'])-
 Route::put('staff/{staff}/roles', [StaffController::class, 'assignRoles'])->whereUuid('staff')->name('staff.roles.assign');
 Route::post('staff/{staff}/sessions/revoke', [StaffController::class, 'revokeSessions'])->whereUuid('staff')->name('staff.sessions.revoke');
 Route::post('staff/{staff}/mfa/reset', [StaffController::class, 'resetMfa'])->whereUuid('staff')->name('staff.mfa.reset');
+Route::post('staff/{staff}/invitation/resend', [StaffController::class, 'resendInvitation'])->whereUuid('staff')->name('staff.invitation.resend');
 
 Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
 Route::post('roles', [RoleController::class, 'store'])->name('roles.store');

@@ -21,6 +21,15 @@ final class StaffPolicy
         return $actor->hasPermissionTo('staff.create', 'staff');
     }
 
+    /**
+     * UC-48: resending needs the same grant as creating staff and, like every
+     * action on an existing record, a record within the actor's own authority.
+     */
+    public function resendInvitation(StaffUser $actor, StaffUser $target): bool
+    {
+        return $this->canManage($actor, $target, 'staff.create');
+    }
+
     public function update(StaffUser $actor, StaffUser $target): bool
     {
         return $this->canManage($actor, $target, 'staff.update');

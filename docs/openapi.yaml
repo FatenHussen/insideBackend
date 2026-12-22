@@ -594,6 +594,31 @@ paths:
       parameters:
         - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/commission/adjust:
+    post:
+      operationId: api.v1.admin.inquiries.commission.adjust
+      summary: Correct the approved commission amount (not below what is already collected)
+      tags: [Brokerage]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [commissions.adjust]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/inquiries/{inquiry}/commission/collections/{collection}/reverse:
+    post:
+      operationId: api.v1.admin.inquiries.commission.collections.reverse
+      summary: Reverse one recorded commission collection with a reason
+      tags: [Brokerage]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
+      x-delivery-phase: D1
+      x-required-permissions: [commissions.adjust]
+      parameters:
+        - {name: inquiry, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: collection, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/inquiries/{inquiry}/deal:
     post:
       operationId: api.v1.admin.inquiries.deal.store
@@ -2708,6 +2733,18 @@ paths:
       parameters:
         - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/staff/{staff}/invitation/resend:
+    post:
+      operationId: api.v1.admin.staff.invitation.resend
+      summary: Admin staff invitation resend
+      tags: [AccessControl]
+      security: [{StaffBearer: []}]
+      x-requirements: [UC-48]
+      x-delivery-phase: "D1"
+      x-required-permissions: [staff.create]
+      parameters:
+        - {name: staff, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/staff/{staff}/mfa/reset:
     post:
       operationId: api.v1.admin.staff.mfa.reset
@@ -3308,6 +3345,16 @@ paths:
       parameters:
         - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/auth/invitations/accept:
+    post:
+      operationId: api.v1.admin.auth.invitations.accept
+      summary: Admin auth invitations accept
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/brokerage-terms/consents:
     get:
       operationId: api.v1.admin.brokerage-terms.consents.index
@@ -3402,6 +3449,18 @@ paths:
       x-required-permissions: [promotions.view]
       parameters:
         - {name: promotion, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/service-requests/{serviceRequest}/reschedule:
+    post:
+      operationId: api.v1.admin.service-requests.reschedule
+      summary: Admin service requests reschedule
+      tags: [Services]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-SRV-01/02, FR-ADM-08]
+      x-delivery-phase: D1
+      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      parameters:
+        - {name: serviceRequest, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/subscriptions/{subscription}:
     get:
@@ -3567,18 +3626,225 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
-  /api/v1/admin/service-requests/{serviceRequest}/reschedule:
+  /api/v1/payments/callbacks/{method}:
     post:
-      operationId: api.v1.admin.service-requests.reschedule
-      summary: Admin service requests reschedule
-      tags: [Services]
-      security: [{StaffBearer: []}]
-      x-requirements: [FR-SRV-01/02, FR-ADM-08]
-      x-delivery-phase: D1
-      x-required-permissions: [service_requests.view|service_requests.view_all, service_requests.update]
+      operationId: api.v1.payments.callbacks
+      summary: Gateway payment callback (authenticated by the method driver)
+      tags: [Payments]
+      security: []
       parameters:
-        - {name: serviceRequest, in: path, required: true, schema: {type: string, format: uuid}}
-      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+        - {name: method, in: path, required: true, schema: {type: string, enum: [sham_cash, paymera]}}
+      x-requirements: [FR-PAY-01, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Notification recorded (including duplicates)}, '400': {description: PAYMENT_CALLBACK_INVALID}, '404': {description: Unknown method or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments:
+    get:
+      operationId: api.v1.mobile.payments.index
+      summary: Mobile payments index (my payments)
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/methods:
+    get:
+      operationId: api.v1.mobile.payments.methods
+      summary: Mobile payments methods
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-PAY-01, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/featuring-options:
+    get:
+      operationId: api.v1.mobile.payments.featuring-options
+      summary: Mobile payments featuring options
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-09, FR-PAY-03, FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/subscription-checkout:
+    post:
+      operationId: api.v1.mobile.payments.subscription-checkout
+      summary: Mobile package checkout (new, renewal or upgrade)
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-07, FR-PAY-01..04, FR-ADM-06]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: Pending twin, renewal already scheduled or existing subscription}, '422': {description: Downgrade, method not enabled, nothing to pay or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/featuring-checkout:
+    post:
+      operationId: api.v1.mobile.payments.featuring-checkout
+      summary: Mobile paid featuring checkout
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-09, FR-PAY-03, FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: Listing not featurable, already featured or pending twin}, '422': {description: Unknown featuring option, method not enabled or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/promotion-options:
+    get:
+      operationId: api.v1.mobile.payments.promotion-options
+      summary: Promoted placements on offer (placement, target type, days) with USD price and gateway amount
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-09, FR-PAY-03]
+      x-delivery-phase: "D3 (gates inside.features.payments and inside.features.paid_promotions)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/promotion-quote:
+    get:
+      operationId: api.v1.mobile.payments.promotion-quote
+      summary: Price and available dates for one promotion choice, with the nearest free start when the placement is full
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-09, FR-PAY-03]
+      x-delivery-phase: "D3 (gates inside.features.payments and inside.features.paid_promotions)"
+      x-required-permissions: []
+      parameters:
+        - {name: placement, in: query, required: true, schema: {type: string, enum: [home, search]}}
+        - {name: target_type, in: query, required: true, schema: {type: string, enum: [organization, listing]}}
+        - {name: target_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: days, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 365}}
+        - {name: starts_at, in: query, required: false, schema: {type: string, format: date-time}}
+      responses: {'200': {description: Success envelope with quote}, '409': {description: ACTIVE_SUBSCRIPTION_REQUIRED or PROMOTION_TARGET_NOT_PROMOTABLE}, '422': {description: PROMOTION_OPTION_UNKNOWN or validation}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/promotion-checkout:
+    post:
+      operationId: api.v1.mobile.payments.promotion-checkout
+      summary: Open a checkout for a promoted placement of the office page or one of its listings
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-09, FR-PAY-03, FR-PAY-04]
+      x-delivery-phase: "D3 (gates inside.features.payments and inside.features.paid_promotions)"
+      x-required-permissions: []
+      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: PROMOTION_SLOT_UNAVAILABLE (details.earliest_starts_at), ACTIVE_SUBSCRIPTION_REQUIRED, PROMOTION_TARGET_NOT_PROMOTABLE or pending twin}, '422': {description: PROMOTION_OPTION_UNKNOWN, method not enabled or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/{payment}:
+    get:
+      operationId: api.v1.mobile.payments.show
+      summary: Mobile payment status
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-PAY-01, FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/{payment}/receipt:
+    get:
+      operationId: api.v1.mobile.payments.receipt
+      summary: Mobile payment receipt
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/{payment}/cancel:
+    post:
+      operationId: api.v1.mobile.payments.cancel
+      summary: Mobile cancel a pending checkout
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-PAY-01]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Cancelled}, '409': {description: PAYMENT_NOT_PENDING}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments:
+    get:
+      operationId: api.v1.admin.payments.index
+      summary: Admin payments index
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/export:
+    get:
+      operationId: api.v1.admin.payments.export
+      summary: Admin payments CSV export
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.export]
+      responses: {'200': {description: CSV stream with X-Export-Row-Count and X-Export-Truncated}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/settings:
+    get:
+      operationId: api.v1.admin.payments.settings.show
+      summary: Admin payments settings show
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-13, FR-LST-09]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    put:
+      operationId: api.v1.admin.payments.settings.update
+      summary: Admin payments settings update (featuring prices)
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-13, FR-LST-09]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.manage]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}:
+    get:
+      operationId: api.v1.admin.payments.show
+      summary: Admin payment detail with receipt, gateway events and transaction
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}/reconcile:
+    post:
+      operationId: api.v1.admin.payments.reconcile
+      summary: Admin reconcile a payment with the gateway
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-ADM-13, FR-PAY-01]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.reconcile]
+      responses: {'200': {description: Payment after applying the gateway status}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}/fulfil:
+    post:
+      operationId: api.v1.admin.payments.fulfil
+      summary: Admin retry applying a paid purchase
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.reconcile]
+      responses: {'200': {description: Payment after the retry}, '409': {description: PAYMENT_NOT_FULFILLABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/account-transactions:
+    get:
+      operationId: api.v1.admin.account-transactions.index
+      summary: Admin account transactions
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-13]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}

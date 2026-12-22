@@ -23,7 +23,7 @@ final class StaffController extends Controller
     public function index(StaffIndexRequest $request): JsonResponse
     {
         $filters = $request->validated();
-        $query = StaffUser::query()->with(['roles.permissions', 'permissions']);
+        $query = StaffUser::query()->with(['roles.permissions', 'permissions', 'invitations']);
 
         if (isset($filters['status'])) {
             $query->where('status', $filters['status']);
@@ -54,7 +54,15 @@ final class StaffController extends Controller
     {
         Gate::forUser($this->actor($request))->authorize('view', $staff);
 
-        return ApiResponse::success($request, ['staff' => (new StaffResource($staff->load('roles.permissions', 'permissions')))->resolve($request)]);
+        return ApiResponse::success($request, ['staff' => (new StaffResource($staff->load('roles.permissions', 'permissions', 'invitations')))->resolve($request)]);
+    }
+
+    /** UC-48: emails a new invitation link and revokes the previous one. */
+    public function resendInvitation(Request $request, StaffUser $staff): JsonResponse
+    {
+        $staff = $this->administration->resendInvitation($this->actor($request), $staff);
+
+        return ApiResponse::success($request, ['staff' => (new StaffResource($staff))->resolve($request)]);
     }
 
     public function update(UpdateStaffRequest $request, StaffUser $staff): JsonResponse

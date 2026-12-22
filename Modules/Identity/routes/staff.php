@@ -17,6 +17,8 @@ Route::prefix('admin/auth')->name('admin.auth.')->controller(StaffAuthController
         Route::post('mfa/enroll', 'enroll')->name('mfa.enroll');
         Route::post('mfa/confirm', 'confirm')->name('mfa.confirm');
         Route::post('mfa/verify', 'verify')->name('mfa.verify');
+        // UC-48: public; the emailed invitation token is the credential.
+        Route::post('invitations/accept', 'acceptInvitation')->name('invitations.accept');
     });
 
     Route::middleware('staff.auth')->group(function (): void {

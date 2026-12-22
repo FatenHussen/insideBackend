@@ -47,9 +47,16 @@ final class BrokerageInquiryActivity extends Model
 
     public const TYPE_COMMISSION_COLLECTED = 'commission_collected';
 
+    public const TYPE_COMMISSION_ADJUSTED = 'commission_adjusted';
+
+    public const TYPE_COLLECTION_REVERSED = 'collection_reversed';
+
     public const ACTOR_CUSTOMER = 'customer';
 
     public const ACTOR_STAFF = 'staff';
+
+    /** Automatic inquiry distribution (FR-ADM-03); actor_id is null. */
+    public const ACTOR_SYSTEM = 'system';
 
     protected $table = 'brokerage_inquiry_activities';
 

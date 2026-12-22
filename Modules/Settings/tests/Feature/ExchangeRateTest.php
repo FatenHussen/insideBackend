@@ -37,6 +37,19 @@ class ExchangeRateTest extends TestCase
         $this->postJson('/api/v1/admin/settings/exchange-rates', ['base_currency' => 'USD', 'quote_currency' => 'SYP', 'rate' => '1.12345678901', 'effective_at' => now()->toISOString(), 'reason' => 'Too precise'])->assertUnprocessable();
     }
 
+    public function test_second_rate_for_the_same_pair_and_effective_time_is_a_validation_error(): void
+    {
+        $this->signInAdmin();
+        $rate = ['base_currency' => 'USD', 'quote_currency' => 'SYP', 'rate' => '14500.25', 'effective_at' => '2026-11-01T00:00:00Z', 'reason' => 'Published operational rate'];
+        $this->postJson('/api/v1/admin/settings/exchange-rates', $rate)->assertCreated();
+
+        $this->postJson('/api/v1/admin/settings/exchange-rates', ['rate' => '14600.5'] + $rate)
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonStructure(['error' => ['details' => ['effective_at']]]);
+        $this->assertDatabaseCount('exchange_rates', 1);
+    }
+
     public function test_reviewer_cannot_manage_exchange_rates(): void
     {
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);

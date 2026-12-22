@@ -3,6 +3,7 @@
 namespace Modules\Brokerage\Application\Services;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageCommission;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageDeal;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiryActivity;
@@ -15,9 +16,10 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
  *   the month.
  * - `deals_count` / `deal_value`: deals whose deal date falls in the month,
  *   attributed to the employee responsible for the inquiry.
- * - `commissions_due`: commissions recorded in the month that are still due.
- * - `commissions_collected`: commissions whose offline collection date falls
- *   in the month.
+ * - `commissions_due`: the uncollected balance of commissions recorded in the
+ *   month that are not yet fully collected.
+ * - `commissions_collected`: collected instalments (not reversed) whose
+ *   offline collection date falls in the month.
  *
  * Money is summed per currency with exact decimal arithmetic and is never
  * converted or added across currencies.
@@ -65,26 +67,29 @@ final class BrokerageMonthlyReport
             $rows[$staffId]['deal_value'] = $this->add($rows[$staffId]['deal_value'], $deal->currency, $deal->deal_value);
         }
 
+        // Still due: the uncollected balance of commissions recorded in the month.
         $due = BrokerageCommission::query()
-            ->where('status', BrokerageCommission::STATUS_DUE)
+            ->whereIn('status', [BrokerageCommission::STATUS_DUE, BrokerageCommission::STATUS_PARTIALLY_COLLECTED])
             ->where('recorded_at', '>=', $start)
             ->where('recorded_at', '<', $end)
-            ->get(['responsible_staff_id', 'amount', 'currency']);
+            ->get(['responsible_staff_id', 'amount', 'collected_amount', 'currency']);
         foreach ($due as $commission) {
             $staffId = $commission->responsible_staff_id;
             $this->ensureRow($rows, $staffId);
-            $rows[$staffId]['commissions_due'] = $this->add($rows[$staffId]['commissions_due'], $commission->currency, $commission->amount);
+            $rows[$staffId]['commissions_due'] = $this->add($rows[$staffId]['commissions_due'], $commission->currency, $commission->remainingAmount());
         }
 
-        $collected = BrokerageCommission::query()
-            ->where('status', BrokerageCommission::STATUS_COLLECTED)
-            ->where('collected_at', '>=', $start->toDateString())
-            ->where('collected_at', '<', $end->toDateString())
-            ->get(['responsible_staff_id', 'amount', 'currency']);
-        foreach ($collected as $commission) {
-            $staffId = $commission->responsible_staff_id;
+        // Collected: every instalment not reversed, by its offline collection date.
+        $collected = DB::table('brokerage_commission_collections as collection')
+            ->join('brokerage_commissions as commission', 'commission.id', '=', 'collection.commission_id')
+            ->whereNull('collection.reversed_at')
+            ->where('collection.collected_on', '>=', $start->toDateString())
+            ->where('collection.collected_on', '<', $end->toDateString())
+            ->get(['commission.responsible_staff_id', 'commission.currency', 'collection.amount']);
+        foreach ($collected as $collection) {
+            $staffId = (string) $collection->responsible_staff_id;
             $this->ensureRow($rows, $staffId);
-            $rows[$staffId]['commissions_collected'] = $this->add($rows[$staffId]['commissions_collected'], $commission->currency, $commission->amount);
+            $rows[$staffId]['commissions_collected'] = $this->add($rows[$staffId]['commissions_collected'], (string) $collection->currency, (string) $collection->amount);
         }
 
         $names = StaffUser::query()->whereIn('id', array_keys($rows))->pluck('full_name', 'id');

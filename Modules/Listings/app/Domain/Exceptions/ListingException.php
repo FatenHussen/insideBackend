@@ -104,6 +104,12 @@ final class ListingException extends RuntimeException implements BusinessRuleVio
         return new self('LISTING_NOT_FEATURABLE', 'Only a published office listing can be featured from package credit.', 409);
     }
 
+    /** A bought featuring is not refunded, so it is not cancelled from the app. */
+    public static function paidFeaturingNotCancellable(): self
+    {
+        return new self('FEATURING_PAID_NOT_CANCELLABLE', 'A paid featuring cannot be cancelled.', 409);
+    }
+
     public static function alreadyFeatured(): self
     {
         return new self('LISTING_ALREADY_FEATURED', 'This listing already has an active or scheduled featuring.', 409);

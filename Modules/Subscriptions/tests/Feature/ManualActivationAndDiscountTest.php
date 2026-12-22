@@ -192,6 +192,25 @@ class ManualActivationAndDiscountTest extends TestCase
         $this->getJson('/api/v1/mobile/subscriptions/discounts')->assertOk()->assertJsonCount(0, 'data.items');
     }
 
+    public function test_a_created_discount_returns_its_stored_defaults_and_needs_an_existing_package_version(): void
+    {
+        $this->signInAdmin();
+        $versionId = $this->publishedVersion();
+        [, $organization] = $this->verifiedOffice();
+        $payload = [
+            'organization_id' => $organization->id, 'package_version_id' => $versionId,
+            'discount_type' => 'percentage', 'percentage' => '15.00',
+            'valid_from' => now()->subDay()->toISOString(), 'valid_until' => now()->addMonth()->toISOString(),
+        ];
+
+        $this->postJson('/api/v1/admin/discounts', $payload)->assertCreated()
+            ->assertJsonPath('data.special_discount.max_uses', 1)
+            ->assertJsonPath('data.special_discount.used_count', 0)
+            ->assertJsonPath('data.special_discount.is_redeemable', true);
+        $this->postJson('/api/v1/admin/discounts', ['package_version_id' => fake()->uuid()] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors(['package_version_id'], 'error.details');
+    }
+
     public function test_sales_creates_discounts_but_reviewer_cannot(): void
     {
         $this->signInAdmin();

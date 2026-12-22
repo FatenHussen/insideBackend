@@ -167,6 +167,7 @@ final class DashboardCatalog
                     'record_deal' => ['deals.create'],
                     'record_commission' => ['commissions.record'],
                     'collect_commission' => ['commissions.collect'],
+                    'adjust_commission' => ['commissions.adjust'],
                     'reports' => ['brokerage_reports.view'],
                     'export_reports' => ['brokerage_reports.view', 'brokerage_reports.export'],
                 ],
@@ -208,6 +209,17 @@ final class DashboardCatalog
                 'feature' => 'social_publication',
                 'view' => ['social_publications.manage'],
                 'actions' => ['manage' => ['social_publications.manage']],
+            ],
+            'payments' => [
+                'label' => 'Payments, receipts and account transactions',
+                'module' => 'Payments',
+                'feature' => 'payments',
+                'view' => ['payments.view'],
+                'actions' => [
+                    'export' => ['payments.export'],
+                    'reconcile' => ['payments.reconcile'],
+                    'manage_settings' => ['payments.manage'],
+                ],
             ],
             'investments' => [
                 'label' => 'Projects and investment opportunities',

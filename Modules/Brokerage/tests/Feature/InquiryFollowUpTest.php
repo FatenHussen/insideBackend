@@ -203,7 +203,7 @@ class InquiryFollowUpTest extends TestCase
             ->assertStatus(409)->assertJsonPath('error.code', 'COMMISSION_ALREADY_RECORDED');
 
         $collectedOn = now()->subDay()->toDateString();
-        $this->postJson('/api/v1/admin/inquiries/'.$inquiryId.'/commission/collect', ['collected_at' => $collectedOn, 'method_note' => 'Cash at office', 'amount' => '100'])->assertUnprocessable();
+        // Without an amount the whole balance is collected (instalments: CommissionLedgerTest).
         $this->postJson('/api/v1/admin/inquiries/'.$inquiryId.'/commission/collect', ['collected_at' => $collectedOn, 'method_note' => 'Cash at office'])->assertOk()
             ->assertJsonPath('data.commission.status', 'collected')
             ->assertJsonPath('data.commission.collected_at', $collectedOn)

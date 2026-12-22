@@ -18,6 +18,9 @@ final class PromotionResource extends JsonResource
             'target_id' => $this->target_id,
             'placement' => $this->placement,
             'source' => $this->source,
+            // FR-OFC-09: set only for a promotion the office paid for.
+            'payment_id' => $this->payment_id,
+            'purchased_by_user_id' => $this->purchased_by_user_id,
             'status' => $this->status(),
             'reason' => $this->reason,
             'starts_at' => $this->starts_at->toISOString(),

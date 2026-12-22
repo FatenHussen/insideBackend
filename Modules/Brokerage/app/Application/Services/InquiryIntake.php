@@ -23,6 +23,9 @@ use Modules\Listings\Infrastructure\Persistence\Models\Listing;
  * inquiry is still open is attached to that inquiry as a recontact instead of
  * opening a second one. The unique `open_key` makes this safe under concurrent
  * taps: the losing insert retries and lands as a recontact.
+ *
+ * A new inquiry goes to a follow-up staff member when automatic distribution
+ * is switched on (InquiryAutoAssignment); otherwise it waits unassigned.
  */
 final class InquiryIntake
 {
@@ -30,6 +33,7 @@ final class InquiryIntake
         private AuditRecorder $audit,
         private AnalyticsRecorder $analytics,
         private NotificationDispatcher $notifications,
+        private InquiryAutoAssignment $autoAssignment,
     ) {}
 
     /**
@@ -79,6 +83,7 @@ final class InquiryIntake
                 'inquiry_id' => $inquiry->id,
                 'listing_reference' => $inquiry->listing_reference,
             ], 'inquiry.received:'.$inquiry->id);
+            $this->autoAssignment->assignNew($inquiry, $now);
         }
 
         return ['inquiry' => $inquiry, 'recontact' => $result['recontact']];

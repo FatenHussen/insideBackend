@@ -15,5 +15,6 @@
     "Moderation": true,
     "PropertyRequests": true,
     "Analytics": true,
-    "Investments": true
+    "Investments": true,
+    "Payments": true
 }

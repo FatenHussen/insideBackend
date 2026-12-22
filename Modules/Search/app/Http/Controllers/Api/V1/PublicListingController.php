@@ -3,6 +3,7 @@
 namespace Modules\Search\Http\Controllers\Api\V1;
 
 use App\Shared\Http\ApiResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,9 +66,10 @@ final class PublicListingController extends Controller
     }
 
     /**
-     * The home screen's sections: featured listings, the newest overall (or
-     * of one purpose), and the newest for sale and for rent. Each section
-     * reads the same public scope.
+     * The home screen's sections: listings promoted on the home page
+     * (FR-OFC-09), featured listings, the newest overall (or of one purpose),
+     * and the newest for sale and for rent. Each section reads the same
+     * public scope.
      */
     public function home(Request $request): JsonResponse
     {
@@ -84,6 +86,10 @@ final class PublicListingController extends Controller
             ->where(fn ($window) => $window->whereNull('featured_from')->orWhere('featured_from', '<=', now()))
             ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
 
+        $promoted = Listing::query()->publiclyVisible()->with(ListingSearch::CARD_RELATIONS)
+            ->whereIn('id', ListingSearch::promotedIn('home', CarbonImmutable::now()))
+            ->orderByDesc('published_at')->orderBy('id')->limit($limit)->get();
+
         $recent = $newest()
             ->when(isset($validated['purpose_id']), fn ($query) => $query->where('purpose_id', $validated['purpose_id']))
             ->get();
@@ -91,9 +97,10 @@ final class PublicListingController extends Controller
         $sale = $newest()->whereHas('purpose', fn ($purpose) => $purpose->where('code', ListingSearch::PURPOSE_SALE))->get();
         $rent = $newest()->whereHas('purpose', fn ($purpose) => $purpose->where('code', ListingSearch::PURPOSE_RENT))->get();
 
-        $this->markFavorites($request, [...$featured->all(), ...$recent->all(), ...$sale->all(), ...$rent->all()]);
+        $this->markFavorites($request, [...$promoted->all(), ...$featured->all(), ...$recent->all(), ...$sale->all(), ...$rent->all()]);
 
         return ApiResponse::success($request, [
+            'promoted' => PublicListingResource::collection($promoted)->resolve($request),
             'featured' => PublicListingResource::collection($featured)->resolve($request),
             'recent' => PublicListingResource::collection($recent)->resolve($request),
             'sale' => PublicListingResource::collection($sale)->resolve($request),

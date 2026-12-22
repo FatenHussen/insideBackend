@@ -8,6 +8,13 @@ return [
     'otp_secret' => env('IDENTITY_OTP_SECRET'),
 
     /**
+     * UC-48: hours an emailed staff invitation link stays valid. A staff
+     * member created without a password sets it through this link; after
+     * expiry an administrator resends the invitation.
+     */
+    'staff_invitation_ttl_hours' => (int) env('STAFF_INVITATION_TTL_HOURS', 72),
+
+    /**
      * Staff accounts created by StaffAccountSeeder (`php artisan db:seed`).
      *
      * Credentials come only from the server's .env, never from code. An entry

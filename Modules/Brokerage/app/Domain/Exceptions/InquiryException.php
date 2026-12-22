@@ -11,7 +11,8 @@ use RuntimeException;
  */
 final class InquiryException extends RuntimeException implements BusinessRuleViolation
 {
-    private function __construct(private string $errorCode, private string $safeMessage, private int $httpStatus)
+    /** @param array<string, mixed> $details */
+    private function __construct(private string $errorCode, private string $safeMessage, private int $httpStatus, private array $details = [])
     {
         parent::__construct($safeMessage);
     }
@@ -29,6 +30,12 @@ final class InquiryException extends RuntimeException implements BusinessRuleVio
     public function httpStatus(): int
     {
         return $this->httpStatus;
+    }
+
+    /** @return array<string, mixed> */
+    public function details(): array
+    {
+        return $this->details;
     }
 
     /** Office listings are contacted directly through the office (UC-08), not through INSIDE. */
@@ -84,7 +91,7 @@ final class InquiryException extends RuntimeException implements BusinessRuleVio
 
     public static function commissionAlreadyRecorded(): self
     {
-        return new self('COMMISSION_ALREADY_RECORDED', 'A commission has already been recorded for this deal; corrections are not supported.', 409);
+        return new self('COMMISSION_ALREADY_RECORDED', 'A commission has already been recorded for this deal; correct it through the adjustment instead.', 409);
     }
 
     public static function commissionNotRecorded(): self
@@ -95,5 +102,20 @@ final class InquiryException extends RuntimeException implements BusinessRuleVio
     public static function commissionAlreadyCollected(): self
     {
         return new self('COMMISSION_ALREADY_COLLECTED', 'This commission is already marked as collected.', 409);
+    }
+
+    public static function collectionExceedsBalance(string $remaining): self
+    {
+        return new self('COLLECTION_EXCEEDS_BALANCE', 'The collected amount must be more than zero and not exceed the remaining balance.', 422, ['remaining_amount' => $remaining]);
+    }
+
+    public static function adjustmentBelowCollected(string $collected): self
+    {
+        return new self('COMMISSION_BELOW_COLLECTED', 'The corrected amount must be more than zero and not below what has already been collected.', 422, ['collected_amount' => $collected]);
+    }
+
+    public static function collectionAlreadyReversed(): self
+    {
+        return new self('COLLECTION_ALREADY_REVERSED', 'This collection has already been reversed.', 409);
     }
 }

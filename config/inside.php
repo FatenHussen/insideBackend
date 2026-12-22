@@ -27,6 +27,14 @@ return [
     'share_base_url' => env('INSIDE_SHARE_BASE_URL', env('APP_URL')),
 
     /**
+     * Staff dashboard origin, used to build links sent to staff by email,
+     * such as the UC-48 invitation (<dashboard_url>/accept-invitation?token=).
+     * It must be one of CORS_ALLOWED_ORIGINS; the default is the local
+     * dashboard dev server.
+     */
+    'dashboard_url' => env('INSIDE_DASHBOARD_URL', 'http://localhost:5173'),
+
+    /**
      * Delivery-phase gates. D2/D3 capabilities are built but stay unreachable
      * (404) until the business opens the phase, so nothing ships ahead of its
      * SRS delivery boundary. Enable per environment only after the phase's
@@ -35,8 +43,12 @@ return [
     'features' => [
         // D2 — FR-OFC-08 / FR-ADM-13: office social publication requests.
         'social_publication' => (bool) env('INSIDE_FEATURE_SOCIAL_PUBLICATION', false),
+        // D2 — FR-PAY-01..04 / FR-OFC-07 / FR-LST-09 / FR-ADM-13: online payment, receipts and account transactions.
+        'payments' => (bool) env('INSIDE_FEATURE_PAYMENTS', false),
         // D2 — BR-30/UC-26: package change quotes and downgrades scheduled for renewal.
         'subscription_changes' => (bool) env('INSIDE_FEATURE_SUBSCRIPTION_CHANGES', false),
+        // D3 — FR-OFC-09 / UC-28: an office buys a promoted placement (needs payments open too).
+        'paid_promotions' => (bool) env('INSIDE_FEATURE_PAID_PROMOTIONS', false),
         // D3 — FR-INV-01..06 / FR-ADM-14: developers, investment companies, projects and opportunities.
         'investments' => (bool) env('INSIDE_FEATURE_INVESTMENTS', false),
     ],
@@ -82,8 +94,8 @@ return [
             'requires' => ['Organizations', 'Settings'],
         ],
         'Payments' => [
-            'id' => 'M11', 'status' => 'planned', 'phases' => ['D1', 'D2'],
-            'requires' => ['Subscriptions', 'Settings'],
+            'id' => 'M11', 'status' => 'implemented-gated', 'phases' => ['D1', 'D2'],
+            'requires' => ['Identity', 'Organizations', 'Subscriptions', 'Listings', 'Settings'],
         ],
         'Services' => [
             'id' => 'M12', 'status' => 'implemented-core', 'phases' => ['D1'], 'requires' => ['Identity', 'AccessControl'],

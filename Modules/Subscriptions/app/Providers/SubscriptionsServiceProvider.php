@@ -9,6 +9,8 @@ use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Subscriptions\Console\ProcessSubscriptionLifecycle;
 use Modules\Subscriptions\Domain\Contracts\LaunchSchedule;
 use Modules\Subscriptions\Infrastructure\Entitlements\SubscriptionEntitlements;
+use Modules\Subscriptions\Infrastructure\Payments\PromotionPaymentFulfiller;
+use Modules\Subscriptions\Infrastructure\Payments\SubscriptionPaymentFulfiller;
 use Modules\Subscriptions\Infrastructure\Settings\ConfiguredLaunchSchedule;
 
 class SubscriptionsServiceProvider extends ServiceProvider
@@ -17,6 +19,7 @@ class SubscriptionsServiceProvider extends ServiceProvider
     {
         $this->app->register(RouteServiceProvider::class);
         $this->app->bind(LaunchSchedule::class, ConfiguredLaunchSchedule::class);
+        $this->app->tag([SubscriptionPaymentFulfiller::class, PromotionPaymentFulfiller::class], 'inside.payment_fulfillers');
     }
 
     public function boot(): void

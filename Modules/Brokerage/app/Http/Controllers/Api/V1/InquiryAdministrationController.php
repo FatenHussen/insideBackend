@@ -11,6 +11,8 @@ use Modules\Brokerage\Application\Services\InquiryAccess;
 use Modules\Brokerage\Application\Services\InquiryFollowUp;
 use Modules\Brokerage\Application\Services\InquirySensitiveReveal;
 use Modules\Brokerage\Domain\Exceptions\InquiryException;
+use Modules\Brokerage\Http\Requests\CollectionReverseRequest;
+use Modules\Brokerage\Http\Requests\CommissionAdjustRequest;
 use Modules\Brokerage\Http\Requests\CommissionCollectRequest;
 use Modules\Brokerage\Http\Requests\CommissionRecordRequest;
 use Modules\Brokerage\Http\Requests\DealRecordRequest;
@@ -146,8 +148,29 @@ final class InquiryAdministrationController extends Controller
         $staff = $this->staff($request);
         $record = $this->access->findActionable($staff, $inquiry);
 
+        $amount = $request->validated('amount');
         $commission = $this->followUp->collectCommission($staff, $record,
-            $request->string('collected_at')->toString(), $request->string('method_note')->toString());
+            $request->string('collected_at')->toString(), $request->string('method_note')->toString(), null, is_string($amount) ? $amount : null);
+
+        return ApiResponse::success($request, ['commission' => (new CommissionResource($commission))->resolve($request)]);
+    }
+
+    /** Correct the commission amount with a reason (commissions.adjust). */
+    public function adjustCommission(CommissionAdjustRequest $request, string $inquiry): JsonResponse
+    {
+        $staff = $this->staff($request);
+        $record = $this->access->findActionable($staff, $inquiry);
+        $commission = $this->followUp->adjustCommission($staff, $record, $request->string('amount')->toString(), $request->string('reason')->toString());
+
+        return ApiResponse::success($request, ['commission' => (new CommissionResource($commission))->resolve($request)]);
+    }
+
+    /** Reverse one recorded collection with a reason (commissions.adjust). */
+    public function reverseCollection(CollectionReverseRequest $request, string $inquiry, string $collection): JsonResponse
+    {
+        $staff = $this->staff($request);
+        $record = $this->access->findActionable($staff, $inquiry);
+        $commission = $this->followUp->reverseCollection($staff, $record, $collection, $request->string('reason')->toString());
 
         return ApiResponse::success($request, ['commission' => (new CommissionResource($commission))->resolve($request)]);
     }

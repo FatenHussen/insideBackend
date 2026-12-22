@@ -55,7 +55,7 @@ final class SpecialDiscountController extends Controller
             'discount_type' => $discount->discount_type,
         ]);
 
-        return ApiResponse::success($request, ['special_discount' => (new SpecialDiscountResource($discount))->resolve($request)], 201);
+        return ApiResponse::success($request, ['special_discount' => (new SpecialDiscountResource($discount->refresh()))->resolve($request)], 201);
     }
 
     public function adminShow(Request $request, SubscriptionSpecialDiscount $discount): JsonResponse

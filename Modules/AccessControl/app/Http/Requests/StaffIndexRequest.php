@@ -18,7 +18,7 @@ class StaffIndexRequest extends FormRequest
     {
         return [
             'search' => ['sometimes', 'string', 'max:100'],
-            'status' => ['sometimes', Rule::in(['active', 'suspended'])],
+            'status' => ['sometimes', Rule::in(['active', 'suspended', 'invited'])],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];

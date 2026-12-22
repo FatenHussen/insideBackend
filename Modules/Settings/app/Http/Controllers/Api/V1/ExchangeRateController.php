@@ -5,6 +5,7 @@ namespace Modules\Settings\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\PageSize;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -48,12 +49,17 @@ final class ExchangeRateController extends Controller
         if ($data['base_currency'] === $data['quote_currency']) {
             throw ValidationException::withMessages(['quote_currency' => 'Currency pair members must be different.']);
         }
-        $rate = DB::transaction(function () use ($staff, $data): ExchangeRate {
-            $rate = ExchangeRate::create($data + ['created_by' => $staff->id]);
-            $this->audit->record('exchange_rate.created', $staff, 'exchange_rate', (string) $rate->id, ['base_currency' => $rate->base_currency, 'quote_currency' => $rate->quote_currency, 'effective_at' => $rate->effective_at->toISOString()]);
+        try {
+            $rate = DB::transaction(function () use ($staff, $data): ExchangeRate {
+                $rate = ExchangeRate::create($data + ['created_by' => $staff->id]);
+                $this->audit->record('exchange_rate.created', $staff, 'exchange_rate', (string) $rate->id, ['base_currency' => $rate->base_currency, 'quote_currency' => $rate->quote_currency, 'effective_at' => $rate->effective_at->toISOString()]);
 
-            return $rate;
-        });
+                return $rate;
+            });
+        } catch (UniqueConstraintViolationException) {
+            // A rate is immutable once recorded; a correction takes a new effective time.
+            throw ValidationException::withMessages(['effective_at' => 'A rate for this currency pair is already recorded at this effective time.']);
+        }
 
         return ApiResponse::success($request, ['exchange_rate' => (new ExchangeRateResource($rate->refresh()))->resolve($request)], 201);
     }

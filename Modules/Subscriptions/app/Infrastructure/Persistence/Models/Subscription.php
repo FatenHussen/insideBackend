@@ -40,6 +40,9 @@ final class Subscription extends Model
 
     public const ORIGIN_MANUAL = 'manual';
 
+    /** Bought online and confirmed by the payment gateway (D2, UC-26). */
+    public const ORIGIN_PAID = 'paid';
+
     /** Scheduled before the launch date; it starts on launch day (BR-14). */
     public const STATUS_SCHEDULED = 'scheduled';
 
