@@ -73,7 +73,7 @@ Create/open-limit checking must lock the seeker's limit scope; locking only alre
 
 ## Brokerage
 
-Evidence-backed inquiry stages are **New → Contacted → Viewing → Negotiation → Deal**, with **Closed Without Deal** available according to the approved use-case path. Skips/reopens are not assumed. A deal completion creates a due commission under the accepted version of terms; no fixed percentage is invented. Commission **Due → Collected** records offline value/date/employee and must not be repeated by a retry. Corrections, partial collection and reversals require policy before implementation.
+Evidence-backed inquiry stages are **New → Contacted → Viewing → Negotiation → Deal**, with **Closed Without Deal** available according to the approved use-case path. Skips/reopens are not assumed. A deal completion creates a due commission under the accepted version of terms; no fixed percentage is invented. Commission **Due → Collected** records offline value/date/employee and must not be repeated by a retry. Since 2026-12-22 the commission is a ledger, guarded by the separate `commissions.adjust` grant for corrections and reversals (CommissionLedgerTest). Collection may arrive in instalments up to the due amount. The due amount may be corrected with a reason, but never below what has been collected. Each collection can be reversed once, with a reason. Every change is audited, and nothing is collected electronically (BR-05).
 
 Brokerage terms versions are immutable after acceptance and cannot be deleted when referenced. New terms never rewrite historic consent.
 

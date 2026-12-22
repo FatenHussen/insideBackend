@@ -90,7 +90,11 @@
   - المدير يحدد الأسعار لكل موضع ونوع هدف ومدة، وسعة كل موضع، عبر `PUT /admin/payments/settings` بالحقلين `promotion_options` و `promotion_capacity`.
   - إن امتلأ الموضع يقترح الخادم أقرب تاريخ متاح.
   - الظهور يبدأ بعد تأكيد البوابة فقط، ويظهر في `GET /admin/promotions` بمصدر `paid` ورقم الدفعة.
+  - شاشة الإدارة تستخدم المسارات الحالية: `GET /admin/promotions` يقبل الآن الفلاتر `source` (`manual` أو `paid`) و `target_type` (`organization` أو `listing`) و `payment_id`، والإلغاء عبر `POST /admin/promotions/{promotion}/cancel`.
   - العقار المروّج يتصدر نتائج البحث ويحمل `is_promoted: true`، والعقارات المروّجة في الرئيسية تأتي في القسم `promoted`.
+- **مؤشرات D2/D3 في `GET /admin/metrics`:** تظهر فقط حين تُفتح بوابتها، فيبقى تقرير D1 بنفس المفاتيح.
+  - مع بوابة الدفع: `payments_succeeded` (عدد الدفعات المؤكدة في الفترة)، و `payments_collected` (المبلغ المحصّل فعلاً لكل عملة بوابة)، و `payments_by_purpose` (العدد لكل غرض).
+  - مع بوابة الاستثمار: `investment_projects_published` و `investment_opportunities_published` و `investment_interests`.
 - **أسعار الصرف:** إدخال سعر ثانٍ لنفس الزوج ونفس وقت السريان يعيد الآن خطأ تحقق 422 على `effective_at` بدل 500.
 
 ## التحقق السريع

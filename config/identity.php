@@ -60,6 +60,27 @@ return [
     ],
 
     /**
+     * Demo customer accounts for the app team and store review. Off by default.
+     *
+     * While enabled, the phones below get no SMS: their login code is the
+     * fixed six-digit `code`, and every other phone keeps the normal SMS path.
+     * Rate limits and lockouts still apply. The accounts and their sample
+     * content come from database/seeders/DemoAccountSeeder.php, which never
+     * runs in production.
+     */
+    'demo_accounts' => [
+        'enabled' => (bool) env('INSIDE_DEMO_ACCOUNTS_ENABLED', false),
+        'code' => env('INSIDE_DEMO_OTP_CODE'),
+        'phones' => [
+            'seeker' => env('INSIDE_DEMO_SEEKER_PHONE'),
+            'owner' => env('INSIDE_DEMO_OWNER_PHONE'),
+            'office' => env('INSIDE_DEMO_OFFICE_PHONE'),
+            'developer' => env('INSIDE_DEMO_DEVELOPER_PHONE'),
+            'investment_company' => env('INSIDE_DEMO_COMPANY_PHONE'),
+        ],
+    ],
+
+    /**
      * OTP SMS delivery (FR-AUTH, FR-NTF-06 AC-2: SMS carries login codes only).
      *
      * `unavailable` (default) refuses to send, so the OTP endpoint answers 503

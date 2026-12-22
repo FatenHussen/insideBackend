@@ -228,6 +228,10 @@
       "value": ""
     },
     {
+      "key": "payment_id",
+      "value": ""
+    },
+    {
       "key": "terms_version_id",
       "value": ""
     },
@@ -349,10 +353,6 @@
     },
     {
       "key": "investment_interest_id",
-      "value": ""
-    },
-    {
-      "key": "payment_id",
       "value": ""
     }
   ],
@@ -6569,7 +6569,7 @@
       ]
     },
     {
-      "name": "16 الترويج اليدوي",
+      "name": "16 الترويج اليدوي والمدفوع",
       "description": "§16. ترويج مكتب موثّق ونشط في الصفحة الرئيسية (`home`) أو نتائج البحث (`search`) لمدة محددة. `status` محسوبة: `scheduled` (لم يبدأ) · `active` · `ended` · `cancelled`. القائمة بالشكل A (20، `data.items[]`).\n\nالترتيب: القائمة (تحفظ promotion_id) ← العرض ← التفعيل (يحتاج organization_id لمكتب موثّق ونشط من §11، ويحفظ promotion_id الجديد) ← الإلغاء (لا يُرسل إلا إذا كانت confirm_destructive = yes).",
       "item": [
         {
@@ -6641,9 +6641,27 @@
                   "disabled": true
                 },
                 {
+                  "key": "target_type",
+                  "value": "listing",
+                  "description": "organization | listing",
+                  "disabled": true
+                },
+                {
                   "key": "placement",
                   "value": "home",
                   "description": "home | search",
+                  "disabled": true
+                },
+                {
+                  "key": "source",
+                  "value": "paid",
+                  "description": "manual | paid (شاشة الترويج المدفوع)",
+                  "disabled": true
+                },
+                {
+                  "key": "payment_id",
+                  "value": "{{payment_id}}",
+                  "description": "UUID الدفعة (من مجلد 31)",
                   "disabled": true
                 },
                 {
@@ -15172,7 +15190,7 @@
     },
     {
       "name": "27 لوحة المؤشرات",
-      "description": "§27. مؤشرات تشغيلية لفترة زمنية مع مقارنة بالفترة السابقة المساوية لها، وتقدّم نحو أهداف البرنامج. لا توجد بيانات شخصية في التقرير ولا في التصدير، ولا مؤشرات دفع أو استثمار (D2/D3).\n\nفعّل `from` و`to` في Params لاختيار فترة (الافتراضي آخر 30 يوماً، والحد الأقصى 400 يوم).",
+      "description": "§27. مؤشرات تشغيلية لفترة زمنية مع مقارنة بالفترة السابقة المساوية لها، وتقدّم نحو أهداف البرنامج. لا توجد بيانات شخصية في التقرير ولا في التصدير. مؤشرات الدفع (`payments_succeeded`، `payments_collected`، `payments_by_purpose`) والاستثمار (`investment_projects_published`، `investment_opportunities_published`، `investment_interests`) تظهر **فقط** حين تُفتح بوابتا `payments` و`investments`، وتغيب كلياً خلاف ذلك.\n\nفعّل `from` و`to` في Params لاختيار فترة (الافتراضي آخر 30 يوماً، والحد الأقصى 400 يوم).",
       "item": [
         {
           "id": "0bd91b56-cd9a-5035-a455-45b95b4f5a14",

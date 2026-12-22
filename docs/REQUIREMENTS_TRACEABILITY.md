@@ -2,7 +2,7 @@
 
 Reviewed source baseline: INS-SRS-001 v1.0, INS-UCS-002 v1.0 and INS-ROL-101–107 v1.0 (November 2026), plus the engineering specification §21. See [REQUIREMENTS_GAPS.md](REQUIREMENTS_GAPS.md) for source paths, approval status and remaining issues.
 
-**Implementation state (2026-12-22):** every D1 functional requirement is implemented and has executable test evidence. D2 social publication and package changes, and all of D3 investments, are built behind closed phase gates. D2 payments (checkout, gateway confirmation, receipts, account transactions, reconciliation) are built behind the closed `payments` gate; real gateway drivers wait on provider documents. See [Implementation status and executable evidence](#implementation-status-and-executable-evidence) for the per-requirement state. The exact routes are in `openapi.yaml`, which a test keeps in step with the router.
+**Implementation state (2026-12-22):** every D1 functional requirement is implemented and has executable test evidence. D2 social publication and package changes, and all of D3 investments, are built behind closed phase gates. D2 payments (checkout, gateway confirmation, receipts, account transactions, reconciliation) are built behind the closed `payments` gate, and D3 paid promotion (FR-OFC-09) additionally behind `paid_promotions`; real gateway drivers wait on provider documents, and the money arithmetic uses engineering defaults that still need business approval (GAP-011). See [Implementation status and executable evidence](#implementation-status-and-executable-evidence) for the per-requirement state. The exact routes are in `openapi.yaml`, which a test keeps in step with the router.
 
 Module/entity/API/permission assignments are engineering mappings. FR→UC→phase is transcribed from SRS Appendix D. BR links are the union of the referenced UCs' explicit BR mappings in the UCS trace matrix; a dash means that source mapping supplies no BR. These links must be refined to acceptance-clause/test-method granularity during implementation.
 
@@ -84,7 +84,7 @@ State on main at 2026-12-22. "Executable evidence" names the test classes that e
 | FR-OFC-06 | D1 | Implemented | VerifiedBadgeEntitlementTest |
 | FR-OFC-07 | D2 | Built; closed gate `payments`. Real gateway drivers need the provider documents (GAP-011, GAP-012) | PackagePaymentTest |
 | FR-OFC-08 | D2 | Built; closed gate `social_publication` | SocialPublicationTest |
-| FR-OFC-09 | D3 | Not built: paid promoted placement depends on live payments (D3) | — |
+| FR-OFC-09 | D3 | Built; closed gates `payments` and `paid_promotions`. Home and top-of-search placement with the «مروّج» tag, price shown before payment, nearest free slot offered when a placement is full. Real gateway drivers need the provider documents (GAP-011, GAP-012) | PromotionPaymentTest |
 | FR-OFC-10 | D3 | No separate API needed: the web portal uses the mobile endpoints and phone sign-in; allow its origin in CORS | OfficeWebPortalAccessTest |
 | FR-INV-01 | D3 | Built; closed gate `investments` | CapabilityVerificationTest |
 | FR-INV-02 | D3 | Built; closed gate `investments` | ProjectPublicationTest |
@@ -96,7 +96,7 @@ State on main at 2026-12-22. "Executable evidence" names the test classes that e
 | FR-SRV-02 | D1 | Implemented | ServiceRequestCustomerTest |
 | FR-ADM-01 | D1 | Implemented | ListingPublicationWorkflowTest, ReviewQueueLifecycleTest |
 | FR-ADM-02 | D1 | Implemented | RequestInboxTest, RequestOffersTest |
-| FR-ADM-03 | D1 | Implemented | BrokerageReportTest, InquiryFollowUpTest |
+| FR-ADM-03 | D1 | Implemented, including the commission ledger (instalments, corrections, one reversal per collection) and optional inquiry auto-assignment (off by default) | BrokerageReportTest, InquiryFollowUpTest, CommissionLedgerTest, InquiryAutoAssignmentTest |
 | FR-ADM-04 | D1 | Implemented | CatalogManagementTest, ExchangeRateTest |
 | FR-ADM-05 | D1 | Implemented | PackageAdministrationTest, PackagePresentationTest |
 | FR-ADM-06 | D1 | Implemented | ManualActivationAndDiscountTest |

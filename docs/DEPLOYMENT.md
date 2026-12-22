@@ -248,6 +248,7 @@ tar -czf /backups/inside-storage-$(date +%F).tar.gz -C /var/www/inside-backend s
 | `INSIDE_FEATURE_SOCIAL_PUBLICATION` | النشر على حسابات INSIDE | مع D2 |
 | `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` | ترقية وتخفيض الباقة | مع D2 |
 | `INSIDE_FEATURE_PAYMENTS` | الدفع الإلكتروني والإيصالات وحركات الحسابات (`PAYMENT_*` في `.env.example`) | مع D2، بعد كتابة مشغّل بوابة حقيقي |
+| `INSIDE_FEATURE_PAID_PROMOTIONS` | شراء المكتب ظهوراً مروّجاً في الرئيسية وأعلى البحث (FR-OFC-09) | مع D3، ولا يعمل إلا مع فتح `INSIDE_FEATURE_PAYMENTS` أيضاً |
 | `INSIDE_FEATURE_INVESTMENTS` | المشاريع والفرص الاستثمارية | مع D3 |
 
 القيمة الافتراضية `false` لكلها: المسارات مسجلة وتعيد 404. بعد تغيير أي بوابة: `php artisan optimize`. أقسام البوابات المغلقة تختفي من قائمة لوحة التحكم تلقائياً.

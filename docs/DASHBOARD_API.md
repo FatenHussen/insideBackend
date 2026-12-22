@@ -1434,8 +1434,11 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 | Query | القواعد |
 | --- | --- |
 | `target_id` | UUID |
+| `target_type` | `organization` \| `listing` |
 | `placement` | `home` \| `search` |
 | `status` | `scheduled` \| `active` \| `ended` \| `cancelled` |
+| `source` | `manual` \| `paid` (شاشة الترويج المدفوع: `source=paid`) |
+| `payment_id` | UUID الدفعة (للانتقال من §31.3 إلى الترويج) |
 | `page`, `per_page` | ≤100 (افتراضي 20) |
 
 ### 16.1.1 عرض ترويج
@@ -3678,7 +3681,13 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
       "trial_conversions": 1,
       "average_review_seconds": 1840,
       "average_first_offer_seconds": 86400,
-      "service_requests": 21
+      "service_requests": 21,
+      "payments_succeeded": 14,
+      "payments_collected": { "SYP": "9850000.00" },
+      "payments_by_purpose": { "subscription_new": 6, "subscription_renewal": 4, "listing_featuring": 3, "promotion": 1 },
+      "investment_projects_published": 2,
+      "investment_opportunities_published": 1,
+      "investment_interests": 37
     },
     "previous_metrics": { "…": "نفس المفاتيح" }
   }
@@ -3695,7 +3704,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `office_contact_clicks` | نقرات «تواصل مع المكتب» على عقارات المكاتب | int |
 | `inquiries` | استفسارات جديدة على عقارات المالكين | int |
 | `deals` | صفقات سُجّلت | int |
-| `commissions_collected` | مجموع العمولات المحصّلة **لكل عملة** (حسب تاريخ التحصيل)؛ `{}` إن لا يوجد | object عملة ← نص |
+| `commissions_collected` | مجموع **الأقساط** المحصّلة غير المعكوسة **لكل عملة** حسب تاريخ تحصيل كل قسط (فالتحصيل الجزئي يظهر في شهره)؛ `{}` إن لا يوجد | object عملة ← نص |
 | `offices_verified` | مكاتب موثّقة حالياً وتاريخ توثيقها ضمن الفترة | int |
 | `trials_started` | اشتراكات تجريبية بدأت | int |
 | `subscriptions_activated` | اشتراكات غير تجريبية فُعّلت | int |
@@ -3703,6 +3712,13 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `average_review_seconds` | متوسط زمن مراجعة الإعلانات (مهام حُسمت ضمن الفترة)؛ `null` إن لا يوجد | int\|null |
 | `average_first_offer_seconds` | متوسط الزمن من قبول الطلب حتى أول عرض؛ `null` إن لا يوجد | int\|null |
 | `service_requests` | طلبات خدمات مضافة جديدة | int |
+| `payments_succeeded` | **فقط حين بوابة `payments` مفتوحة:** دفعات نجحت (حسب `paid_at`) | int |
+| `payments_collected` | **فقط حين بوابة `payments` مفتوحة:** المحصَّل فعلياً لكل عملة بوابة، دون تحويل | object عملة ← نص بخانتين |
+| `payments_by_purpose` | **فقط حين بوابة `payments` مفتوحة:** عدد الدفعات الناجحة لكل غرض | object غرض ← int |
+| `investment_projects_published`, `investment_opportunities_published` | **فقط حين بوابة `investments` مفتوحة:** مشاريع/فرص نُشرت (حسب `published_at`) | int |
+| `investment_interests` | **فقط حين بوابة `investments` مفتوحة:** تسجيلات اهتمام جديدة | int |
+
+> مفاتيح D2/D3 **تغيب كلياً** ما دامت بوابتها مغلقة، فتقرير D1 يحتفظ بنفس مفاتيحه. `previous_metrics` يحمل نفس المفاتيح. التصدير CSV يكتب القيم من نوع object كـ JSON.
 
 **الأهداف (`targets`)** — تراكمية حتى `to` وليست ضمن الفترة:
 

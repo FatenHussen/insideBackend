@@ -17,7 +17,7 @@ use Throwable;
 
 final class OtpAuthentication
 {
-    public function __construct(private AuthenticationSettings $settings, private SmsProviderInterface $sms, private AuditRecorder $audit, private PhoneNormalizer $normalizer) {}
+    public function __construct(private AuthenticationSettings $settings, private SmsProviderInterface $sms, private AuditRecorder $audit, private PhoneNormalizer $normalizer, private DemoAccounts $demoAccounts) {}
 
     public function digest(string $value): string
     {
@@ -29,7 +29,12 @@ final class OtpAuthentication
         return hash_hmac('sha256', 'inside.identity.'.$value, $key);
     }
 
-    /** @return array{challenge_id: string, expires_in: int, resend_after: int} */
+    /**
+     * Issues a login or confirmation code. A demo phone ({@see DemoAccounts})
+     * gets the fixed demo code without an SMS; every limit still applies.
+     *
+     * @return array{challenge_id: string, expires_in: int, resend_after: int}
+     */
     public function request(string $input, string $device, string $ip, string $purpose = 'login', ?User $owner = null): array
     {
         $phone = $this->normalizer->normalize($input);
@@ -37,7 +42,8 @@ final class OtpAuthentication
         $deviceHash = $this->digest('device:'.$device);
         $ipHash = $this->digest('ip:'.$ip);
         $settings = $this->settings->all();
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $demoCode = $this->demoAccounts->fixedCodeFor($phone);
+        $code = $demoCode ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $challengeId = (string) Str::uuid();
         $result = $this->transaction(function () use ($phone, $phoneHash, $deviceHash, $ipHash, $purpose, $owner, $settings, $code, $challengeId): array {
             $keys = [$phoneHash, $deviceHash, $ipHash];
@@ -83,6 +89,12 @@ final class OtpAuthentication
         if (isset($result['retry'])) {
             $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry']]);
             throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
+        }
+        if ($demoCode !== null) {
+            OtpChallenge::whereKey($challengeId)->update(['delivery_status' => 'sent']);
+            $this->audit->record('otp.demo_code_issued', $owner, metadata: ['purpose' => $purpose]);
+
+            return ['challenge_id' => $challengeId, 'expires_in' => $settings['otp_expiration_seconds'], 'resend_after' => $settings['otp_resend_cooldown_seconds']];
         }
         try {
             $this->sms->sendVerificationCode($phone, $code);
