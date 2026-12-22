@@ -2,7 +2,7 @@
 
 Reviewed source baseline: INS-SRS-001 v1.0, INS-UCS-002 v1.0 and INS-ROL-101–107 v1.0 (November 2026), plus the engineering specification §21. See [REQUIREMENTS_GAPS.md](REQUIREMENTS_GAPS.md) for source paths, approval status and remaining issues.
 
-**Implementation state:** Phase 02. Phase 01 IAM plus Catalog, D1 office Organizations verification/private evidence, and effective-dated exchange rates are implemented. Unrelated business rows remain planned. Executable evidence is in `CatalogManagementTest`, `OrganizationVerificationTest`, and `ExchangeRateTest`.
+**Implementation state (2026-12-22):** every D1 functional requirement is implemented and has executable test evidence. D2 social publication and package changes, and all of D3 investments, are built behind closed phase gates. D2 payments are in progress; real gateways wait on provider documents. See [Implementation status and executable evidence](#implementation-status-and-executable-evidence) for the per-requirement state. The exact routes are in `openapi.yaml`, which a test keeps in step with the router.
 
 Module/entity/API/permission assignments are engineering mappings. FR→UC→phase is transcribed from SRS Appendix D. BR links are the union of the referenced UCs' explicit BR mappings in the UCS trace matrix; a dash means that source mapping supplies no BR. These links must be refined to acceptance-clause/test-method granularity during implementation.
 
@@ -35,9 +35,95 @@ These are actual executable tests inspected at the checkpoint. They prove the st
 | FND-API | [FoundationCorsTest](../tests/Feature/FoundationCorsTest.php), Tests\Feature\FoundationCorsTest | test_allows_configured_dashboard_origin_and_exposes_correlation_header; test_does_not_allow_unconfigured_origin; test_allows_dashboard_preflight_for_request_id_header |
 | FND-ENV, FND-TEST, FND-DOC | Composer/PHPUnit/Pint/Larastan and source/OpenAPI review | Command evidence in FOUNDATION_REPORT; no fabricated business acceptance test |
 
+## Implementation status and executable evidence
+
+State on main at 2026-12-22. "Executable evidence" names the test classes that exercise each requirement. It was compiled from the FR ids cited in each test file, expanding ranges such as `FR-SRCH-01..10`. Where tests exercise a requirement without citing its id, the classes were matched by their test methods. Where nothing is built, a test that only mentions the id is not counted. `INSIDE_FEATURE_*` gates return 404 until their phase opens (see DEPLOYMENT.md §9).
+
+| Requirement | Phase | Status | Executable evidence |
+| --- | --- | --- | --- |
+| FR-AUTH-01 | D1 | Implemented | PublicListingSearchTest, PublicListingPresentationTest, PublicOfficeAndContactTest, PublicCatalogDiscoveryTest (all unauthenticated) |
+| FR-AUTH-02 | D1 | Implemented | CustomerIdentityTest |
+| FR-AUTH-03 | D1 | Implemented | CustomerIdentityTest (cooldown, hourly limit, lockout), AuthenticationSettingsTest (configurable limits) |
+| FR-AUTH-04 | D1; developer/company selection D3 (UC-02) | Implemented | CustomerIdentityTest (requested account types), OfficeOnboardingTest |
+| FR-AUTH-05 | D1 | Implemented | CustomerPhoneChangeTest |
+| FR-AUTH-06 | D1 | Implemented | Bilingual name/title/label fields asserted in PublicCatalogDiscoveryTest, BannerPresentationTest, NotificationCenterTest; right-to-left layout is client-side |
+| FR-AUTH-07 | D1 | Implemented | AccountDeletionIntegrationTest, RequestIntegrationsTest, StaffCustomerAdministrationTest |
+| FR-AUTH-08 | D1 | Implemented | CustomerLegalDocumentsTest |
+| FR-AUTH-09 | D1 | Implemented | StaffAuthenticationTest, StaffAdministrationTest |
+| FR-SRCH-01 | D1 | Implemented | PublicListingSearchTest |
+| FR-SRCH-02 | D1 | Implemented | PublicListingSearchTest |
+| FR-SRCH-03 | D1 | Implemented | PublicListingSearchTest |
+| FR-SRCH-04 | D1 | Implemented | PublicListingSearchTest |
+| FR-SRCH-05 | D1 | Implemented | PublicOfficeAndContactTest |
+| FR-SRCH-06 | D1 | Implemented | InquiryFollowUpTest, SeekerInquiryTest |
+| FR-SRCH-07 | D1 | Implemented | PublicOfficeAndContactTest |
+| FR-SRCH-08 | D1 | Implemented | PublicListingSearchTest, PublicOfficeAndContactTest |
+| FR-SRCH-09 | D1 | Implemented | ReportsAndDuplicatesTest |
+| FR-SRCH-10 | D1 | Implemented | PublicOfficeAndContactTest, PublicOfficeDirectoryTest |
+| FR-REQ-01 | D1 | Implemented | SeekerRequestTest |
+| FR-REQ-02 | D1 | Implemented | SeekerRequestTest |
+| FR-REQ-03 | D1 | Implemented | SeekerRequestTest |
+| FR-REQ-04 | D1 | Implemented | RequestMatchingTest |
+| FR-REQ-05 | D1 | Implemented | RequestOffersTest |
+| FR-REQ-06 | D1 | Implemented | ContinuationAndDigestTest |
+| FR-LST-01 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest |
+| FR-LST-02 | D1 | Implemented | ListingPublicationWorkflowTest, PublicOfficeAndContactTest |
+| FR-LST-03 | D1 | Implemented | MyListingsTest, OfficeListingTest, PublicOfficeAndContactTest |
+| FR-LST-04 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, ReportsAndDuplicatesTest |
+| FR-LST-05 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest |
+| FR-LST-06 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, OfficeListingTest |
+| FR-LST-07 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest |
+| FR-LST-08 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, OfficeListingTest |
+| FR-LST-09 | D1 office credits; D2 owner paid feature (FR text) | Implemented | ListingFeaturingOverviewTest, OfficeListingTest |
+| FR-LST-10 | D1 | Implemented | ReportsAndDuplicatesTest |
+| FR-OFC-01 | D1 | Implemented | OrganizationVerificationTest, OfficeOnboardingTest, StaffOrganizationAdministrationTest |
+| FR-OFC-02 | D1 | Implemented | TrialAndEntitlementTest |
+| FR-OFC-03 | D1 | Implemented | ListingFeaturingOverviewTest, PackagePresentationTest, TrialAndEntitlementTest |
+| FR-OFC-04 | D1 | Implemented | LifecycleCommandTest, TrialAndEntitlementTest |
+| FR-OFC-05 | D1 | Implemented | LifecycleCommandTest, OfficeListingTest, TrialAndEntitlementTest, VerifiedBadgeEntitlementTest |
+| FR-OFC-06 | D1 | Implemented | VerifiedBadgeEntitlementTest |
+| FR-OFC-07 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-OFC-08 | D2 | Built; closed gate `social_publication` | SocialPublicationTest |
+| FR-OFC-09 | D3 | Not built: paid promoted placement depends on live payments (D3) | — |
+| FR-OFC-10 | D3 | No separate API needed: the web portal uses the mobile endpoints and phone sign-in; allow its origin in CORS | OfficeWebPortalAccessTest |
+| FR-INV-01 | D3 | Built; closed gate `investments` | CapabilityVerificationTest |
+| FR-INV-02 | D3 | Built; closed gate `investments` | ProjectPublicationTest |
+| FR-INV-03 | D3 | Built; closed gate `investments` | ProjectPublicationTest |
+| FR-INV-04 | D3 | Built; closed gate `investments` | OpportunityInterestTest |
+| FR-INV-05 | D3 | Built; closed gate `investments` | OpportunityInterestTest |
+| FR-INV-06 | D3 | Built; closed gate `investments` | OpportunityInterestTest |
+| FR-SRV-01 | D1 | Implemented | ServiceCatalogAdministrationTest, ServiceRequestCustomerTest |
+| FR-SRV-02 | D1 | Implemented | ServiceRequestCustomerTest |
+| FR-ADM-01 | D1 | Implemented | ListingPublicationWorkflowTest, ReviewQueueLifecycleTest |
+| FR-ADM-02 | D1 | Implemented | RequestInboxTest, RequestOffersTest |
+| FR-ADM-03 | D1 | Implemented | BrokerageReportTest, InquiryFollowUpTest |
+| FR-ADM-04 | D1 | Implemented | CatalogManagementTest, ExchangeRateTest |
+| FR-ADM-05 | D1 | Implemented | PackageAdministrationTest, PackagePresentationTest |
+| FR-ADM-06 | D1 | Implemented | ManualActivationAndDiscountTest |
+| FR-ADM-07 | D1 | Implemented | ManualActivationAndDiscountTest, ManualPromotionTest |
+| FR-ADM-08 | D1 | Implemented | DashboardAccessTest, ServiceRequestAdministrationTest |
+| FR-ADM-09 | D1 | Implemented | NotificationCenterTest, RequestIntegrationsTest |
+| FR-ADM-10 | D1 | Implemented | MetricsDashboardTest |
+| FR-ADM-11 | D1 | Implemented | BrokerageTermsTest |
+| FR-ADM-12 | D1 | Implemented | AuditExportLimitsTest, StaffCustomerAdministrationTest |
+| FR-ADM-13 | D2 | Social publication queue built (closed gate `social_publication`); payments, receipts and reconciliation in progress, not on main yet | SocialPublicationTest (social queue only) |
+| FR-ADM-14 | D3 | Built; closed gate `investments` | OpportunityInterestTest, ProjectPublicationTest |
+| FR-ADM-15 | Existing | Implemented (banners, customer administration, campaigns); parity with the legacy system unverified (GAP-013) | BannerTest, StaffCustomerAdministrationTest |
+| FR-PAY-01 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-PAY-02 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-PAY-03 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-PAY-04 | D2 | In progress: the Payments module is not on main yet. Real gateway drivers need the provider documents (GAP-011, GAP-012) | — |
+| FR-PAY-05 | D1 | Satisfied: no Syriatel Cash, MTN Cash or Fatora code, route or payment method | LegacyPaymentMethodsAbsentTest |
+| FR-NTF-01 | D1 | Implemented | SeekerRequestTest, RequestOffersTest, ContinuationAndDigestTest, RequestInboxTest, NotificationCenterTest |
+| FR-NTF-02 | D1 | Implemented | ListingPublicationWorkflowTest, MyListingsTest, NotificationActionsTest |
+| FR-NTF-03 | D1 | Implemented | LifecycleCommandTest |
+| FR-NTF-04 | D1 | Implemented | ServiceRequestAdministrationTest |
+| FR-NTF-05 | D1 | Implemented | NotificationCenterTest |
+| FR-NTF-06 | D1 | Implemented | NotificationCenterTest |
+
 ## Functional requirements (79 source identifiers)
 
-All API cells in this table are **planned resource families**, not implemented routes. No D2/D3 business API is active.
+The endpoint, permission and test-case columns below are the original engineering mapping and source scenarios (TS-xx). The current state and real test classes are in the section above.
 
 | Requirement ID | Business rule | Use case | Module | Database entity | API endpoint (planned) | Permission (planned) | Test case (source scenario; planned) | Delivery phase (source) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -153,4 +239,4 @@ All business/security/production acceptance here remains planned. Foundation tes
 | NFR-SCL-01 | Growth without redesign; storage/CDN | Cross-cutting | Infrastructure; Search; Listings | Indexed query/media records | Query/upload resources | As endpoint | Load/queue/storage tests; no unmeasured SLA claim | Applicable release |
 | NFR-OBS-01 | Genuine acceptance, subscriptions, publication, inquiries, deals, review/first-offer/trial events from launch | UC-37–39,46,53–55 | Analytics; event owners | AnalyticsEvent, DailyAggregate | Authorized metrics | analytics.view/export | Unique business-event replay and KPI classification | D1 onward |
 
-At each module gate, replace planned resource families with actual named routes and TS scenarios with executable PHPUnit class/method references and CI results. Cover the alternative/exception scenarios listed in each role document; the basic TS-xx-01 references above are not a complete regression suite. Never mark a module complete because its package or shell exists.
+Every functional requirement now names its executable test classes in [Implementation status and executable evidence](#implementation-status-and-executable-evidence), and CI runs them on SQLite and MySQL 8.4 for each change. Nonfunctional requirements that can only be measured under production load remain open: performance (NFR-PERF-02), availability (NFR-REL-02) and restore drills (NFR-REL-01). See GAP-015 and DEPLOYMENT.md §7–§8. The basic TS-xx-01 scenarios above are not a complete regression suite, and a module is never complete just because its package or shell exists.
