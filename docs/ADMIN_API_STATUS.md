@@ -1,20 +1,21 @@
 # INSIDE — حالة واجهات لوحة التحكم (Admin APIs)
 
-**التاريخ:** 2026-12-21
+**التاريخ:** 2026-12-22
 **الجمهور:** صاحبة المشروع وفريق لوحة التحكم (React).
 **المصدر:** جدول المسارات الفعلي في الخادم (`php artisan route:list --path=api/v1/admin`)، وليس تقديراً.
 
 ## الجواب المختصر
 
-**نعم، واجهات لوحة التحكم الخاصة بالمرحلة الأولى (D1) مكتملة في الخادم: 197 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
+**نعم، واجهات لوحة التحكم مكتملة في الخادم: 209 مسارات تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
 
-- **158 مساراً** تعمل الآن لكل أقسام D1.
-- **39 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
+- **162 مساراً** تعمل الآن لكل أقسام D1.
+- **47 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
   - الاستثمار (D3): 28 مساراً.
   - توثيق قدرات المطوّر وشركة الاستثمار (D3): 7 مسارات.
+  - الدفعات والإيصالات وحركات الحسابات ومطابقة البوابة (D2): 8 مسارات.
   - النشر على السوشال ميديا (D2): 3 مسارات.
   - إلغاء تخفيض الباقة المجدول (D2): مسار واحد.
-- **غير موجود عمداً:** الدفع الإلكتروني والإيصالات ومطابقة البوابة (D2) والظهور المروّج المدفوع (D3)، لأنها تحتاج توثيق مزوّد الدفع وحسابات تجريبية وقواعد التسعير (GAP-011 و GAP-012).
+- **لم يبقَ في الخادم شيء غير مبني.** الظهور المروّج المدفوع (D3) مبني أيضاً، ومساراته في التطبيق لا في اللوحة. ما ينقص بيانات من جهات خارجية فقط: وثيقة بوابة الدفع، ووثيقة بوابة الرسائل النصية، وملف اعتماد Firebase (التفاصيل أدناه).
 
 حين يعرض قسم في اللوحة رسالة «هذا القسم مخطط في الخطوة التالية»، فالسبب في واجهة اللوحة (صفحة لم تُبنَ بعد)، وليس في الخادم.
 
@@ -22,20 +23,20 @@
 
 | القسم في اللوحة | المسارات | الحالة | المتطلبات | التوثيق التفصيلي في `DASHBOARD_API.md` |
 | --- | --- | --- | --- | --- |
-| المصادقة والجلسة | 7 | ✅ جاهز | FR-ADM-12 | §6 |
+| المصادقة والجلسة | 8 | ✅ جاهز (منها قبول دعوة الموظف) | FR-ADM-12، UC-48 | §6 |
 | المؤشرات والرئيسية | 4 | ✅ جاهز | FR-ADM-10 | §7، §27 |
 | المراجعة والعقارات | 23 | ✅ جاهز | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
 | صندوق الطلبات | 13 | ✅ جاهز | FR-ADM-02، FR-REQ-01..06 | §22 |
-| الاستفسارات والصفقات | 20 | ✅ جاهز | FR-ADM-03، FR-ADM-11، FR-SRCH-06 | §17، §23 |
+| الاستفسارات والصفقات | 22 | ✅ جاهز (منها تصحيح العمولة وعكس التحصيل) | FR-ADM-03، FR-ADM-11، FR-SRCH-06 | §17، §23 |
 | الخدمات المضافة | 12 | ✅ جاهز | FR-ADM-08، FR-SRV-01/02 | §24 |
 | المكاتب والباقات | 36 | ✅ جاهز (منها 7 مسارات لقدرات المطوّر والشركة خلف بوابة D3، ومسار تخفيض الباقة خلف بوابة D2) | FR-OFC-01..06، FR-ADM-05..07، FR-INV-01 | §11، §13–§16، §28 |
-| المالية (D2) | 3 | ⚠️ النشر على السوشال ميديا مبني ومغلق؛ الدفع غير موجود | FR-OFC-08، FR-ADM-13 | §29 |
+| المالية (D2) | 11 | ⚠️ مبني ومغلق: الدفعات (8) والنشر على السوشال ميديا (3) | FR-OFC-08، FR-ADM-13، FR-PAY-01..04 | §29، §31 |
 | الاستثمار (D3) | 28 | ⚠️ مبني ومغلق | FR-INV-01..06، FR-ADM-14 | §30 |
 | المحتوى والتواصل | 18 | ✅ جاهز | FR-ADM-09، FR-ADM-15، FR-NTF-05 | §25، §26 |
 | الإعدادات والكتالوج | 8 | ✅ جاهز | FR-ADM-04 | §12، §18 |
-| الفريق والعملاء | 21 | ✅ جاهز | FR-ADM-12، FR-ADM-15 | §8–§10 |
+| الفريق والعملاء | 22 | ✅ جاهز (منها إعادة إرسال دعوة الموظف) | FR-ADM-12، FR-ADM-15، UC-48 | §8–§10 |
 | سجل التدقيق | 4 | ✅ جاهز | FR-ADM-12 | §19 |
-| **المجموع** | **197** | | | |
+| **المجموع** | **209** | | | |
 
 ## البوابات المغلقة وكيف تُفتح
 
@@ -44,26 +45,29 @@
 | `INSIDE_FEATURE_SOCIAL_PUBLICATION=true` | طابور طلبات النشر على السوشال ميديا (جدولة، ثم نشر برابط المنشور) | عند بدء المرحلة D2 |
 | `INSIDE_FEATURE_INVESTMENTS=true` | المشاريع، الفرص، مراجعتها، النشر باسم INSIDE، تسجيلات الاهتمام وتصديرها، نص التنبيه، توثيق قدرات المطوّر وشركة الاستثمار (35 مساراً) | عند بدء المرحلة D3 |
 | `INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true` | إلغاء تخفيض باقة جدوله مكتب، وإظهار التخفيض المجدول في كائن الاشتراك | مع الدفع في D2 |
+| `INSIDE_FEATURE_PAYMENTS=true` | الدفعات وتفاصيلها، المطابقة مع البوابة، إعادة تطبيق الشراء، التصدير، حركات الحسابات، أسعار التمييز والظهور المروّج (8 مسارات)؛ وفي التطبيق: شراء الباقة وتمييز العقار | عند بدء D2، وبعد كتابة مشغّل بوابة الدفع |
+| `INSIDE_FEATURE_PAID_PROMOTIONS=true` | شراء الظهور المروّج من التطبيق (3 مسارات في التطبيق، ولا مسار جديد في اللوحة). يحتاج بوابة الدفع مفتوحة أيضاً | عند بدء D3 |
+
+إعداد تشغيلي ليس بوابة مرحلة: `INSIDE_BROKERAGE_AUTO_ASSIGN_INQUIRIES=true` يسند كل استفسار جديد تلقائياً لموظف المتابعة الأقل حملاً (الافتراضي `false`: الإسناد يدوي).
 
 بعد تغيير أي بوابة على الخادم: `php artisan config:cache`. أقسام البوابات المغلقة تختفي تلقائياً من قائمة اللوحة (`GET /admin/dashboard/capabilities`) حتى للمدير.
 
-## ما ليس في الخادم بعد، ولماذا
+## ما ينتظر جهات خارجية
 
-| البند | المرحلة | السبب | المطلوب للبدء |
+الكود في الخادم كامل لهذه البنود ومختبر، لكنها لا تعمل فعلياً قبل وصول بيانات من خارج الفريق:
+
+| البند | المرحلة | حالة الكود | المطلوب للتشغيل |
 | --- | --- | --- | --- |
-| الدفعات والإيصالات وحركات الحسابات ومطابقة البوابة (FR-ADM-13) | D2 | لا يوجد توثيق رسمي ولا حساب تجريبي لشام كاش أو Paymera، وقواعد فرق السعر والتقريب غير معتمدة | توثيق المزوّد، حساب sandbox، اعتماد قواعد التسعير (GAP-011، GAP-012) |
-| الظهور المروّج المدفوع (FR-OFC-09) | D3 | يعتمد على الدفع | نفس ما سبق |
-| إرسال رمز الدخول بالرسائل النصية | D1 | الكود جاهز (`SMS_DRIVER=http`)، ولا يوجد توثيق عام لبوابة سيرياتيل أو MTN سوريا | وثيقة API الموقّعة من المشغّل واسم المرسِل |
-| الإشعارات الفورية (Push) | D1 | الإشعار يُحفظ في صندوق الإشعارات، لكن لا يوجد مزوّد Push مُعدّ (GAP-008) | حساب مزوّد مثل Firebase |
-
-هذه البنود الأربعة هي كل ما تبقّى في الخادم، وكلها متوقفة على جهات أو قرارات خارجية.
+| الدفع الإلكتروني والإيصالات (FR-PAY-01..04، FR-ADM-13) والظهور المروّج المدفوع (FR-OFC-09) | D2 / D3 | مبني ومختبر بمشغّل بوابة تجريبي. كل طريقة دفع تستخدم المشغّل `unavailable`، فيُرفض الدفع بـ 503 دون تسجيل شيء | وثيقة API رسمية وحساب sandbox من شام كاش أو Paymera لكتابة المشغّل، واعتماد قواعد التسعير والتقريب (GAP-011، GAP-012) |
+| إرسال رمز الدخول بالرسائل النصية | D1 | جاهز (`SMS_DRIVER=http`) | وثيقة API الموقّعة من سيرياتيل أو MTN سوريا واسم المرسِل |
+| الإشعارات الفورية (Push) | D1 | مشغّل Firebase (FCM) جاهز (`PUSH_DRIVER=fcm`). الإشعار يُحفظ في صندوق الإشعارات في كل الأحوال | ملف اعتماد حساب خدمة Firebase (`FCM_PROJECT_ID`، `FCM_CREDENTIALS`) |
 
 ## قيود معروفة على واجهات اللوحة
 
 القائمة المحدّثة للقيود الصغيرة (أشكال الترقيم، صلاحيات غير منفصلة، الملفات المحمية، المبالغ كنصوص…) في **ملحق ج** من `docs/DASHBOARD_API.md`. أبرز ما لم يُنفّذ عمداً في المنطق نفسه:
 
-- تصحيح العمولة بعد تسجيلها، والتحصيل الجزئي، وعكس التحصيل: غير موجودة (تحتاج سياسة معتمدة).
-- لا إسناد تلقائي للاستفسارات ولا لطلبات العقار؛ الإسناد يدوي من صاحب صلاحية `*.assign`.
+- لا إسناد تلقائي لطلبات العقار. الإسناد يدوي من صاحب `requests.assign`، وقبول طلب غير مسند يسنده لمن قبله.
+- أسعار الظهور المروّج وسعة كل موضع لا قيمة افتراضية لها: لا يمكن شراء الظهور حتى يحددها المدير.
 
 ## قرارات اعتُمدت في 2026-12-21
 
@@ -71,6 +75,23 @@
 - **تقرير الوساطة الشهري:** تصديره يتطلب صلاحية منفصلة `brokerage_reports.export` يملكها المدير فقط. تُنشأ على الخادم بتشغيل `php artisan db:seed --force`.
 - **موعد طلب الخدمة:** يمكن تغيير الموعد بعد الجدولة عبر `POST /admin/service-requests/{serviceRequest}/reschedule` بموعد مستقبلي وسبب؛ يُسجَّل في سجل الحالات ويُشعَر العميل.
 - **شكل ثابت للبيانات:** الكتالوج وأسعار الصرف وقرار توثيق المكتب تُعاد الآن بقائمة حقول ثابتة موثقة، لا كسجل قاعدة البيانات الخام.
+
+## قرارات اعتُمدت في 2026-12-22
+
+- **سجل العمولة:**
+  - التحصيل يمكن أن يكون على دفعات: الحقل `amount` اختياري في `.../commission/collect`، ومن دونه يُحصَّل كامل المتبقي. حالة العمولة: `due` ثم `partially_collected` ثم `collected`.
+  - تصحيح المبلغ عبر `POST /admin/inquiries/{inquiry}/commission/adjust` بسبب، ولا ينزل المبلغ عن المحصَّل.
+  - عكس دفعة عبر `POST /admin/inquiries/{inquiry}/commission/collections/{collection}/reverse` بسبب.
+  - الصلاحية الجديدة `commissions.adjust` للمدير فقط، وتُنشأ بتشغيل `php artisan db:seed --force`.
+  - التقرير الشهري والمؤشرات تحسب المحصَّل من الدفعات غير المعكوسة بتاريخ تحصيلها.
+- **إسناد الاستفسارات التلقائي:** اختياري ومغلق افتراضياً. حين يُفعَّل يذهب كل استفسار جديد إلى موظف نشط يتابع الاستفسارات ولا يوزّعها (يملك `inquiries.view` و `inquiries.update` ولا يملك `inquiries.assign`)، ويُختار الأقل استفسارات مفتوحة. يظهر في السجل بفاعل `system`، ويُشعَر الموظف.
+- **الظهور المروّج المدفوع (FR-OFC-09):**
+  - المكتب الذي لديه باقة سارية يشتري ظهوراً لصفحته أو لأحد عقاراته المنشورة، في الرئيسية أو أعلى البحث.
+  - المدير يحدد الأسعار لكل موضع ونوع هدف ومدة، وسعة كل موضع، عبر `PUT /admin/payments/settings` بالحقلين `promotion_options` و `promotion_capacity`.
+  - إن امتلأ الموضع يقترح الخادم أقرب تاريخ متاح.
+  - الظهور يبدأ بعد تأكيد البوابة فقط، ويظهر في `GET /admin/promotions` بمصدر `paid` ورقم الدفعة.
+  - العقار المروّج يتصدر نتائج البحث ويحمل `is_promoted: true`، والعقارات المروّجة في الرئيسية تأتي في القسم `promoted`.
+- **أسعار الصرف:** إدخال سعر ثانٍ لنفس الزوج ونفس وقت السريان يعيد الآن خطأ تحقق 422 على `effective_at` بدل 500.
 
 ## التحقق السريع
 
@@ -84,13 +105,14 @@
 
 الصلاحية المذكورة هي صلاحية المسار نفسه. بعض الإجراءات تتحقق داخلياً من صلاحية إضافية أو من الإسناد (مثل قرار المراجعة: `listings.approve` للقبول و `listings.reject` للرفض). عمود «البوابة» يشير إلى مسار مغلق افتراضياً.
 
-### المصادقة والجلسة — 7 endpoint
+### المصادقة والجلسة — 8 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
 | `POST` | `/admin/auth/login` | auth.login | عام (رمز تحدي MFA أو بلا مصادقة) | — |
 | `POST` | `/admin/auth/logout` | auth.logout | موظف مصادَق | — |
 | `GET` | `/admin/auth/me` | auth.me | موظف مصادَق | — |
+| `POST` | `/admin/auth/invitations/accept` | auth.invitations.accept | عام (رمز الدعوة المرسل بالبريد) | — |
 | `POST` | `/admin/auth/mfa/confirm` | auth.mfa.confirm | عام (رمز تحدي MFA أو بلا مصادقة) | — |
 | `POST` | `/admin/auth/mfa/enroll` | auth.mfa.enroll | عام (رمز تحدي MFA أو بلا مصادقة) | — |
 | `POST` | `/admin/auth/mfa/verify` | auth.mfa.verify | عام (رمز تحدي MFA أو بلا مصادقة) | — |
@@ -151,7 +173,7 @@
 | `POST` | `/admin/requests/{propertyRequest}/reject` | requests.reject | `requests.reject` | — |
 | `POST` | `/admin/requests/{propertyRequest}/seeker-phone/reveal` | requests.seeker-phone.reveal | `sensitive_data.reveal` | — |
 
-### الاستفسارات والصفقات — 20 endpoint
+### الاستفسارات والصفقات — 22 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
@@ -169,7 +191,9 @@
 | `GET` | `/admin/inquiries/{inquiry}` | inquiries.show | `inquiries.view أو inquiries.view_all أو inquiries.assign` | — |
 | `POST` | `/admin/inquiries/{inquiry}/assign` | inquiries.assign | `inquiries.assign` | — |
 | `POST` | `/admin/inquiries/{inquiry}/commission` | inquiries.commission.store | `commissions.record` | — |
+| `POST` | `/admin/inquiries/{inquiry}/commission/adjust` | inquiries.commission.adjust | `commissions.adjust` | — |
 | `POST` | `/admin/inquiries/{inquiry}/commission/collect` | inquiries.commission.collect | `commissions.collect` | — |
+| `POST` | `/admin/inquiries/{inquiry}/commission/collections/{collection}/reverse` | inquiries.commission.collections.reverse | `commissions.adjust` | — |
 | `POST` | `/admin/inquiries/{inquiry}/deal` | inquiries.deal.store | `deals.create` | — |
 | `POST` | `/admin/inquiries/{inquiry}/notes` | inquiries.notes.store | `inquiries.update` | — |
 | `POST` | `/admin/inquiries/{inquiry}/owner/reveal` | inquiries.owner.reveal | `sensitive_data.reveal` | — |
@@ -234,10 +258,18 @@
 | `GET` | `/admin/subscriptions/{subscription}` | subscriptions.show | `subscriptions.view` | — |
 | `DELETE` | `/admin/subscriptions/{subscription}/scheduled-change` | subscriptions.scheduled-change.destroy | `subscriptions.activate_manually` | `subscription_changes` ⚠️ |
 
-### المالية (D2) — 3 endpoint
+### المالية (D2) — 11 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
+| `GET` | `/admin/account-transactions` | account-transactions.index | `payments.view` | `payments` ⚠️ |
+| `GET` | `/admin/payments` | payments.index | `payments.view` | `payments` ⚠️ |
+| `GET` | `/admin/payments/export` | payments.export | `payments.export` | `payments` ⚠️ |
+| `GET` | `/admin/payments/settings` | payments.settings.show | `payments.view` | `payments` ⚠️ |
+| `PUT` | `/admin/payments/settings` | payments.settings.update | `payments.manage` | `payments` ⚠️ |
+| `GET` | `/admin/payments/{payment}` | payments.show | `payments.view` | `payments` ⚠️ |
+| `POST` | `/admin/payments/{payment}/fulfil` | payments.fulfil | `payments.reconcile` | `payments` ⚠️ |
+| `POST` | `/admin/payments/{payment}/reconcile` | payments.reconcile | `payments.reconcile` | `payments` ⚠️ |
 | `GET` | `/admin/social-publications` | social-publications.index | `social_publications.manage` | `social_publication` ⚠️ |
 | `POST` | `/admin/social-publications/{publication}/publish` | social-publications.publish | `social_publications.manage` | `social_publication` ⚠️ |
 | `POST` | `/admin/social-publications/{publication}/schedule` | social-publications.schedule | `social_publications.manage` | `social_publication` ⚠️ |
@@ -311,7 +343,7 @@
 | `GET` | `/admin/settings/exchange-rates` | settings.exchange-rates.index | `exchange_rates.view` | — |
 | `POST` | `/admin/settings/exchange-rates` | settings.exchange-rates.store | `exchange_rates.manage` | — |
 
-### الفريق والعملاء — 21 endpoint
+### الفريق والعملاء — 22 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
@@ -331,6 +363,7 @@
 | `POST` | `/admin/staff` | staff.store | موظف مصادَق | — |
 | `GET` | `/admin/staff/{staff}` | staff.show | موظف مصادَق | — |
 | `PATCH` | `/admin/staff/{staff}` | staff.update | موظف مصادَق | — |
+| `POST` | `/admin/staff/{staff}/invitation/resend` | staff.invitation.resend | موظف مصادَق | — |
 | `POST` | `/admin/staff/{staff}/mfa/reset` | staff.mfa.reset | موظف مصادَق | — |
 | `POST` | `/admin/staff/{staff}/reactivate` | staff.reactivate | موظف مصادَق | — |
 | `PUT` | `/admin/staff/{staff}/roles` | staff.roles.assign | موظف مصادَق | — |

@@ -23,7 +23,7 @@
 13. [الباقات — `admin/packages`](#13-الباقات)
 14. [الاشتراكات — `admin/subscriptions`](#14-الاشتراكات)
 15. [الخصومات الخاصة — `admin/discounts`](#15-الخصومات-الخاصة)
-16. [الترويج اليدوي — `admin/promotions`](#16-الترويج-اليدوي)
+16. [الترويج اليدوي والمدفوع — `admin/promotions`](#16-الترويج-اليدوي-والمدفوع)
 17. [شروط الوساطة — `admin/brokerage-terms`](#17-شروط-الوساطة)
 18. [الإعدادات — `admin/settings`](#18-الإعدادات)
 19. [سجلات التدقيق — `admin/audit-logs`, `admin/sensitive-access-logs`](#19-سجلات-التدقيق)
@@ -1405,9 +1405,9 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 ---
 
-## 16. الترويج اليدوي
+## 16. الترويج اليدوي والمدفوع
 
-ترويج مكتب في الصفحة الرئيسية أو نتائج البحث لمدة محددة.
+ترويج مكتب أو أحد عقاراته في الصفحة الرئيسية أو نتائج البحث لمدة محددة. يُنشئه المدير يدوياً (`source: manual`)، أو يشتريه المكتب من التطبيق (`source: paid`، FR-OFC-09، D3 خلف `INSIDE_FEATURE_PAID_PROMOTIONS` و `INSIDE_FEATURE_PAYMENTS`).
 
 **كائن Promotion:**
 
@@ -1416,12 +1416,16 @@ GET  /admin/dashboard/capabilities                              Authorization: B
   "id": "uuid", "target_type": "organization", "target_id": "uuid",
   "placement": "home", "source": "manual", "status": "active",
   "reason": "…", "starts_at": "…", "ends_at": "…", "created_by": "uuid",
+  "payment_id": null, "purchased_by_user_id": null,
   "cancelled_at": null, "cancelled_by": null, "cancellation_reason": null,
   "created_at": "…"
 }
 ```
 
-`status` محسوبة: `scheduled` (لم يبدأ) · `active` · `ended` · `cancelled`.
+- `status` محسوبة: `scheduled` (لم يبدأ) · `active` · `ended` · `cancelled`.
+- `target_type`: `organization` \| `listing` (الأخير للترويج المدفوع لعقار مكتب).
+- `source`: `manual` \| `paid`. للمدفوع: `created_by = null`، و `payment_id` و `purchased_by_user_id` معبّآن (الدفعة في §31.3). يمكن إلغاء المدفوع بـ §16.3 **دون أي استرداد آلي**.
+- حدث التدقيق للمدفوع: `promotion.activated_by_payment` (بلا فاعل).
 
 ### 16.1 القائمة
 
@@ -4475,7 +4479,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 >
 > ⚠️ **لا توجد بوابة دفع موصولة بعد.** شام كاش و Paymera لم يقدّما توثيقاً رسمياً ولا حساباً تجريبياً (GAP-012)، لذلك كل وسيلة تعمل بالمشغّل `unavailable`: فتح الدفع من التطبيق يعيد **503 `PAYMENT_GATEWAY_UNAVAILABLE`** ولا يُسجَّل شيء. كل ما عدا البوابة نفسها مبني ومختبَر: التسعير والتحويل، والإيصالات، وحركات الحسابات، وتأكيد البوابة، والمطابقة، والتصدير. عند وصول التوثيق يُكتب المشغّل (driver) فقط ويُضبط في `.env`.
 
-**ما يُدفع إلكترونياً (FR-PAY-03):** اشتراك المكتب الجديد، وتجديده، وترقيته (فرق السعر عن المدة المتبقية)، وتمييز الإعلان (للمالك وللمكتب). العمولات والخدمات المضافة لا تُدفع في التطبيق.
+**ما يُدفع إلكترونياً (FR-PAY-03):** اشتراك المكتب الجديد، وتجديده، وترقيته (فرق السعر عن المدة المتبقية)، وتمييز الإعلان (للمالك وللمكتب)، والترويج المدفوع للمكتب أو لعقاره (D3، خلف `INSIDE_FEATURE_PAID_PROMOTIONS` إضافة لبوابة الدفع). العمولات والخدمات المضافة لا تُدفع في التطبيق.
 
 **المسار:**
 
@@ -4497,6 +4501,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | ترقية | فرق السعر × الأيام المتبقية ÷ مدة الفترة، مقرَّب لخانتين (نفس عرض السعر في التطبيق). **لا خصم** |
 | تخفيض | لا يُدفع؛ يُجدول للتجديد (§14.1.2 والتطبيق) ← 422 `PACKAGE_CHANGE_NOT_PAYABLE` |
 | تمييز | سعر المدة المختارة بالدولار من إعدادات §31.7 |
+| ترويج مدفوع (D3) | سعر (الموضع، نوع الهدف، المدة) بالدولار من إعدادات §31.7، ضمن سعة الموضع |
 
 **أثر الدفع الناجح:**
 
@@ -4506,6 +4511,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `subscription_renewal` | اشتراك `scheduled` يبدأ عند نهاية الحالي (أو الآن إن انتهى). تخفيض منتظر لنفس النسخة يُطبَّق (`applied`)، ولغيرها يُلغى |
 | `subscription_upgrade` | الاشتراك الجاري يأخذ مزايا الباقة الأعلى **فوراً** بنفس الفترة، والمستهلك يبقى محسوباً. تخفيض منتظر يُلغى |
 | `listing_featuring` | تمييز يبدأ الآن (أو بعد نهاية تمييز جارٍ) للأيام المدفوعة؛ **لا يمكن إلغاؤه** من التطبيق (409 `FEATURING_PAID_NOT_CANCELLABLE`) |
+| `promotion` (D3) | ترويج `source: paid` للمكتب أو لعقاره في الموضع والمدة المدفوعين، يبدأ عند التأكيد أو في الموعد المختار. `subject = {placement, target_type, target_id, promotion_days, starts_at}`، والنتيجة `fulfillment = {type: "promotion", id, summary: {placement, target_type, target_id, starts_at, ends_at}}` |
 
 أحداث سجل الاشتراك الجديدة (§14.1.1): `subscription.activated_by_payment`، `subscription.renewed_by_payment`، `subscription.upgraded_by_payment`، `subscription.downgrade_applied`، `subscription.started` (بدء تجديد مجدول).
 
@@ -4559,7 +4565,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `organization_id`, `payer_user_id` | UUID |
 | `status` | `pending` \| `succeeded` \| `failed` \| `cancelled` \| `expired` |
 | `method` | `sham_cash` \| `paymera` |
-| `purpose` | `subscription_new` \| `subscription_renewal` \| `subscription_upgrade` \| `listing_featuring` |
+| `purpose` | `subscription_new` \| `subscription_renewal` \| `subscription_upgrade` \| `listing_featuring` \| `promotion` |
 | `reconciliation_status` | `unmatched` \| `matched` \| `mismatch` |
 | `needs_attention` | `1`: غير المطابقة **أو** الناجحة التي لم يُطبَّق مشتراها |
 | `search` | 2–120، جزئي في `reference` و `gateway_reference` |
@@ -4624,6 +4630,8 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 {
   "data": {
     "featuring_options": [{ "days": 7, "price_usd": "10.00" }, { "days": 14, "price_usd": "18.50" }],
+    "promotion_options": [{ "placement": "home", "target_type": "organization", "days": 7, "price_usd": "25.00" }],
+    "promotion_capacity": { "home": 5, "search": null },
     "gateway_currency": "SYP",
     "checkout_expiry_minutes": 30,
     "methods": [
@@ -4641,8 +4649,15 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `featuring_options` | مطلوب (قد تكون فارغة)، ≤10 |
 | `featuring_options.*.days` | مطلوب، 1–365، غير مكرر |
 | `featuring_options.*.price_usd` | مطلوب، حتى خانتين، >0، ≤100000 |
+| `promotion_options` | **اختياري** (D3)، ≤40؛ إن أُرسل يستبدل القائمة |
+| `promotion_options.*.placement` | مطلوب: `home` \| `search` |
+| `promotion_options.*.target_type` | مطلوب: `organization` \| `listing` |
+| `promotion_options.*.days` | مطلوب، 1–365 |
+| `promotion_options.*.price_usd` | مطلوب، حتى خانتين، >0، ≤100000. تكرار (الموضع، نوع الهدف، المدة) ← 422 على `promotion_options` |
+| `promotion_capacity` | **اختياري**: `{ "home": 1–1000 \| null, "search": 1–1000 \| null }`؛ أقصى عدد ترويجات تعمل معاً في الموضع، و `null` بلا حد |
 
-- **لا أسعار افتراضية:** حتى يضبطها المدير لا يمكن شراء التمييز (422 `FEATURING_OPTION_UNKNOWN`).
+- **لا أسعار افتراضية:** حتى يضبطها المدير لا يمكن شراء التمييز (422 `FEATURING_OPTION_UNKNOWN`) ولا الترويج (422 `PROMOTION_OPTION_UNKNOWN`).
+- `featuring_options` إلزامي الإرسال في كل PUT (يمكن أن يكون فارغاً)؛ `promotion_options` و `promotion_capacity` لا يتغيران إن لم يُرسلا. كل مفتاح يُرسل يُسجَّل في حدث `payment.settings_updated` خاص به (`metadata.key`).
 - `methods` للقراءة فقط: التفعيل والمشغّل من `.env` (`PAYMENT_SHAM_CASH_ENABLED`, `PAYMENT_SHAM_CASH_DRIVER`, `PAYMENT_PAYMERA_ENABLED`, `PAYMENT_PAYMERA_DRIVER`). Paymera معطّلة افتراضياً حتى تؤكد دعم الدفع داخل التطبيقات (FR-PAY-02).
 - يُسجَّل `payment.settings_updated` بالقيم قبل/بعد.
 
@@ -4717,7 +4732,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | المكاتب | `organization.registered`, `organization.profile_updated`, `organization.verification_submitted`, `organization.verification_decided`, `organization.document_accessed`, `organization.suspended`, `organization.reactivated` |
 | الكتالوج | `catalog.created`, `catalog.updated`, `catalog.attribute_mapping_changed` |
 | الباقات والاشتراكات | `subscription_package.created`, `subscription_package.updated`, `subscription_package_version.drafted`, `subscription_package_version.updated`, `subscription_package_version.published`, `subscription.trial_claimed`, `subscription.activated_manually`, `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled` (D2) |
-| الخصومات والترويج | `special_discount.created`, `special_discount.revoked`, `promotion.activated_manually`, `promotion.cancelled` |
+| الخصومات والترويج | `special_discount.created`, `special_discount.revoked`, `promotion.activated_manually`, `promotion.activated_by_payment`, `promotion.cancelled` |
 | شروط الوساطة | `brokerage_terms.drafted`, `brokerage_terms.updated`, `brokerage_terms.published`, `brokerage_terms.draft_deleted`, `brokerage_terms.accepted` |
 | الإعدادات | `settings.authentication.updated`, `exchange_rate.created` |
 | التدقيق | `audit.exported` |

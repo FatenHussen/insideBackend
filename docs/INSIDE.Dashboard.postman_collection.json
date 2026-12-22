@@ -6666,7 +6666,7 @@
                 }
               ]
             },
-            "description": "§16.1. الصلاحية: `promotions.view`. الشكل A (20)، الأحدث بدءاً (`starts_at`) أولاً. الفلاتر اختيارية وتُجمع بـ AND. يحفظ أول id في promotion_id."
+            "description": "§16.1. الصلاحية: `promotions.view`. الشكل A (20)، الأحدث بدءاً (`starts_at`) أولاً. الفلاتر اختيارية وتُجمع بـ AND. يحفظ أول id في promotion_id. تشمل القائمة الترويج اليدوي (`source: manual`) والمدفوع من التطبيق (`source: paid` مع `payment_id` و`purchased_by_user_id`، و`target_type` قد يكون `listing`)."
           }
         },
         {
@@ -18663,8 +18663,8 @@
           }
         },
         {
-          "id": "a083a09b-f109-5e2a-a750-9e069d125b62",
-          "name": "ضبط أسعار التمييز",
+          "id": "ddb3ff44-0a12-5d3a-a343-95d50a1d902c",
+          "name": "ضبط أسعار التمييز والترويج",
           "event": [
             {
               "listen": "prerequest",
@@ -18726,10 +18726,10 @@
                 "settings"
               ]
             },
-            "description": "§31.7. الصلاحية: `payments.manage`. يستبدل خيارات التمييز بالكامل (≤10). `days` 1–365 غير مكرر، `price_usd` حتى خانتين >0. لا أسعار افتراضية: بدونها لا يمكن شراء التمييز.\n\n⚠️ القيم في هذا الطلب مثال؛ ضع أسعار الإدارة المعتمدة. يُسجَّل `payment.settings_updated`.",
+            "description": "§31.7. الصلاحية: `payments.manage`. `featuring_options` (إلزامي، ≤10) يستبدل خيارات التمييز: `days` 1–365 غير مكرر، `price_usd` حتى خانتين >0. `promotion_options` (اختياري، D3، ≤40) أسعار الترويج المدفوع لكل (placement: home|search، target_type: organization|listing، days)؛ التكرار ← 422. `promotion_capacity` (اختياري) أقصى عدد ترويجات معاً لكل موضع، `null` بلا حد. ما لا يُرسل من المفتاحين الاختياريين لا يتغير. لا أسعار افتراضية.\n\n⚠️ القيم في هذا الطلب مثال؛ ضع أسعار الإدارة المعتمدة. يُسجَّل `payment.settings_updated`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"featuring_options\": [\n    {\n      \"days\": 7,\n      \"price_usd\": \"10.00\"\n    },\n    {\n      \"days\": 14,\n      \"price_usd\": \"18.50\"\n    },\n    {\n      \"days\": 30,\n      \"price_usd\": \"35.00\"\n    }\n  ]\n}",
+              "raw": "{\n  \"featuring_options\": [\n    {\n      \"days\": 7,\n      \"price_usd\": \"10.00\"\n    },\n    {\n      \"days\": 14,\n      \"price_usd\": \"18.50\"\n    },\n    {\n      \"days\": 30,\n      \"price_usd\": \"35.00\"\n    }\n  ],\n  \"promotion_options\": [\n    {\n      \"placement\": \"home\",\n      \"target_type\": \"organization\",\n      \"days\": 7,\n      \"price_usd\": \"25.00\"\n    },\n    {\n      \"placement\": \"search\",\n      \"target_type\": \"listing\",\n      \"days\": 7,\n      \"price_usd\": \"15.00\"\n    }\n  ],\n  \"promotion_capacity\": {\n    \"home\": 5,\n    \"search\": null\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
