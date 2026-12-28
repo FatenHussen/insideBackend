@@ -3,6 +3,7 @@
 namespace Modules\Identity\Application\Services;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Contracts\CustomerSuspensionParticipant;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Support\Facades\DB;
 use Modules\Audit\Infrastructure\Persistence\Models\SensitiveAccessLog;
@@ -36,6 +37,10 @@ final class CustomerAdministration
                 ->update(['revoked_at' => now(), 'token_id' => null, 'updated_at' => now()]);
             $this->audit->record('customer.suspended', $actor, 'customer', $locked->id,
                 ['reason' => $reason], ['status' => 'active'], ['status' => 'suspended']);
+            // e.g. Listings hides the customer's own listings in the same transaction.
+            foreach ($this->suspensionParticipants() as $participant) {
+                $participant->customerSuspended($locked->id);
+            }
 
             return $locked;
         });
@@ -56,6 +61,9 @@ final class CustomerAdministration
             $locked->forceFill(['status' => 'active'])->save();
             $this->audit->record('customer.reactivated', $actor, 'customer', $locked->id,
                 ['reason' => $reason], ['status' => 'suspended'], ['status' => 'active']);
+            foreach ($this->suspensionParticipants() as $participant) {
+                $participant->customerReactivated($locked->id);
+            }
 
             return $locked;
         });
@@ -84,5 +92,14 @@ final class CustomerAdministration
 
             return $customer->phone;
         });
+    }
+
+    /** @return iterable<CustomerSuspensionParticipant> */
+    private function suspensionParticipants(): iterable
+    {
+        /** @var iterable<CustomerSuspensionParticipant> $participants */
+        $participants = app()->tagged('inside.customer_suspension_participants');
+
+        return $participants;
     }
 }

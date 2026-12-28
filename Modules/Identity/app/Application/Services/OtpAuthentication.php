@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Domain\Contracts\AuthenticationSettings;
 use Modules\Identity\Domain\Contracts\SmsProviderInterface;
+use Modules\Identity\Domain\Exceptions\CustomerAuthException;
 use Modules\Identity\Infrastructure\Persistence\Models\OtpChallenge;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -32,8 +33,12 @@ final class OtpAuthentication
     /**
      * Issues a login or confirmation code. A demo phone ({@see DemoAccounts})
      * gets the fixed demo code without an SMS; every limit still applies.
+     * A phone locked by wrong codes gets OTP_LOCKED; a cooldown or quota gets
+     * RATE_LIMITED, both with Retry-After.
      *
-     * @return array{challenge_id: string, expires_in: int, resend_after: int}
+     * @return array{challenge_id: string, expires_in: int, resend_after: int, attempt_limit: int, attempts_remaining: int}
+     *
+     * @throws CustomerAuthException
      */
     public function request(string $input, string $device, string $ip, string $purpose = 'login', ?User $owner = null): array
     {
@@ -56,10 +61,12 @@ final class OtpAuthentication
             DB::table('otp_phone_states')->insertOrIgnore(['phone_hash' => $phoneHash, 'created_at' => now(), 'updated_at' => now()]);
             $state = DB::table('otp_phone_states')->where('phone_hash', $phoneHash)->lockForUpdate()->first();
             if ($state->locked_until && CarbonImmutable::parse($state->locked_until)->isFuture()) {
-                return ['retry' => max(1, CarbonImmutable::parse($state->locked_until)->timestamp - now()->timestamp)];
+                return ['locked' => max(1, CarbonImmutable::parse($state->locked_until)->timestamp - now()->timestamp)];
             }
+            $failed = (int) $state->failed_attempts;
             if ($state->locked_until) {
                 DB::table('otp_phone_states')->where('phone_hash', $phoneHash)->update(['failed_attempts' => 0, 'locked_until' => null]);
+                $failed = 0;
             }
             if ($state->last_sent_at) {
                 $next = CarbonImmutable::parse($state->last_sent_at)->addSeconds($settings['otp_resend_cooldown_seconds']);
@@ -85,17 +92,28 @@ final class OtpAuthentication
             DB::table('otp_request_events')->insert(['id' => (string) Str::uuid(), 'phone_hash' => $phoneHash, 'device_hash' => $deviceHash, 'ip_hash' => $ipHash, 'created_at' => now()]);
             DB::table('otp_phone_states')->where('phone_hash', $phoneHash)->update(['last_sent_at' => now(), 'updated_at' => now()]);
 
-            return [];
+            return ['failed' => $failed];
         });
+        if (isset($result['locked'])) {
+            $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['locked']]);
+            throw CustomerAuthException::otpLocked($result['locked'], $settings['otp_attempt_limit']);
+        }
         if (isset($result['retry'])) {
             $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry']]);
             throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
         }
+        $challenge = [
+            'challenge_id' => $challengeId,
+            'expires_in' => $settings['otp_expiration_seconds'],
+            'resend_after' => $settings['otp_resend_cooldown_seconds'],
+            'attempt_limit' => $settings['otp_attempt_limit'],
+            'attempts_remaining' => max(0, $settings['otp_attempt_limit'] - (int) ($result['failed'] ?? 0)),
+        ];
         if ($fixedCode !== null) {
             OtpChallenge::whereKey($challengeId)->update(['delivery_status' => 'sent']);
             $this->audit->record($demoCode !== null ? 'otp.demo_code_issued' : 'otp.fixed_code_issued', $owner, metadata: ['purpose' => $purpose]);
 
-            return ['challenge_id' => $challengeId, 'expires_in' => $settings['otp_expiration_seconds'], 'resend_after' => $settings['otp_resend_cooldown_seconds']];
+            return $challenge;
         }
         try {
             $this->sms->sendVerificationCode($phone, $code);
@@ -106,7 +124,7 @@ final class OtpAuthentication
             throw new HttpException(503);
         }
 
-        return ['challenge_id' => $challengeId, 'expires_in' => $settings['otp_expiration_seconds'], 'resend_after' => $settings['otp_resend_cooldown_seconds']];
+        return $challenge;
     }
 
     /** Local/dev bootstrap code. Production always returns null. */
@@ -121,8 +139,15 @@ final class OtpAuthentication
     }
 
     /**
+     * A wrong code on a valid challenge is OTP_CODE_INCORRECT with the tries
+     * left; the try that reaches the limit, and any try while locked, is
+     * OTP_LOCKED. An unknown, expired, replaced or foreign challenge stays a
+     * VALIDATION_ERROR on `code`.
+     *
      * @param  Closure(OtpChallenge): array<string, mixed>  $onVerified
      * @return array<string, mixed>
+     *
+     * @throws CustomerAuthException
      */
     public function verify(string $challengeId, string $code, string $device, string $purpose, ?User $owner, Closure $onVerified): array
     {
@@ -135,7 +160,7 @@ final class OtpAuthentication
             $state = DB::table('otp_phone_states')->where('phone_hash', $lookup->phone_hash)->lockForUpdate()->first();
             $challenge = OtpChallenge::whereKey($challengeId)->lockForUpdate()->firstOrFail();
             if ($state->locked_until && CarbonImmutable::parse($state->locked_until)->isFuture()) {
-                return ['retry' => max(1, CarbonImmutable::parse($state->locked_until)->timestamp - now()->timestamp)];
+                return ['locked' => max(1, CarbonImmutable::parse($state->locked_until)->timestamp - now()->timestamp)];
             }
             if ($challenge->purpose !== $purpose || $challenge->user_id !== $owner?->id
                 || ! hash_equals($challenge->device_hash, $this->digest('device:'.$device))
@@ -151,7 +176,7 @@ final class OtpAuthentication
                     'updated_at' => now(),
                 ]);
 
-                return $locked ? ['retry' => $settings['otp_lockout_seconds']] : ['invalid' => true];
+                return $locked ? ['locked' => $settings['otp_lockout_seconds']] : ['incorrect' => $settings['otp_attempt_limit'] - $attempts];
             }
             $payload = $onVerified($challenge);
             $challenge->forceFill(['consumed_at' => now()])->save();
@@ -159,9 +184,13 @@ final class OtpAuthentication
 
             return ['payload' => $payload];
         });
-        if (isset($result['retry'])) {
+        // Thrown after the transaction so the failed-attempt count is kept.
+        if (isset($result['locked'])) {
             $this->audit->record('otp.verification_locked', $owner);
-            throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
+            throw CustomerAuthException::otpLocked($result['locked'], $settings['otp_attempt_limit']);
+        }
+        if (isset($result['incorrect'])) {
+            throw CustomerAuthException::otpCodeIncorrect($result['incorrect'], $settings['otp_attempt_limit']);
         }
         if (isset($result['invalid'])) {
             throw ValidationException::withMessages(['code' => 'The verification challenge is invalid or expired.']);

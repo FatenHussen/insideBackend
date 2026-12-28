@@ -46,6 +46,12 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
         return new self('ACTIVE_SUBSCRIPTION_EXISTS', 'This organization already has a scheduled or active subscription.', 409);
     }
 
+    /** A suspended office cannot spend its one trial or start a package. */
+    public static function organizationSuspended(): self
+    {
+        return new self('ORGANIZATION_SUSPENDED', 'The organization account is suspended.', 403);
+    }
+
     public static function organizationNotVerified(): self
     {
         return new self('ORGANIZATION_NOT_VERIFIED', 'The organization must be verified before a subscription can start.', 409);

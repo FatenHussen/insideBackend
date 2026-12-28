@@ -280,7 +280,7 @@ final class PublisherListingController extends Controller
     {
         $organization = $this->publishing->ownedOrganization($this->customer($request));
         if ($organization === null) {
-            throw ListingException::officeNotEntitled();
+            throw ListingException::officeNotEntitled('no_office');
         }
 
         return ApiResponse::success($request, $this->featuring->overview($organization->id));

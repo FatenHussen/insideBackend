@@ -55,25 +55,31 @@ final class ListingPublishing
 
     /**
      * FR-LST-03 AC-1 / FR-LST-08: whether the publisher may open the wizard.
+     * `reason` says why not: no_office, office_not_verified,
+     * office_suspended, no_package or limit_reached (null when allowed).
+     * `upgrade` keeps its meaning: what would unblock a limit or package.
      *
-     * @return array{allowed: bool, publisher_type: string, active: int, limit: int|null, upgrade: string|null}
+     * @return array{allowed: bool, publisher_type: string, active: int, limit: int|null, upgrade: string|null, reason: string|null}
      */
     public function eligibility(User $user, string $publisherType): array
     {
         if ($publisherType === Listing::PUBLISHER_OFFICE) {
             $organization = $this->ownedOrganization($user);
-            $subscription = $organization === null ? null : $this->subscriptions->entitledSubscriptionFor($organization->id);
-            if ($organization === null || ! $this->isActiveOffice($organization) || $subscription === null) {
-                return ['allowed' => false, 'publisher_type' => $publisherType, 'active' => 0, 'limit' => null, 'upgrade' => 'package'];
+            $reason = $this->officeRefusal($organization);
+            $subscription = $reason === null && $organization !== null ? $this->subscriptions->entitledSubscriptionFor($organization->id) : null;
+            if ($organization === null || $subscription === null) {
+                return ['allowed' => false, 'publisher_type' => $publisherType, 'active' => 0, 'limit' => null, 'upgrade' => 'package', 'reason' => $reason ?? 'no_package'];
             }
             $active = $this->officeActiveCount($organization->id);
+            $allowed = $active < $subscription->listing_limit;
 
-            return ['allowed' => $active < $subscription->listing_limit, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => $subscription->listing_limit, 'upgrade' => $active < $subscription->listing_limit ? null : 'package'];
+            return ['allowed' => $allowed, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => $subscription->listing_limit, 'upgrade' => $allowed ? null : 'package', 'reason' => $allowed ? null : 'limit_reached'];
         }
 
         $active = $this->ownerActiveCount($user->id);
+        $allowed = $active < self::OWNER_ACTIVE_LIMIT;
 
-        return ['allowed' => $active < self::OWNER_ACTIVE_LIMIT, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => self::OWNER_ACTIVE_LIMIT, 'upgrade' => $active < self::OWNER_ACTIVE_LIMIT ? null : 'office_account'];
+        return ['allowed' => $allowed, 'publisher_type' => $publisherType, 'active' => $active, 'limit' => self::OWNER_ACTIVE_LIMIT, 'upgrade' => $allowed ? null : 'office_account', 'reason' => $allowed ? null : 'limit_reached'];
     }
 
     /**
@@ -427,10 +433,9 @@ final class ListingPublishing
 
     private function assertOfficeQuota(Organization $organization, ?string $exceptListingId): void
     {
-        $subscription = $this->subscriptions->entitledSubscriptionFor($organization->id);
-        if ($subscription === null || ! $this->isActiveOffice($organization)) {
-            throw ListingException::officeNotEntitled();
-        }
+        $this->assertOfficeMayPublish($organization);
+        $subscription = $this->subscriptions->entitledSubscriptionFor($organization->id)
+            ?? throw ListingException::officeNotEntitled('no_package');
         if ($this->officeActiveCount($organization->id, $exceptListingId) >= $subscription->listing_limit) {
             throw ListingException::officeLimitReached($subscription->listing_limit);
         }
@@ -438,17 +443,39 @@ final class ListingPublishing
 
     private function lockOffice(User $user): Organization
     {
-        $organization = Organization::query()->where('owner_user_id', $user->id)->lockForUpdate()->first();
-        if (! $organization instanceof Organization || ! $this->isActiveOffice($organization)) {
-            throw ListingException::officeNotEntitled();
-        }
+        $organization = Organization::query()->where('owner_user_id', $user->id)->lockForUpdate()->first()
+            ?? throw ListingException::officeNotEntitled('no_office');
+        $this->assertOfficeMayPublish($organization);
 
         return $organization;
     }
 
-    private function isActiveOffice(Organization $organization): bool
+    /**
+     * Suspension first, so a suspended office sees its own state rather than
+     * an offer to buy a package.
+     *
+     * @throws ListingException
+     */
+    private function assertOfficeMayPublish(Organization $organization): void
     {
-        return $organization->verification_status === 'verified' && $organization->account_status === 'active';
+        $reason = $this->officeRefusal($organization);
+        if ($reason === 'office_suspended') {
+            throw ListingException::organizationSuspended();
+        }
+        if ($reason !== null) {
+            throw ListingException::officeNotEntitled($reason);
+        }
+    }
+
+    /** Why an office cannot publish regardless of its package, or null. */
+    private function officeRefusal(?Organization $organization): ?string
+    {
+        return match (true) {
+            $organization === null => 'no_office',
+            $organization->account_status !== 'active' => 'office_suspended',
+            $organization->verification_status !== 'verified' => 'office_not_verified',
+            default => null,
+        };
     }
 
     /**

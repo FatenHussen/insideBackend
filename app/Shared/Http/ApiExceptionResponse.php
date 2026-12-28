@@ -25,7 +25,14 @@ final class ApiExceptionResponse
             // A violation may expose curated, client-safe details (e.g. a limit).
             $details = method_exists($exception, 'details') ? $exception->details() : [];
 
-            return ApiResponse::error($request, $exception->errorCode(), $exception->safeMessage(), $exception->httpStatus(), is_array($details) ? $details : []);
+            $error = ApiResponse::error($request, $exception->errorCode(), $exception->safeMessage(), $exception->httpStatus(), is_array($details) ? $details : []);
+            // ...and headers that belong to it, such as Retry-After on a lock.
+            $headers = method_exists($exception, 'headers') ? $exception->headers() : [];
+            foreach (is_array($headers) ? $headers : [] as $name => $value) {
+                $error->headers->set((string) $name, $value);
+            }
+
+            return $error;
         }
 
         $status = $response->getStatusCode();

@@ -3,6 +3,7 @@
 namespace Modules\Organizations\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Contracts\OrganizationSuspensionParticipant;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
@@ -218,6 +219,12 @@ final class StaffOrganizationController extends Controller
             $locked->forceFill(['account_status' => $to])->save();
             $this->audit->record($event, $staff, 'organization', $locked->id,
                 ['reason' => $data['reason']], ['account_status' => $from], ['account_status' => $to]);
+            // e.g. Listings hides or restores the office's listings in the same transaction.
+            foreach (app()->tagged('inside.organization_suspension_participants') as $participant) {
+                if ($participant instanceof OrganizationSuspensionParticipant) {
+                    $to === 'suspended' ? $participant->organizationSuspended($locked->id) : $participant->organizationReactivated($locked->id);
+                }
+            }
 
             return $locked;
         });

@@ -30,6 +30,9 @@ final class ListingFeaturingService
 
         return DB::transaction(function () use ($listing, $startsAt, $now): ListingFeaturing {
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isOfficeListing()) {
+                $this->assertOfficeNotSuspended((string) $locked->organization_id);
+            }
             if (! $locked->isOfficeListing() || ! $locked->isPubliclyVisible($now)) {
                 throw ListingException::notFeaturable();
             }
@@ -40,7 +43,7 @@ final class ListingFeaturingService
 
             $subscription = $this->subscriptions->entitledSubscriptionFor((string) $locked->organization_id, $now);
             if (! $subscription instanceof Subscription) {
-                throw ListingException::officeNotEntitled();
+                throw ListingException::officeNotEntitled('no_package');
             }
 
             $featuring = ListingFeaturing::query()->create([
@@ -133,9 +136,10 @@ final class ListingFeaturingService
     public function overview(string $organizationId, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
+        $this->assertOfficeNotSuspended($organizationId);
         $subscription = $this->subscriptions->entitledSubscriptionFor($organizationId, $now);
         if (! $subscription instanceof Subscription) {
-            throw ListingException::officeNotEntitled();
+            throw ListingException::officeNotEntitled('no_package');
         }
 
         $featurings = ListingFeaturing::query()->where('organization_id', $organizationId)
@@ -181,5 +185,13 @@ final class ListingFeaturingService
             'used' => $subscription->consumedUnits(Subscription::FEATURE_FEATURED_LISTING),
             'remaining' => $subscription->remainingUnits(Subscription::FEATURE_FEATURED_LISTING),
         ];
+    }
+
+    /** @throws ListingException */
+    private function assertOfficeNotSuspended(string $organizationId): void
+    {
+        if (DB::table('organizations')->where('id', $organizationId)->value('account_status') === 'suspended') {
+            throw ListingException::organizationSuspended();
+        }
     }
 }

@@ -79,6 +79,15 @@ final class OrganizationException extends RuntimeException implements BusinessRu
         return new self('REVIEW_TASK_LOCKED', 'Another reviewer is working on this verification request.', 409);
     }
 
+    /**
+     * The owner acts on a suspended office. The code is the one capability
+     * verification uses, so the app shows one office-suspended screen.
+     */
+    public static function suspended(): self
+    {
+        return new self('ORGANIZATION_SUSPENDED', 'The organization account is suspended.', 403);
+    }
+
     public static function notActive(): self
     {
         return new self('ORGANIZATION_NOT_ACTIVE', 'Only an active office can be suspended.', 409);

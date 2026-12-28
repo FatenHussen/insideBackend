@@ -55,6 +55,9 @@ final class SubscriptionLifecycle
         if (! $version->trial_available) {
             throw SubscriptionException::trialNotAvailableForPackage();
         }
+        if ($organization->account_status !== 'active') {
+            throw SubscriptionException::organizationSuspended();
+        }
         if ($organization->verification_status !== 'verified') {
             throw SubscriptionException::organizationNotVerified();
         }

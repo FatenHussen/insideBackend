@@ -47,9 +47,18 @@ final class ListingException extends RuntimeException implements BusinessRuleVio
         return new self('LISTING_LIMIT_REACHED', 'Your package listing limit has been reached. Upgrade your package to publish more.', 409, ['limit' => $limit, 'upgrade' => 'package']);
     }
 
-    public static function officeNotEntitled(): self
+    /**
+     * @param  string  $reason  no_office | office_not_verified | no_package, as eligibility reports it.
+     */
+    public static function officeNotEntitled(string $reason = 'no_package'): self
     {
-        return new self('OFFICE_NOT_ENTITLED', 'The office needs to be verified and to hold an active package or trial to publish.', 409, ['upgrade' => 'package']);
+        return new self('OFFICE_NOT_ENTITLED', 'The office needs to be verified and to hold an active package or trial to publish.', 409, ['upgrade' => 'package', 'reason' => $reason]);
+    }
+
+    /** The office is suspended; the code is the one capability verification uses. */
+    public static function organizationSuspended(): self
+    {
+        return new self('ORGANIZATION_SUSPENDED', 'The organization account is suspended.', 403, ['reason' => 'office_suspended']);
     }
 
     public static function notEditable(): self

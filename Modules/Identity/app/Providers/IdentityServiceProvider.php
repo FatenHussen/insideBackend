@@ -27,6 +27,9 @@ class IdentityServiceProvider extends ServiceProvider
 
         // Shared by the staff login, MFA and invitation acceptance endpoints, per client IP.
         RateLimiter::for('staff-auth', fn (Request $request): Limit => Limit::perMinute(30)->by('staff-auth:'.$request->ip()));
+        // Customer register/login, per client IP, with its own counter: a plain
+        // numeric throttle would share one guest key with every public route.
+        RateLimiter::for('customer-auth', fn (Request $request): Limit => Limit::perMinute(20)->by('customer-auth:'.$request->ip()));
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command('identity:process-deletions')->everyFiveMinutes()->withoutOverlapping();

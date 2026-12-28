@@ -146,15 +146,63 @@ class CustomerIdentityTest extends TestCase
     {
         [$challenge, $device] = $this->challenge();
         for ($attempt = 1; $attempt <= 4; $attempt++) {
+            // A wrong code says how many tries are left; details.code stays for older clients.
             $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($challenge, $device, '000000'))
-                ->assertUnprocessable();
+                ->assertUnprocessable()
+                ->assertJsonPath('error.code', 'OTP_CODE_INCORRECT')
+                ->assertJsonPath('error.details.attempts_remaining', 5 - $attempt)
+                ->assertJsonPath('error.details.attempt_limit', 5)
+                ->assertJsonValidationErrors(['code'], 'error.details');
         }
+        // The fifth wrong code locks the phone: OTP_LOCKED, not a plain rate limit.
         $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($challenge, $device, '000000'))
-            ->assertTooManyRequests()->assertHeader('Retry-After');
+            ->assertTooManyRequests()->assertHeader('Retry-After')
+            ->assertJsonPath('error.code', 'OTP_LOCKED')
+            ->assertJsonPath('error.details.attempt_limit', 5)
+            ->assertJsonStructure(['error' => ['details' => ['retry_after_seconds', 'locked_until']]]);
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($challenge, $device, '000000'))
+            ->assertTooManyRequests()->assertJsonPath('error.code', 'OTP_LOCKED');
 
         $this->travel(61)->seconds();
         $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => fake()->uuid()])
-            ->assertTooManyRequests();
+            ->assertTooManyRequests()->assertHeader('Retry-After')->assertJsonPath('error.code', 'OTP_LOCKED');
+    }
+
+    public function test_an_expired_or_replaced_challenge_is_not_counted_as_a_wrong_code(): void
+    {
+        [$challenge, $device] = $this->challenge();
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($challenge, fake()->uuid(), '000000'))
+            ->assertUnprocessable()->assertJsonPath('error.code', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors(['code'], 'error.details');
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload(fake()->uuid(), $device, '000000'))
+            ->assertUnprocessable()->assertJsonPath('error.code', 'VALIDATION_ERROR');
+    }
+
+    public function test_the_challenge_says_how_many_tries_the_phone_has_left(): void
+    {
+        $device = fake()->uuid();
+        $first = $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])->assertAccepted()
+            ->assertJsonPath('data.attempt_limit', 5)
+            ->assertJsonPath('data.attempts_remaining', 5)
+            ->json('data.challenge_id');
+        $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($first, $device, '000000'))->assertUnprocessable();
+
+        // A cooldown is a plain rate limit, not a lock.
+        $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])
+            ->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])->assertAccepted()
+            ->assertJsonPath('data.attempts_remaining', 4);
+    }
+
+    public function test_customer_auth_has_its_own_rate_limit_counter(): void
+    {
+        // Public reads from the same address do not use up the sign-in budget.
+        for ($request = 1; $request <= 25; $request++) {
+            $this->getJson('/api/v1/public/exchange-rates/current');
+        }
+        $this->postJson('/api/v1/mobile/auth/login/otp/request', ['phone' => '+963944123499', 'device_id' => fake()->uuid()])
+            ->assertStatus(404)->assertJsonPath('error.code', 'PHONE_NOT_REGISTERED');
     }
 
     public function test_resend_cooldown_and_hourly_limit_are_enforced(): void

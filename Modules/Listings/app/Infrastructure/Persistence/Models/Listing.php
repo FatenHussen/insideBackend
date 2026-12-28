@@ -105,6 +105,12 @@ final class Listing extends Model
      */
     public const HIDDEN_OVER_LIMIT = 'over_limit';
 
+    /** The owner's own customer account is suspended (owner listings only). */
+    public const HIDDEN_ACCOUNT = 'account';
+
+    /** The office is suspended (office listings only). */
+    public const HIDDEN_OFFICE_SUSPENDED = 'office_suspended';
+
     public const ARCHIVE_SOLD = 'sold';
 
     public const ARCHIVE_RENTED = 'rented';

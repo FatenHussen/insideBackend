@@ -6,9 +6,9 @@ use Modules\Identity\Http\Controllers\Api\V1\CustomerAuthController;
 Route::controller(CustomerAuthController::class)->group(function (): void {
     Route::get('public/legal-documents', 'legalDocuments')->name('public.legal-documents');
     Route::prefix('mobile')->name('mobile.')->group(function (): void {
-        Route::post('auth/otp/request', 'requestOtp')->name('auth.otp.request');
-        Route::post('auth/otp/verify', 'verify')->name('auth.otp.verify');
-        Route::middleware('throttle:20,1')->group(function (): void {
+        Route::middleware('throttle:customer-auth')->group(function (): void {
+            Route::post('auth/otp/request', 'requestOtp')->name('auth.otp.request');
+            Route::post('auth/otp/verify', 'verify')->name('auth.otp.verify');
             Route::post('auth/register/otp/request', 'requestRegisterOtp')->name('auth.register.otp.request');
             Route::post('auth/register/otp/verify', 'verifyRegister')->name('auth.register.otp.verify');
             Route::post('auth/login/otp/request', 'requestLoginOtp')->name('auth.login.otp.request');

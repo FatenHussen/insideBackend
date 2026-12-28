@@ -1570,7 +1570,7 @@ paths:
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: []
-      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'201': {description: 'Report created; data.report.already_reported = false'}, '200': {description: 'Same reason already reported by this user; data.report.already_reported = true'}, '404': {description: LISTING_NOT_REPORTABLE}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/listings:
     get:
       operationId: api.v1.mobile.listings.index
@@ -3054,7 +3054,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = deletion pending {deletion_request_id, account_status, integration_status, pending_integrations}'}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/account/deletion/request:
     post:
       operationId: api.v1.mobile.account.deletion.request
@@ -3064,7 +3064,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/devices:
     get:
       operationId: api.v1.mobile.auth.devices.index
@@ -3116,7 +3116,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '404': {description: PHONE_NOT_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/login/otp/verify:
     post:
       operationId: api.v1.mobile.auth.login.otp.verify
@@ -3126,7 +3126,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/request:
     post:
       operationId: api.v1.mobile.auth.otp.request
@@ -3136,7 +3136,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/verify:
     post:
       operationId: api.v1.mobile.auth.otp.verify
@@ -3146,7 +3146,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/request:
     post:
       operationId: api.v1.mobile.auth.register.otp.request
@@ -3156,7 +3156,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '409': {description: PHONE_ALREADY_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/verify:
     post:
       operationId: api.v1.mobile.auth.register.otp.verify
@@ -3166,7 +3166,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/company/opportunities:
     get:
       operationId: api.v1.mobile.investments.company.opportunities.index
@@ -3491,7 +3491,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/social-publications:
     get:
       operationId: api.v1.mobile.social-publications.index

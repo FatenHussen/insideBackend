@@ -13,6 +13,7 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingContactTask;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
+use Throwable;
 
 /**
  * Visibility and availability (STATE_TRANSITIONS "Listings").
@@ -96,36 +97,110 @@ final class ListingVisibility
             ->whereNotNull('organization_id')->whereNull('archived_at')->distinct()->pluck('organization_id');
 
         foreach ($organizationIds as $organizationId) {
-            $organization = Organization::query()->find($organizationId);
-            $subscription = $organization instanceof Organization
-                && $organization->account_status === 'active'
-                && $organization->verification_status === 'verified'
-                ? $this->subscriptions->entitledSubscriptionFor((string) $organizationId, $now)
-                : null;
-
-            if ($subscription !== null) {
-                $restored = $this->restoreWithinLimit((string) $organizationId, $subscription->listing_limit, $now);
-                $result['restored'] += $restored['restored'];
-                $result['over_limit'] += $restored['over_limit'];
+            try {
+                $changes = $this->syncOrganization((string) $organizationId, $now);
+            } catch (Throwable $exception) {
+                // One office's bad row must not stop the run for every other office.
+                report($exception);
 
                 continue;
             }
-
-            $ids = Listing::query()->where('organization_id', $organizationId)
-                ->where('publisher_type', Listing::PUBLISHER_OFFICE)->whereNull('archived_at')->pluck('id');
-            foreach ($ids as $id) {
-                $changed = DB::transaction(function () use ($id, $now): bool {
-                    $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
-
-                    return $this->addHideReason($locked, Listing::HIDDEN_SUBSCRIPTION, $now);
-                });
-                if ($changed) {
-                    $result['hidden']++;
-                }
+            foreach ($changes as $key => $count) {
+                $result[$key] += $count;
             }
         }
 
         return $result;
+    }
+
+    /**
+     * One office's listings against its state. A suspended office's listings
+     * stay hidden as suspended (the immediate hide's safety net) and get no
+     * package reason. An entitled office gets its listings back up to the
+     * package limit and is kept within it, so a renewal into a smaller
+     * package hides the excess as over the limit (FR-OFC-05 AC-2, BR-30).
+     * Otherwise its listings are hidden for the package.
+     *
+     * @return array{hidden: int, restored: int, over_limit: int}
+     */
+    public function syncOrganization(string $organizationId, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        $result = ['hidden' => 0, 'restored' => 0, 'over_limit' => 0];
+        $organization = Organization::query()->find($organizationId);
+
+        if ($organization instanceof Organization && $organization->account_status !== 'active') {
+            $result['hidden'] = $this->hideOfficeListings($organizationId, Listing::HIDDEN_OFFICE_SUSPENDED, $now);
+
+            return $result;
+        }
+
+        $subscription = $organization instanceof Organization && $organization->verification_status === 'verified'
+            ? $this->subscriptions->entitledSubscriptionFor($organizationId, $now)
+            : null;
+        if ($subscription === null) {
+            $result['hidden'] = $this->hideOfficeListings($organizationId, Listing::HIDDEN_SUBSCRIPTION, $now);
+
+            return $result;
+        }
+
+        $restored = $this->restoreWithinLimit($organizationId, $subscription->listing_limit, $now);
+        $result['restored'] = $restored['restored'];
+        $result['over_limit'] = $restored['over_limit'] + $this->keepWithinLimit($organizationId, $subscription->listing_limit, $now);
+
+        return $result;
+    }
+
+    /**
+     * Hides a suspended office's listings at once, or on reactivation brings
+     * them back under the package rules. Runs inside the caller's
+     * transaction.
+     */
+    public function syncOfficeSuspension(string $organizationId, bool $suspended, ?CarbonImmutable $now = null): void
+    {
+        $now ??= CarbonImmutable::now();
+        if ($suspended) {
+            $this->hideOfficeListings($organizationId, Listing::HIDDEN_OFFICE_SUSPENDED, $now);
+
+            return;
+        }
+
+        // Without a package the listings take the package reason before the
+        // suspension one goes, so none of them flashes public in between.
+        $organization = Organization::query()->find($organizationId);
+        $entitled = $organization instanceof Organization && $organization->verification_status === 'verified'
+            && $this->subscriptions->entitledSubscriptionFor($organizationId, $now) !== null;
+        if (! $entitled) {
+            $this->hideOfficeListings($organizationId, Listing::HIDDEN_SUBSCRIPTION, $now);
+        }
+        $this->liftReason($this->officeListingIds($organizationId), Listing::HIDDEN_OFFICE_SUSPENDED, $now);
+        if ($entitled) {
+            $this->syncOrganization($organizationId, $now);
+        }
+    }
+
+    /**
+     * A suspended customer's own listings are hidden; reactivation lifts that
+     * reason only. Office listings follow the office instead. Runs inside the
+     * caller's transaction.
+     */
+    public function syncOwnerAccount(string $userId, bool $suspended, ?CarbonImmutable $now = null): void
+    {
+        $now ??= CarbonImmutable::now();
+        $ids = Listing::query()->where('owner_user_id', $userId)->where('publisher_type', Listing::PUBLISHER_OWNER)
+            ->whereNull('archived_at')->orderBy('id')->pluck('id')->all();
+
+        if (! $suspended) {
+            $this->liftReason($ids, Listing::HIDDEN_ACCOUNT, $now);
+
+            return;
+        }
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id, $now): void {
+                $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                $this->addHideReason($locked, Listing::HIDDEN_ACCOUNT, $now);
+            });
+        }
     }
 
     /**
@@ -140,13 +215,19 @@ final class ListingVisibility
 
         return DB::transaction(function () use ($listing, $now): Listing {
             // The office row serialises counting against the limit.
-            Organization::query()->whereKey($listing->organization_id)->lockForUpdate()->first();
+            $organization = Organization::query()->whereKey($listing->organization_id)->lockForUpdate()->first();
+            if ($organization instanceof Organization && $organization->account_status !== 'active') {
+                throw ListingException::organizationSuspended();
+            }
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
             if ($locked->archived_at !== null || ! in_array(Listing::HIDDEN_OVER_LIMIT, $this->reasons($locked), true)) {
                 throw ListingException::invalidTransition();
             }
+            if (! $organization instanceof Organization || $organization->verification_status !== 'verified') {
+                throw ListingException::officeNotEntitled('office_not_verified');
+            }
             $subscription = $this->subscriptions->entitledSubscriptionFor((string) $locked->organization_id, $now)
-                ?? throw ListingException::officeNotEntitled();
+                ?? throw ListingException::officeNotEntitled('no_package');
 
             $remaining = array_diff($this->reasons($locked), [Listing::HIDDEN_OVER_LIMIT]);
             if ($remaining === [] && $this->countsTowardLimit($locked)
@@ -231,6 +312,73 @@ final class ListingVisibility
         });
 
         return $result;
+    }
+
+    /**
+     * Hides the newest-first excess when more listings take a place than
+     * the package allows, e.g. after a renewal into a smaller package. A
+     * listing awaiting review counts as the newest.
+     */
+    private function keepWithinLimit(string $organizationId, int $limit, CarbonImmutable $now): int
+    {
+        if ($this->officeActiveCount($organizationId) <= $limit) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($organizationId, $limit, $now): int {
+            Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
+            $placed = Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
+                ->whereNull('archived_at')->whereNull('hidden_at')
+                ->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED])
+                ->orderByRaw('case when published_at is null then 0 else 1 end')->orderByDesc('published_at')->orderBy('id')
+                ->pluck('id');
+
+            $hidden = 0;
+            foreach ($placed->slice($limit) as $id) {
+                $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($this->addHideReason($locked, Listing::HIDDEN_OVER_LIMIT, $now)) {
+                    $hidden++;
+                }
+            }
+
+            return $hidden;
+        });
+    }
+
+    /** Adds one hide reason to every live listing of an office. */
+    private function hideOfficeListings(string $organizationId, string $reason, CarbonImmutable $now): int
+    {
+        $hidden = 0;
+        foreach ($this->officeListingIds($organizationId) as $id) {
+            $changed = DB::transaction(function () use ($id, $reason, $now): bool {
+                $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+
+                return $this->addHideReason($locked, $reason, $now);
+            });
+            if ($changed) {
+                $hidden++;
+            }
+        }
+
+        return $hidden;
+    }
+
+    /** @param  list<string>  $ids */
+    private function liftReason(array $ids, string $reason, CarbonImmutable $now): void
+    {
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id, $reason, $now): void {
+                $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                $this->removeHideReason($locked, $reason, $now);
+            });
+        }
+    }
+
+    /** @return list<string> */
+    private function officeListingIds(string $organizationId): array
+    {
+        return Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
+            ->whereNull('archived_at')->orderBy('id')->pluck('id')->map(fn ($id): string => (string) $id)->all();
     }
 
     private function countsTowardLimit(Listing $listing): bool

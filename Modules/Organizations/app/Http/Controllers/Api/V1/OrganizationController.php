@@ -78,7 +78,9 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
-        abort_unless($organization->account_status === 'active', 403);
+        if ($organization->account_status !== 'active') {
+            throw OrganizationException::suspended();
+        }
         if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
             throw OrganizationException::notEditable($organization->verification_status);
         }
@@ -106,7 +108,9 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
-        abort_unless($organization->account_status === 'active', 403);
+        if ($organization->account_status !== 'active') {
+            throw OrganizationException::suspended();
+        }
         if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
             throw OrganizationException::notEditable($organization->verification_status);
         }
@@ -137,7 +141,9 @@ final class OrganizationController extends Controller
         abort_unless($organization->owner_user_id === $user->id, 404);
         $verification = DB::transaction(function () use ($user, $organization): VerificationRequest {
             $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->account_status === 'active', 403);
+            if ($locked->account_status !== 'active') {
+                throw OrganizationException::suspended();
+            }
             if (! in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
                 throw OrganizationException::notEditable($locked->verification_status);
             }
