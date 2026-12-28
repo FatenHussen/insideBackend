@@ -27,6 +27,8 @@ Route::prefix('public/listings')->name('public.listings.')->group(function (): v
     /** FR-SRCH-08: open a listing by the number on its card or share message. */
     Route::get('reference/{reference}', [PublicListingController::class, 'showByReference'])
         ->where('reference', '[A-Za-z0-9-]{1,32}')->name('reference.show');
+    Route::get('reference/{reference}/similar', [PublicListingController::class, 'similarByReference'])
+        ->where('reference', '[A-Za-z0-9-]{1,32}')->name('reference.similar');
     Route::get('{listing}', [PublicListingController::class, 'show'])->whereUuid('listing')->name('show');
     /** UC-07 alt. 1: suggestions for a listing that is no longer available. */
     Route::get('{listing}/similar', [PublicListingController::class, 'similar'])->whereUuid('listing')->name('similar');

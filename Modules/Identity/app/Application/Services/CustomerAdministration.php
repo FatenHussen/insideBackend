@@ -62,7 +62,7 @@ final class CustomerAdministration
                 throw CustomerAccountException::notSuspended();
             }
 
-            $locked->forceFill(['status' => 'active'])->save();
+            $locked->forceFill(['status' => 'active', 'suspended_at' => null, 'suspension_user_message' => null])->save();
             $this->audit->record('customer.reactivated', $actor, 'customer', $locked->id,
                 ['reason' => $reason], ['status' => 'suspended'], ['status' => 'active']);
             foreach ($this->suspensionParticipants() as $participant) {

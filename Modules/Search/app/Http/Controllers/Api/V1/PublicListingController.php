@@ -132,12 +132,24 @@ final class PublicListingController extends Controller
      * 404) is shown as «غير متاح» without contact buttons, with similar
      * listings: same purpose and type, the same region first, then the
      * closest price in the same currency, then the newest. Works for any
-     * listing that was published once; it reveals nothing but its reference
-     * and whether it is still available, which the app already knows.
+     * listing that was published once. Beyond its reference and state, only
+     * a listing sold or rented shows its title and labels (the greyed card);
+     * its price stays off this public route.
      */
     public function similar(Request $request, string $listing): JsonResponse
     {
-        $record = Listing::query()->whereNotNull('published_at')->find($listing);
+        return $this->similarTo($request, Listing::query()->whereNotNull('published_at')->with(ListingSearch::CARD_RELATIONS)->find($listing));
+    }
+
+    /** A shared link carries only the reference. */
+    public function similarByReference(Request $request, string $reference): JsonResponse
+    {
+        return $this->similarTo($request, Listing::query()->whereNotNull('published_at')->with(ListingSearch::CARD_RELATIONS)
+            ->where('reference', mb_strtoupper($reference))->first());
+    }
+
+    private function similarTo(Request $request, ?Listing $record): JsonResponse
+    {
         abort_if($record === null, 404);
 
         $items = Listing::query()->publiclyVisible()->with(ListingSearch::CARD_RELATIONS)
@@ -151,12 +163,21 @@ final class PublicListingController extends Controller
             ->limit(10)->get();
         $this->markFavorites($request, $items->all());
 
+        $state = $this->state($record);
+        $stub = ['id' => $record->id, 'reference' => $record->reference, ...$state];
+        if ($state['archive_reason'] !== null) {
+            $labels = PublicListingResource::catalogLabels($record);
+            $stub += [
+                'title' => $record->title_ar,
+                'title_en' => $record->title_en,
+                'property_type' => $labels['property_type'],
+                'purpose' => $labels['purpose'],
+                'location' => $labels['location'],
+            ];
+        }
+
         return ApiResponse::success($request, [
-            'listing' => [
-                'id' => $record->id,
-                'reference' => $record->reference,
-                'availability' => $record->isPubliclyVisible() ? 'available' : ($record->archived_at !== null ? 'archived' : 'unavailable'),
-            ],
+            'listing' => $stub,
             'items' => PublicListingResource::collection($items)->resolve($request),
         ]);
     }
@@ -164,10 +185,11 @@ final class PublicListingController extends Controller
     /**
      * FR-SRCH-04/07: the seeker's saved listings. A saved listing that was
      * later hidden or archived stays in the list with its state (FR-SRCH-07
-     * AC-1), its title and catalog labels, but without its price, images or
+     * AC-1), its title and catalog labels, but without its images or
      * description. A listing that was sold or rented keeps its cover (screen
-     * 11 shows it), served to the customer who saved it by favoriteCover();
-     * a listing hidden for any reason shows none.
+     * 11 shows it), served to the customer who saved it by favoriteCover(),
+     * and its last asking price as `last_price`; a listing hidden or removed
+     * for any other reason shows neither.
      */
     public function favorites(Request $request): JsonResponse
     {
@@ -186,11 +208,12 @@ final class PublicListingController extends Controller
             }
 
             $labels = $listing instanceof Listing ? PublicListingResource::catalogLabels($listing) : null;
+            $state = $this->state($listing);
 
             return [
                 'id' => $favorite->listing_id,
                 'reference' => $listing?->reference,
-                'availability' => $listing?->archived_at !== null ? 'archived' : 'unavailable',
+                ...$state,
                 'is_favorited' => true,
                 'title' => $listing?->title_ar,
                 'cover_image_url' => $listing instanceof Listing && $this->archivedCover($listing) instanceof ListingImage
@@ -198,6 +221,11 @@ final class PublicListingController extends Controller
                 'location' => $labels['location'] ?? null,
                 'property_type' => $labels['property_type'] ?? null,
                 'purpose' => $labels['purpose'] ?? null,
+                'last_price' => $listing instanceof Listing && $state['archive_reason'] !== null ? [
+                    'amount' => $listing->price_amount,
+                    'currency' => $listing->price_currency,
+                    'period' => $listing->purpose?->code === ListingSearch::PURPOSE_RENT ? 'monthly' : null,
+                ] : null,
             ];
         })->values()->all();
 
@@ -249,6 +277,27 @@ final class PublicListingController extends Controller
         ListingFavorite::query()->where('user_id', $user->id)->where('listing_id', $listing)->delete();
 
         return ApiResponse::success($request, ['favorited' => false]);
+    }
+
+    /**
+     * How the app shows a listing it can no longer open: «archived» with its
+     * reason only when the publisher marked it sold or rented; anything else
+     * (hidden, removed by staff, or its owner's account deleted) is simply
+     * «unavailable».
+     *
+     * @return array{availability: string, archive_reason: string|null}
+     */
+    private function state(?Listing $listing): array
+    {
+        if ($listing instanceof Listing && $listing->isPubliclyVisible()) {
+            return ['availability' => 'available', 'archive_reason' => null];
+        }
+        if ($listing instanceof Listing && $listing->archived_at !== null
+            && in_array($listing->archive_reason, [Listing::ARCHIVE_SOLD, Listing::ARCHIVE_RENTED], true)) {
+            return ['availability' => 'archived', 'archive_reason' => $listing->archive_reason];
+        }
+
+        return ['availability' => 'unavailable', 'archive_reason' => null];
     }
 
     /** The approved cover of a listing archived as sold or rented, if any. */

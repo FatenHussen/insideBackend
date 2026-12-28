@@ -154,7 +154,7 @@ final class CustomerIdentity
     {
         DB::transaction(function () use ($user, $deviceId): void {
             $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-            abort_unless($lockedUser->status === 'active', 403);
+            $this->assertAccountCanAuthenticate($lockedUser);
             $device = DB::table('user_devices')->where('user_id', $lockedUser->id)->where('id', $deviceId)->lockForUpdate()->first();
             abort_unless($device !== null, 404);
             $lockedUser->tokens()->whereKey($device->token_id)->delete();

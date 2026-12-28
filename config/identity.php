@@ -75,6 +75,13 @@ return [
      */
     'fixed_otp_code' => env('INSIDE_FIXED_OTP_CODE'),
 
+    /**
+     * Days a deleted account's phone stays reserved before the same number
+     * may register again. Default 30 is an engineering placeholder pending
+     * the published retention policy (GAP-014).
+     */
+    'deleted_phone_reuse_days' => (int) env('INSIDE_DELETED_PHONE_REUSE_DAYS', 30),
+
     'demo_accounts' => [
         'enabled' => (bool) env('INSIDE_DEMO_ACCOUNTS_ENABLED', false),
         'code' => env('INSIDE_DEMO_OTP_CODE'),

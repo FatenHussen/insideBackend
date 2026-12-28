@@ -20,9 +20,15 @@ class StaffCustomerActionRequest extends FormRequest
     {
         $field = $this->routeIs('api.v1.admin.customers.phone.reveal') ? 'purpose' : 'reason';
 
-        return [
+        $rules = [
             $field => ['required', 'string', 'min:3', $field === 'purpose' ? 'max:500' : 'max:1000'],
             'status' => ['prohibited'],
         ];
+        if ($this->routeIs('api.v1.admin.customers.suspend')) {
+            // Shown to the customer; `reason` stays the internal staff note.
+            $rules['user_message'] = ['sometimes', 'nullable', 'string', 'min:3', 'max:500'];
+        }
+
+        return $rules;
     }
 }

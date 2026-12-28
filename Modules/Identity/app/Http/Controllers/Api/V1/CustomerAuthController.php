@@ -142,7 +142,7 @@ final class CustomerAuthController extends Controller
         try {
             $user = DB::transaction(function () use ($user, $data, $newPath): User {
                 $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-                abort_unless($locked->status === 'active', 403);
+                $this->identity->assertAccountCanAuthenticate($locked);
                 $locked->fill($data);
                 if ($newPath) {
                     $locked->forceFill(['profile_image_path' => $newPath]);
@@ -189,7 +189,7 @@ final class CustomerAuthController extends Controller
         $input = $request->validated();
         $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'phone_change', $user, function (OtpChallenge $challenge) use ($user, $request): array {
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'active', 403);
+            $this->identity->assertAccountCanAuthenticate($locked);
             if (User::where('phone', $challenge->phone)->whereKeyNot($user->id)->exists()) {
                 throw ValidationException::withMessages(['phone' => 'This phone number cannot be used.']);
             }
@@ -216,7 +216,7 @@ final class CustomerAuthController extends Controller
         $input = $request->validated();
         $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'deletion', $user, function () use ($user): array {
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->status === 'active', 403);
+            $this->identity->assertAccountCanAuthenticate($locked);
 
             return $this->identity->requestDeletion($locked);
         });
