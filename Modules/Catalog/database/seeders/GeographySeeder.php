@@ -39,8 +39,8 @@ class GeographySeeder extends Seeder
             'damascus-rukn-eddin' => ['ar' => 'ركن الدين', 'en' => 'Rukn al-Din'],
             'damascus-qaboun' => ['ar' => 'القابون', 'en' => 'Qaboun'],
             'damascus-barzeh' => ['ar' => 'برزة', 'en' => 'Barzeh'],
-            'damascus-kafr-souseh' => ['ar' => 'كفر سوسة', 'en' => 'Kafr Souseh'],
-            'damascus-dummar' => ['ar' => 'دمر', 'en' => 'Dummar'],
+            'damascus-kafr-souseh' => ['ar' => 'كفرسوسة', 'en' => 'Kafr Souseh'],
+            'damascus-dummar' => ['ar' => 'مشروع دمر', 'en' => 'Dummar Project'],
             'damascus-muhajireen' => ['ar' => 'المهاجرين', 'en' => 'Muhajireen'],
         ]],
         'rural-damascus' => ['ar' => 'ريف دمشق', 'en' => 'Rural Damascus', 'districts' => [

@@ -18,10 +18,15 @@ use Illuminate\Validation\ValidationException;
 use Modules\Identity\Application\Services\PhoneNormalizer;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Organizations\Application\Services\CapabilityVerification;
 use Modules\Organizations\Domain\Exceptions\OrganizationException;
+use Modules\Organizations\Http\Resources\CapabilityDocumentResource;
+use Modules\Organizations\Http\Resources\CapabilityRequestResource;
 use Modules\Organizations\Http\Resources\OrganizationDocumentResource;
 use Modules\Organizations\Http\Resources\OrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
+use Modules\Organizations\Infrastructure\Persistence\Models\CapabilityDocument;
+use Modules\Organizations\Infrastructure\Persistence\Models\CapabilityRequest;
 use Modules\Organizations\Infrastructure\Persistence\Models\DocumentRequirement;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
@@ -38,6 +43,7 @@ final class OrganizationController extends Controller
         private AuditRecorder $audit,
         private PhoneNormalizer $phoneNormalizer,
         private NotificationDispatcher $notifications,
+        private CapabilityVerification $capabilities,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -118,11 +124,19 @@ final class OrganizationController extends Controller
         if ($organization->account_status !== 'active') {
             throw OrganizationException::suspended();
         }
+        $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
+        $capabilityType = $this->verifiableType($organization);
+        if ($capabilityType !== null) {
+            $file = $request->file('document');
+            abort_unless($file !== null, 422);
+            $document = $this->capabilities->uploadDocument($user, $organization, $capabilityType, $data['document_type'], $file);
+
+            return ApiResponse::success($request, ['document' => (new CapabilityDocumentResource($document))->resolve($request)], 201);
+        }
         $this->assertOfficeReview($organization);
         if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
             throw OrganizationException::notEditable($organization->verification_status);
         }
-        $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
         $requirement = $this->officeRequirements()->firstWhere('code', $data['document_type']) ?? throw OrganizationException::documentTypeUnknown();
         $file = $request->file('document');
         $path = $file->store('organization-documents/'.$organization->id, 'local');
@@ -148,6 +162,12 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         abort_unless($organization->owner_user_id === $user->id, 404);
+        $capabilityType = $this->verifiableType($organization);
+        if ($capabilityType !== null) {
+            $submitted = $this->capabilities->submit($user, $organization, $capabilityType);
+
+            return ApiResponse::success($request, ['verification' => $this->ownerCapabilityVerification($request, $submitted)], 202);
+        }
         $verification = DB::transaction(function () use ($user, $organization): VerificationRequest {
             $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
             if ($locked->account_status !== 'active') {
@@ -183,6 +203,14 @@ final class OrganizationController extends Controller
     {
         abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
 
+        $capabilityType = $this->verifiableType($organization);
+        if ($capabilityType !== null) {
+            $latest = CapabilityRequest::query()->where('organization_id', $organization->id)->where('capability_type', $capabilityType)
+                ->orderByDesc('submission_version')->first();
+
+            return ApiResponse::success($request, ['verification' => $latest === null ? null : $this->ownerCapabilityVerification($request, $latest)]);
+        }
+
         $latest = VerificationRequest::where('organization_id', $organization->id)->latest('submission_version')->first();
 
         return ApiResponse::success($request, ['verification' => $latest === null ? null : $this->ownerVerification($request, $latest)]);
@@ -195,6 +223,24 @@ final class OrganizationController extends Controller
     public function documents(Request $request, Organization $organization): JsonResponse
     {
         abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
+
+        $capabilityType = $this->verifiableType($organization);
+        if ($capabilityType !== null) {
+            $documents = CapabilityDocument::query()->where('organization_id', $organization->id)->where('capability_type', $capabilityType)
+                ->whereNull('replaced_at')->orderBy('document_type')->get();
+            $requirements = DocumentRequirement::query()->where('organization_type', $capabilityType)->where('is_active', true)
+                ->orderBy('display_order')->orderBy('code')->get();
+
+            return ApiResponse::success($request, [
+                'requirements' => $requirements->map(fn (DocumentRequirement $requirement): array => [
+                    'code' => $requirement->code,
+                    'name' => ['ar' => $requirement->name_ar, 'en' => $requirement->name_en],
+                    'is_required' => $requirement->is_required,
+                    'document_id' => $documents->firstWhere('document_type', $requirement->code)?->id,
+                ])->values()->all(),
+                'documents' => CapabilityDocumentResource::collection($documents)->resolve($request),
+            ]);
+        }
 
         $documents = OrganizationDocument::query()->where('organization_id', $organization->id)->whereNull('replaced_at')
             ->orderBy('document_type')->get();
@@ -356,7 +402,33 @@ final class OrganizationController extends Controller
     private function officeRequirements(): Collection
     {
         return DocumentRequirement::query()->where('organization_type', OrganizationCapability::TYPE_OFFICE)->where('is_active', true)
-            ->orderBy('created_at')->orderBy('code')->get();
+            ->orderBy('display_order')->orderBy('code')->get();
+    }
+
+    /**
+     * Developer and investment-company onboarding uses the same documents
+     * screen as the office; the registered capability is the one under review.
+     */
+    private function verifiableType(Organization $organization): ?string
+    {
+        $types = $this->capabilityTypes($organization);
+        if ($this->isOffice($types)) {
+            return null;
+        }
+
+        foreach (OrganizationCapability::VERIFIABLE_TYPES as $type) {
+            if (in_array($type, $types, true)) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    private function ownerCapabilityVerification(Request $request, CapabilityRequest $verification): array
+    {
+        return (new CapabilityRequestResource($verification))->resolve($request);
     }
 
     /**
@@ -414,7 +486,7 @@ final class OrganizationController extends Controller
             'commercial_registration_number' => ['sometimes', 'nullable', 'string', 'min:2', 'max:200'],
             'address' => [$creating ? 'required' : 'sometimes', 'string', 'max:1000'],
             'contact_numbers' => ['sometimes', 'array', 'min:1', 'max:5'], 'contact_numbers.*' => ['string', 'max:40'],
-            'region_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
+            'region_id' => [$creating ? 'required' : 'sometimes', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
             'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:5000'], 'logo' => $image, 'cover' => $image,
             'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],

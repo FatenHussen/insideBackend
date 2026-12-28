@@ -32,15 +32,20 @@ class ReportsAndDuplicatesTest extends TestCase
 
         $reporter = User::factory()->create();
         $this->actingAsCustomer($reporter);
-        $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'incorrect_price'])->assertCreated();
-        // AC-3: the same user, listing and reason does not create a second report.
+        $created = $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'incorrect_price'])->assertCreated();
+        $created->assertJsonPath('data.report.already_reported', false)
+            ->assertJsonPath('data.report.reference', fn (mixed $reference): bool => is_string($reference) && str_starts_with($reference, 'RPT-'));
+        $this->assertNotNull($created->json('data.report.created_at'));
+        // AC-3: the same user, listing and reason does not create a second open report.
         $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'incorrect_price'])->assertOk()
-            ->assertJsonPath('data.report.already_reported', true);
-        $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'other'])->assertUnprocessable();
-        $this->assertDatabaseCount('moderation_listing_reports', 1);
+            ->assertJsonPath('data.report.already_reported', true)
+            ->assertJsonPath('data.report.reference', $created->json('data.report.reference'));
+        // The design marks the description optional, including for "other".
+        $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'other'])->assertCreated();
+        $this->assertDatabaseCount('moderation_listing_reports', 2);
 
         $this->signInStaff('reviewer');
-        $this->getJson('/api/v1/admin/reviews/summary')->assertOk()->assertJsonPath('data.queues.reported', 1);
+        $this->getJson('/api/v1/admin/reviews/summary')->assertOk()->assertJsonPath('data.queues.reported', 2);
         $reportId = $this->getJson('/api/v1/admin/reviews/reports')->assertOk()->json('data.items.0.id');
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'listing_hidden', 'note' => 'سعر مضلل'])->assertOk();
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'dismissed', 'note' => 'again'])->assertConflict();
@@ -55,6 +60,12 @@ class ReportsAndDuplicatesTest extends TestCase
         $this->signInStaff('admin');
         $this->postJson('/api/v1/admin/listings/'.$id.'/unhide', ['reason' => 'تم تصحيح السعر'])->assertOk();
         $this->getJson('/api/v1/public/listings/'.$id)->assertOk();
+
+        // After the first report is closed the same user may report the same reason again.
+        $this->actingAsCustomer($reporter);
+        $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => 'incorrect_price'])->assertCreated()
+            ->assertJsonPath('data.report.already_reported', false);
+        $this->assertDatabaseCount('moderation_listing_reports', 3);
     }
 
     public function test_reports_require_sign_in_and_a_public_listing(): void

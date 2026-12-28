@@ -255,8 +255,12 @@ class StaffOrganizationAdministrationTest extends TestCase
             'document' => UploadedFile::fake()->create('registration.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertCreated();
         $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [
-            'document_type' => 'owner_identity',
-            'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf'),
+            'document_type' => 'activity_proof',
+            'document' => UploadedFile::fake()->create('activity.pdf', 60, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [
+            'document_type' => 'company_notice',
+            'document' => UploadedFile::fake()->create('notice.pdf', 40, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertCreated();
         $this->postJson('/api/v1/mobile/organizations/'.$organization->id.'/submit-verification')->assertAccepted();
 

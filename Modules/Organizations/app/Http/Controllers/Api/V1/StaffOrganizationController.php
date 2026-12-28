@@ -217,7 +217,9 @@ final class StaffOrganizationController extends Controller
             if ($locked->account_status !== $from) {
                 throw $from === 'active' ? OrganizationException::notActive() : OrganizationException::notSuspended();
             }
-            $locked->forceFill(['account_status' => $to])->save();
+            $locked->forceFill($to === 'suspended'
+                ? ['account_status' => $to, 'suspended_at' => now(), 'suspension_reason' => $data['reason']]
+                : ['account_status' => $to, 'suspended_at' => null, 'suspension_reason' => null])->save();
             $this->audit->record($event, $staff, 'organization', $locked->id,
                 ['reason' => $data['reason']], ['account_status' => $from], ['account_status' => $to]);
             // e.g. Listings hides or restores the office's listings in the same transaction.

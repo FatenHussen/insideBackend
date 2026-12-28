@@ -61,7 +61,7 @@ class CustomerIdentityTest extends TestCase
             ->assertJsonPath('data.expires_at', now()->addDays(90)->toIso8601String());
         $this->assertSame('+963*******56', $response->json('data.user.phone_masked'));
         $response->assertJsonPath('data.user.display_name', 'Faten User')
-            ->assertJsonPath('data.user.profile_completed', true)
+            ->assertJsonPath('data.user.profile_completed', false)
             ->assertJsonPath('data.user.home_region', null);
         $this->assertDatabaseHas('identity_users', ['phone' => '+963944123456', 'status' => 'active']);
         $this->assertDatabaseCount('consent_records', 2);
@@ -227,8 +227,10 @@ class CustomerIdentityTest extends TestCase
             ->assertUnprocessable();
         $this->assertNotSame('Updated', $user->fresh()->display_name);
 
-        $user->forceFill(['status' => 'suspended'])->save();
-        $this->getJson('/api/v1/mobile/profile')->assertForbidden();
+        $user->forceFill(['status' => 'suspended', 'suspended_at' => now(), 'suspension_user_message' => 'Account paused'])->save();
+        $this->getJson('/api/v1/mobile/profile')->assertForbidden()
+            ->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED')
+            ->assertJsonPath('error.details.user_message', 'Account paused');
     }
 
     public function test_device_revocation_is_scoped_to_the_authenticated_customer(): void

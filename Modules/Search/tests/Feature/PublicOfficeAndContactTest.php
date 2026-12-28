@@ -135,6 +135,6 @@ class PublicOfficeAndContactTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $reference = Listing::query()->findOrFail($id)->reference;
-        $this->assertStringEndsWith('/listings/'.$reference, (string) $this->getJson('/api/v1/public/listings/'.$id)->json('data.listing.share_url'));
+        $this->assertStringEndsWith('/p/'.$reference, (string) $this->getJson('/api/v1/public/listings/'.$id)->json('data.listing.share_url'));
     }
 }

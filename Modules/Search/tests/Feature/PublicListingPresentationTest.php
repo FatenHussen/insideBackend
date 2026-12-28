@@ -17,6 +17,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingAttributeValue;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
 use Modules\Listings\Tests\Feature\ListingTestHelpers;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Tests\TestCase;
@@ -187,14 +188,42 @@ class PublicListingPresentationTest extends TestCase
         $this->listing(['hidden_at' => now(), 'hidden_reason' => 'moderation']);
 
         $this->getJson('/api/v1/public/listings/'.$sold->id)->assertNotFound();
-        $response = $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
+        $response =         $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
             ->assertJsonPath('data.listing.reference', $sold->reference)
-            ->assertJsonPath('data.listing.availability', 'archived');
+            ->assertJsonPath('data.listing.availability', 'archived')
+            ->assertJsonPath('data.listing.archive_reason', 'sold')
+            ->assertJsonPath('data.listing.title', $sold->title_ar)
+            ->assertJsonPath('data.listing.property_type.code', 'apartment')
+            ->assertJsonPath('data.listing.purpose.code', 'sale')
+            ->assertJsonMissingPath('data.listing.last_price')
+            ->assertJsonMissingPath('data.listing.price');
+        $seeker = User::factory()->create();
+        \Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite::query()->create([
+            'user_id' => $seeker->id, 'listing_id' => $sold->id, 'favorited_at' => now(),
+        ]);
+        $this->actingAsCustomer($seeker);
+        $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
+            ->assertJsonPath('data.listing.last_price.amount', $sold->price_amount);
+        $this->app['auth']->forgetGuards();
+        $this->withoutToken();
         $this->assertSame([$close->id, $far->id, $syp->id, $otherRegion->id], array_column($response->json('data.items'), 'id'));
         $this->assertSame('عقار للاختبار', $response->json('data.items.0.title'));
+        // A shared link carries only the reference, in any case.
+        $this->getJson('/api/v1/public/listings/reference/'.mb_strtolower((string) $sold->reference).'/similar')->assertOk()
+            ->assertJsonPath('data.listing.id', $sold->id)
+            ->assertJsonPath('data.listing.archive_reason', 'sold');
+        $this->getJson('/api/v1/public/listings/reference/LST-NOPE/similar')->assertNotFound();
 
         $this->getJson('/api/v1/public/listings/'.$close->id.'/similar')->assertOk()
-            ->assertJsonPath('data.listing.availability', 'available');
+            ->assertJsonPath('data.listing.availability', 'available')
+            ->assertJsonPath('data.listing.archive_reason', null)
+            ->assertJsonMissingPath('data.listing.title');
+        // A listing removed with its owner's account is unavailable, with nothing more to show.
+        $removed = $this->listing(['archived_at' => now(), 'archive_reason' => 'account_deleted']);
+        $this->getJson('/api/v1/public/listings/'.$removed->id.'/similar')->assertOk()
+            ->assertJsonPath('data.listing.availability', 'unavailable')
+            ->assertJsonPath('data.listing.archive_reason', null)
+            ->assertJsonMissingPath('data.listing.title');
         $neverPublished = $this->listing(['status' => Listing::STATUS_DRAFT, 'published_at' => null]);
         $this->getJson('/api/v1/public/listings/'.$neverPublished->id.'/similar')->assertNotFound();
         $this->getJson('/api/v1/public/listings/'.Str::uuid().'/similar')->assertNotFound();
@@ -218,7 +247,7 @@ class PublicListingPresentationTest extends TestCase
             ->assertJsonCount(1, 'data.sale')->assertJsonPath('data.sale.0.id', $newSale->id);
     }
 
-    public function test_a_saved_archived_listing_keeps_its_title_labels_and_cover_but_no_price(): void
+    public function test_a_saved_sold_listing_keeps_its_title_labels_cover_and_last_price_only(): void
     {
         $owner = User::factory()->create();
         $id = $this->submitListing($owner, details: ['title_ar' => 'شقة في مشروع دمر']);
@@ -236,6 +265,9 @@ class PublicListingPresentationTest extends TestCase
         $this->actingAsCustomer($seeker);
         $item = $this->getJson('/api/v1/mobile/favorites')->assertOk()->json('data.items.0');
         $this->assertSame('archived', $item['availability']);
+        $this->assertSame('sold', $item['archive_reason']);
+        $listing = Listing::query()->findOrFail($id);
+        $this->assertSame(['amount' => $listing->price_amount, 'currency' => $listing->price_currency, 'period' => null], $item['last_price']);
         $this->assertSame('شقة في مشروع دمر', $item['title']);
         $this->assertTrue($item['is_favorited']);
         // A sold listing keeps its photo for the customer who saved it, and for nobody else.

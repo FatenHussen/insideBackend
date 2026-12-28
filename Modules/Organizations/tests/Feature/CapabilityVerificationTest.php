@@ -32,7 +32,15 @@ class CapabilityVerificationTest extends TestCase
         Storage::fake('public');
         $this->seed(AccessControlDatabaseSeeder::class);
         $this->seed(CapabilityDocumentRequirementSeeder::class);
+        $governorateId = fake()->uuid();
+        $this->regionId = fake()->uuid();
+        DB::table('catalog_regions')->insert([
+            ['id' => $governorateId, 'parent_id' => null, 'code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $this->regionId, 'parent_id' => $governorateId, 'code' => 'damascus-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
     }
+
+    private string $regionId;
 
     public function test_one_organization_holds_both_capabilities_without_touching_the_office_verification(): void
     {
@@ -195,7 +203,7 @@ class CapabilityVerificationTest extends TestCase
         $this->actingAsCustomer($owner);
         $id = (string) $this->postJson('/api/v1/mobile/organizations', [
             'commercial_name' => 'Inside Group', 'commercial_registration_number' => 'CR '.random_int(1000, 99999),
-            'address' => 'Damascus', 'contact_numbers' => ['+963944123456'],
+            'address' => 'Damascus', 'region_id' => $this->regionId, 'contact_numbers' => ['+963944123456'],
         ])->assertCreated()->json('data.organization.id');
 
         return [$owner, $id];

@@ -28,7 +28,7 @@ class AppScreenTest extends TestCase
             ->assertJsonPath('data.screens.splash.tagline_ar', 'من زاوية مختلفة')
             ->assertJsonPath('data.screens.splash.image_url', null)
             ->assertJsonMissingPath('data.screens.splash.headline_ar')
-            ->assertJsonPath('data.screens.welcome.headline_ar', 'بيتك القادم، من زاوية مختلفة')
+            ->assertJsonPath('data.screens.welcome.headline_ar', 'بيتك القادم من زاوية مختلفة')
             ->assertJsonPath('data.screens.welcome.primary_cta_ar', 'ابدأ الآن')
             ->assertJsonMissingPath('data.screens.welcome.updated_by');
 

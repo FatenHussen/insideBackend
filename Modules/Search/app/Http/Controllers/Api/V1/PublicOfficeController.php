@@ -122,7 +122,7 @@ final class PublicOfficeController extends Controller
         abort_if($record === null || ! $record->isOfficeListing(), 404);
 
         $organization = Organization::query()->findOrFail($record->organization_id);
-        $shareUrl = rtrim((string) config('inside.share_base_url'), '/').'/listings/'.$record->reference;
+        $shareUrl = rtrim((string) config('inside.share_base_url'), '/').'/p/'.$record->reference;
         // AC-2: the WhatsApp message carries the listing number and link.
         $message = 'مرحبًا، أستفسر عن العقار رقم '.$record->reference.' '.$shareUrl;
 

@@ -35,6 +35,8 @@ final class StaffOrganizationResource extends JsonResource
             'account_status' => $organization->account_status,
             'profile_version' => $organization->profile_version,
             'verified_at' => $organization->getAttribute('verified_at')?->toISOString(),
+            'suspended_at' => $organization->getAttribute('suspended_at')?->toISOString(),
+            'suspension_reason' => $organization->getAttribute('suspension_reason'),
             'created_at' => $organization->getAttribute('created_at')?->toISOString(),
             'region' => app(RegionDirectory::class)->summary($organization->region_id),
             'whatsapp_number' => $organization->whatsapp_number,

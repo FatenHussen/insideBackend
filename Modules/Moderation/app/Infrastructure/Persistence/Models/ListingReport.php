@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * FR-SRCH-09: a user's report about a listing.
  *
  * @property string $id
+ * @property string $reference
  * @property string $listing_id
  * @property string $reporter_user_id
  * @property string $reason
@@ -45,6 +46,27 @@ final class ListingReport extends Model
     protected function casts(): array
     {
         return ['resolved_at' => 'immutable_datetime', 'claim_expires_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+    }
+
+    /** @return array{ar: string, en: string} */
+    public static function reasonLabels(string $reason): array
+    {
+        return match ($reason) {
+            'unavailable' => ['ar' => 'العقار لم يعد متاحاً', 'en' => 'The property is no longer available'],
+            'incorrect_price' => ['ar' => 'سعر غير صحيح', 'en' => 'Incorrect price'],
+            'images_not_matching' => ['ar' => 'الصور لا تطابق العقار', 'en' => 'Images do not match the property'],
+            'duplicate' => ['ar' => 'إعلان مكرر', 'en' => 'Duplicate listing'],
+            'suspected_fraud' => ['ar' => 'اشتباه احتيال', 'en' => 'Suspected fraud'],
+            default => ['ar' => 'أخرى', 'en' => 'Other'],
+        };
+    }
+
+    /** @return array{ar: string, en: string} */
+    public static function statusLabels(string $status): array
+    {
+        return $status === self::STATUS_RESOLVED
+            ? ['ar' => 'تمت المعالجة', 'en' => 'Resolved']
+            : ['ar' => 'قيد المراجعة', 'en' => 'Under review'];
     }
 
     /** FR-ADM-01 AC-4: the report is open with a reviewer until the claim expires. */

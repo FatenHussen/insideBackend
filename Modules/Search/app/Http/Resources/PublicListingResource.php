@@ -89,7 +89,7 @@ final class PublicListingResource extends JsonResource
             'published_at' => $listing->published_at?->toISOString(),
             'publisher' => $this->publisher($listing),
             // FR-SRCH-08: a stable public link that opens the app or the web.
-            'share_url' => rtrim((string) config('inside.share_base_url'), '/').'/listings/'.$listing->reference,
+            'share_url' => rtrim((string) config('inside.share_base_url'), '/').'/p/'.$listing->reference,
             'cover_image_url' => $cover instanceof ListingImage ? $this->imageUrl($cover) : null,
             'images' => $this->whenLoaded('images', fn (): array => $listing->images
                 ->map(fn (ListingImage $image): array => [

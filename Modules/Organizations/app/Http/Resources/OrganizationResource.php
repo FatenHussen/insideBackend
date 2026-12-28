@@ -49,8 +49,13 @@ final class OrganizationResource extends JsonResource
             'cover_url' => $this->resource->cover_path ? route($images.'cover', $this->resource->id) : null,
         ];
         if ($this->ownerView) {
-            /** The number itself is never returned; the owner only learns whether verification can be requested. */
             $organization['has_commercial_registration_number'] = $this->resource->commercial_registration_hash !== null;
+            /** The activation summary screen shows the registration number the owner entered. */
+            $organization['commercial_registration_number'] = $this->resource->commercial_registration_number;
+            $organization['created_at'] = $this->resource->created_at?->toISOString();
+            $organization['verified_at'] = $this->resource->verified_at?->toISOString();
+            $organization['suspended_at'] = $this->resource->suspended_at?->toISOString();
+            $organization['suspension_reason'] = $this->resource->suspension_reason;
             /** What the organization registered as, so the app resumes the right flow. */
             $organization['capabilities'] = OrganizationCapability::query()->where('organization_id', $this->resource->id)->orderBy('type')
                 ->get(['type', 'status'])

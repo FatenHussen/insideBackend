@@ -587,12 +587,12 @@ final class ListingPublishing
     private function newReference(): string
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $reference = 'LST-'.str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+            $reference = 'IN-'.str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
             if (! Listing::query()->where('reference', $reference)->exists()) {
                 return $reference;
             }
         }
 
-        return 'LST-'.strtoupper(Str::random(10));
+        return 'IN-'.strtoupper(Str::random(10));
     }
 }

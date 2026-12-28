@@ -119,7 +119,7 @@ final class AppScreen extends Model
                 'location_en' => 'Damascus · Syria',
             ],
             self::WELCOME => [
-                'headline_ar' => 'بيتك القادم، من زاوية مختلفة',
+                'headline_ar' => 'بيتك القادم من زاوية مختلفة',
                 'headline_en' => 'Your next home, from a different angle',
                 'body_ar' => 'عقارات موثوقة ومراجَعة في دمشق وريفها',
                 'body_en' => 'Trusted, reviewed properties in Damascus and its countryside',

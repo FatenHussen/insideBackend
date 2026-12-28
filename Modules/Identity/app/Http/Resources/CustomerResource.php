@@ -29,11 +29,12 @@ class CustomerResource extends JsonResource
             'marketing_opt_in' => $this->marketing_opt_in, 'has_profile_image' => $this->profile_image_path !== null,
             'created_at' => $this->created_at?->toISOString(),
             /**
-             * Onboarding is complete once the customer has given a name after
-             * verifying the phone (screen 06), or has created an organization
-             * (screens 07–09, which ask for no personal name).
+             * Onboarding is complete once the customer has given a name and a
+             * home region after verifying the phone (screen 06), or has created
+             * an organization (screens 07–09, which ask for no personal name).
              */
-            'profile_completed' => (is_string($this->display_name) && $this->display_name !== '') || $organization !== null,
+            'profile_completed' => $organization !== null
+                || (is_string($this->display_name) && $this->display_name !== '' && $this->home_region_id !== null),
             'home_region' => app(RegionDirectory::class)->summary($this->home_region_id),
         ];
     }

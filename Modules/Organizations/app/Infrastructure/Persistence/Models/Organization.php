@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $cover_path
  * @property string $verification_status
  * @property string $account_status
+ * @property \Carbon\CarbonImmutable|null $verified_at
+ * @property \Carbon\CarbonImmutable|null $suspended_at
+ * @property string|null $suspension_reason
  * @property int $profile_version
  */
 final class Organization extends Model
@@ -35,6 +38,7 @@ final class Organization extends Model
             'commercial_registration_number' => 'encrypted',
             'contact_numbers' => 'array',
             'verified_at' => 'immutable_datetime',
+            'suspended_at' => 'immutable_datetime',
             'profile_version' => 'integer',
         ];
     }

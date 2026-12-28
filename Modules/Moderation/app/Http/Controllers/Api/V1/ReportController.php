@@ -44,15 +44,34 @@ final class ReportController extends Controller
             throw ModerationException::listingNotReportable();
         }
 
-        $report = ListingReport::query()->firstOrCreate(
-            ['listing_id' => $data['listing_id'], 'reporter_user_id' => $user->id, 'reason' => $data['reason']],
-            ['description' => $data['description'] ?? null, 'status' => ListingReport::STATUS_OPEN],
-        );
+        $report = DB::transaction(function () use ($user, $data): ListingReport {
+            $open = ListingReport::query()
+                ->where('listing_id', $data['listing_id'])
+                ->where('reporter_user_id', $user->id)
+                ->where('reason', $data['reason'])
+                ->where('status', ListingReport::STATUS_OPEN)
+                ->lockForUpdate()
+                ->first();
+            if ($open instanceof ListingReport) {
+                $open->wasRecentlyCreated = false;
 
-        return ApiResponse::success($request, ['report' => [
-            'id' => $report->id, 'reason' => $report->reason, 'status' => $report->status,
-            'already_reported' => ! $report->wasRecentlyCreated,
-        ]], $report->wasRecentlyCreated ? 201 : 200);
+                return $open;
+            }
+
+            $report = new ListingReport;
+            $report->forceFill([
+                'reference' => $this->newReference(),
+                'listing_id' => $data['listing_id'],
+                'reporter_user_id' => $user->id,
+                'reason' => $data['reason'],
+                'description' => $data['description'] ?? null,
+                'status' => ListingReport::STATUS_OPEN,
+            ])->save();
+
+            return $report;
+        });
+
+        return ApiResponse::success($request, ['report' => $this->customerReport($report)], $report->wasRecentlyCreated ? 201 : 200);
     }
 
     public function index(Request $request): JsonResponse
@@ -191,7 +210,7 @@ final class ReportController extends Controller
         $claimed = $report->hasLiveClaim();
 
         return [
-            'id' => $report->id, 'listing_id' => $report->listing_id, 'reason' => $report->reason,
+            'id' => $report->id, 'reference' => $report->reference, 'listing_id' => $report->listing_id, 'reason' => $report->reason,
             'description' => $report->description, 'status' => $report->status,
             'resolution' => $report->resolution, 'resolution_note' => $report->resolution_note,
             'claimed_by' => $claimed ? $report->claimed_by : null,
@@ -216,6 +235,33 @@ final class ReportController extends Controller
             'created_at' => $candidate->created_at->toISOString(), 'decided_at' => $candidate->decided_at?->toISOString(),
             'review_seconds' => $candidate->decided_at === null ? null : max(0, $candidate->decided_at->getTimestamp() - $candidate->created_at->getTimestamp()),
         ];
+    }
+
+    /** @return array{id: string, reference: string, reason: string, status: string, created_at: string|null, already_reported: bool} */
+    private function customerReport(ListingReport $report): array
+    {
+        $listingReference = Listing::query()->whereKey($report->listing_id)->value('reference');
+
+        return [
+            'id' => $report->id,
+            'reference' => $report->reference,
+            'reason' => $report->reason,
+            'reason_label' => ListingReport::reasonLabels($report->reason),
+            'status' => $report->status,
+            'status_label' => ListingReport::statusLabels($report->status),
+            'listing_reference' => is_string($listingReference) ? $listingReference : null,
+            'created_at' => $report->created_at?->toISOString(),
+            'already_reported' => ! $report->wasRecentlyCreated,
+        ];
+    }
+
+    private function newReference(): string
+    {
+        do {
+            $reference = 'RPT-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT);
+        } while (ListingReport::query()->where('reference', $reference)->exists());
+
+        return $reference;
     }
 
     private function staff(Request $request): StaffUser

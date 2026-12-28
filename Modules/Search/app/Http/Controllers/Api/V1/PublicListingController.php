@@ -174,6 +174,15 @@ final class PublicListingController extends Controller
                 'purpose' => $labels['purpose'],
                 'location' => $labels['location'],
             ];
+            $user = $request->user('sanctum');
+            if ($user instanceof User && $user->status === 'active'
+                && ListingFavorite::query()->where('user_id', $user->id)->where('listing_id', $record->id)->exists()) {
+                $stub['last_price'] = [
+                    'amount' => $record->price_amount,
+                    'currency' => $record->price_currency,
+                    'period' => $record->purpose?->code === ListingSearch::PURPOSE_RENT ? 'monthly' : null,
+                ];
+            }
         }
 
         return ApiResponse::success($request, [

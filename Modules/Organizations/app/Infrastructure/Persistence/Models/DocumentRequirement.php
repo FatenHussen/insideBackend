@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $name_en
  * @property bool $is_required
  * @property bool $is_active
+ * @property int $display_order
  */
 final class DocumentRequirement extends Model
 {
@@ -27,6 +28,6 @@ final class DocumentRequirement extends Model
 
     protected function casts(): array
     {
-        return ['is_required' => 'boolean', 'is_active' => 'boolean'];
+        return ['is_required' => 'boolean', 'is_active' => 'boolean', 'display_order' => 'integer'];
     }
 }

@@ -22,7 +22,10 @@ class OrganizationVerificationTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         $this->seed(AccessControlDatabaseSeeder::class);
+        $this->regionId = $this->region();
     }
+
+    private string $regionId;
 
     public function test_customer_registers_office_without_duplicate_identity_or_registration(): void
     {
@@ -44,7 +47,8 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $documentId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated()->json('data.document.id');
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('activity.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'company_notice', 'document' => UploadedFile::fake()->create('notice.pdf', 60, 'application/pdf')])->assertCreated();
 
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('stolen.pdf', 10, 'application/pdf')])->assertNotFound();
@@ -58,8 +62,7 @@ class OrganizationVerificationTest extends TestCase
     {
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->uploadOfficeDocuments($organizationId);
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
 
         $this->signInReviewer();
@@ -84,8 +87,7 @@ class OrganizationVerificationTest extends TestCase
         $this->postJson('/api/v1/mobile/organizations', $this->profile(['commercial_registration_number' => 'CR 999']))->assertConflict()
             ->assertJsonPath('error.code', 'ORGANIZATION_ALREADY_REGISTERED');
 
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->uploadOfficeDocuments($organizationId);
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
 
         $this->patchJson('/api/v1/mobile/organizations/'.$organizationId, ['description' => 'Changed while pending'])->assertConflict()
@@ -108,8 +110,7 @@ class OrganizationVerificationTest extends TestCase
     {
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->uploadOfficeDocuments($organizationId);
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()
             ->assertJsonPath('data.verification.status', 'pending')
             ->assertJsonPath('data.verification.decision_reason', null)
@@ -147,8 +148,7 @@ class OrganizationVerificationTest extends TestCase
     {
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')]);
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->uploadOfficeDocuments($organizationId);
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->json('data.verification.id');
         $this->signInReviewer();
         $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertOk();
@@ -171,7 +171,29 @@ class OrganizationVerificationTest extends TestCase
      */
     private function profile(array $overrides = []): array
     {
-        return $overrides + ['commercial_name' => 'Inside Office', 'commercial_registration_number' => 'CR 123', 'address' => 'Damascus', 'contact_numbers' => ['+963944123456'], 'description' => 'Verified real estate services'];
+        return $overrides + ['commercial_name' => 'Inside Office', 'commercial_registration_number' => 'CR 123', 'address' => 'Damascus', 'region_id' => $this->regionId, 'contact_numbers' => ['+963944123456'], 'description' => 'Verified real estate services'];
+    }
+
+    private function region(): string
+    {
+        $governorateId = fake()->uuid();
+        $regionId = fake()->uuid();
+        DB::table('catalog_regions')->insert([
+            ['id' => $governorateId, 'parent_id' => null, 'code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $regionId, 'parent_id' => $governorateId, 'code' => 'damascus-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        return $regionId;
+    }
+
+    private function uploadOfficeDocuments(string $organizationId): void
+    {
+        foreach (['commercial_registration', 'activity_proof', 'company_notice'] as $type) {
+            $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
+                'document_type' => $type,
+                'document' => UploadedFile::fake()->create($type.'.pdf', 60, 'application/pdf'),
+            ])->assertCreated();
+        }
     }
 
     private function signInReviewer(): void

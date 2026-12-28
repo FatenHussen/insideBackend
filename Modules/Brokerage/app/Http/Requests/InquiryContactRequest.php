@@ -17,12 +17,19 @@ class InquiryContactRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('channel')) {
+            $this->merge(['channel' => 'whatsapp']);
+        }
+    }
+
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
             'listing_id' => ['required', 'uuid'],
-            'channel' => ['required', 'string', Rule::in(BrokerageInquiry::CHANNELS)],
+            'channel' => ['sometimes', 'string', Rule::in(BrokerageInquiry::CHANNELS)],
             'seeker_user_id' => ['prohibited'],
             'stage' => ['prohibited'],
             'assigned_staff_id' => ['prohibited'],
