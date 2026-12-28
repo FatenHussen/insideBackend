@@ -240,7 +240,7 @@ paths:
       parameters:
         - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VerificationDecision'}}}}
-      responses: {'200': {description: Decision committed and audited}, '409': {description: Already decided or stale version}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Decision committed and audited}, '409': {description: "Already decided, stale version, or REVIEW_TASK_LOCKED by another reviewer"}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/organizations/documents/{document}:
     get:
       summary: Authorized private evidence download with BR-34 access log
@@ -1005,7 +1005,8 @@ paths:
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       operationId: api.v1.admin.promotions.store
-      summary: Admin promotions store
+      summary: Manually promote an office or a listing
+      description: "target_type is organization (verified, active office) or listing (published and publicly visible). Paid placement capacity does not apply."
       tags: [Subscriptions]
       security: [{StaffBearer: []}]
       x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
@@ -1173,6 +1174,19 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: [listings.review]
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/duplicates/{candidate}/claim:
+    post:
+      operationId: api.v1.admin.reviews.duplicates.claim
+      summary: Open a duplicate candidate and lock it for 15 minutes
+      description: "Returns candidate with claimed_by, claim_expires_at and read_only. Claiming again extends your own claim."
+      tags: [Moderation]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.reject]
+      parameters:
+        - {name: candidate, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or the item is closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/reviews/duplicates/{candidate}/decision:
     post:
       operationId: api.v1.admin.reviews.duplicates.decision
@@ -1185,6 +1199,19 @@ paths:
       parameters:
         - {name: candidate, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/duplicates/{candidate}/release:
+    post:
+      operationId: api.v1.admin.reviews.duplicates.release
+      summary: Release your claim on a duplicate candidate
+      description: "A claim held by another reviewer is left alone."
+      tags: [Moderation]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.reject]
+      parameters:
+        - {name: candidate, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or the item is closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/reviews/rejection-reasons:
     get:
       operationId: api.v1.admin.reviews.rejection-reasons.index
@@ -1226,6 +1253,32 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: [listing_reports.manage]
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/reports/{report}/claim:
+    post:
+      operationId: api.v1.admin.reviews.reports.claim
+      summary: Open a report and lock every open report on its listing for 15 minutes
+      description: "Returns report with claimed_by, claim_expires_at and read_only. Claiming again extends your own claim."
+      tags: [Moderation]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01]
+      x-delivery-phase: D1
+      x-required-permissions: [listing_reports.manage]
+      parameters:
+        - {name: report, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or the item is closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/reviews/reports/{report}/release:
+    post:
+      operationId: api.v1.admin.reviews.reports.release
+      summary: Release your claim on the reports of a listing
+      description: "A claim held by another reviewer is left alone."
+      tags: [Moderation]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01]
+      x-delivery-phase: D1
+      x-required-permissions: [listing_reports.manage]
+      parameters:
+        - {name: report, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or the item is closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/reviews/reports/{report}/resolve:
     post:
       operationId: api.v1.admin.reviews.reports.resolve
@@ -1578,6 +1631,30 @@ paths:
       tags: [Listings]
       security: [{CustomerBearer: []}]
       x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/show:
+    post:
+      operationId: api.v1.mobile.listings.show-within-limit
+      summary: Show an office listing the package limit kept hidden (FR-OFC-05 AC-2)
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-05]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/listings/{listing}/hide:
+    post:
+      operationId: api.v1.mobile.listings.hide-to-make-room
+      summary: Hide an office listing to make room under the package limit (FR-OFC-05 AC-2)
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-OFC-05]
       x-delivery-phase: D1
       x-required-permissions: []
       parameters:
@@ -2644,6 +2721,32 @@ paths:
       parameters:
         - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/verifications/{verification}/claim:
+    post:
+      operationId: api.v1.admin.organizations.verifications.claim
+      summary: Open a pending verification request and lock it for 15 minutes
+      description: "Returns verification with claimed_by, claim_expires_at, read_only and review_seconds. Claiming again extends your own claim."
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.review]
+      parameters:
+        - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or VERIFICATION_ALREADY_DECIDED}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/verifications/{verification}/release:
+    post:
+      operationId: api.v1.admin.organizations.verifications.release
+      summary: Release your claim on a verification request
+      description: "A claim held by another reviewer is left alone."
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-01, FR-OFC-01]
+      x-delivery-phase: "D1"
+      x-required-permissions: [organizations.review]
+      parameters:
+        - {name: verification, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REVIEW_TASK_LOCKED or VERIFICATION_ALREADY_DECIDED}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/organizations/{organization}:
     get:
       operationId: api.v1.admin.organizations.show

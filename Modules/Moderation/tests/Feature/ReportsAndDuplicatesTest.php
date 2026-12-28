@@ -4,6 +4,7 @@ namespace Modules\Moderation\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
@@ -94,6 +95,84 @@ class ReportsAndDuplicatesTest extends TestCase
         $decided = AuditLog::query()->where('event_type', 'listing.duplicate_decided')->firstOrFail();
         $this->assertSame(['candidate_status' => 'open'], $decided->before_values);
         $this->assertSame(['candidate_status' => 'dismissed', 'listing_hidden_for_moderation' => false], $decided->after_values);
+    }
+
+    /** FR-ADM-01 AC-3/AC-4: one claim covers every open report on the listing. */
+    public function test_opening_a_report_locks_the_listings_reports_for_other_reviewers(): void
+    {
+        $id = $this->submitListing(User::factory()->create());
+        $this->approve($id);
+        foreach (['incorrect_price', 'unavailable'] as $reason) {
+            $this->actingAsCustomer(User::factory()->create());
+            $this->postJson('/api/v1/mobile/listing-reports', ['listing_id' => $id, 'reason' => $reason])->assertCreated();
+        }
+
+        $first = $this->signInStaff('reviewer');
+        $reportIds = $this->getJson('/api/v1/admin/reviews/reports')->assertOk()
+            ->assertJsonPath('data.items.0.claimed_by', null)->collect('data.items')->pluck('id');
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[0].'/claim')->assertOk()
+            ->assertJsonPath('data.report.claimed_by', $first->id)
+            ->assertJsonPath('data.report.read_only', false);
+
+        $second = $this->signInStaff('reviewer');
+        $this->getJson('/api/v1/admin/reviews/reports')->assertOk()
+            ->assertJsonPath('data.items.1.claimed_by', $first->id)
+            ->assertJsonPath('data.items.1.read_only', true);
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[1].'/claim')->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[1].'/resolve', ['action' => 'dismissed', 'note' => 'Price is right'])
+            ->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[1].'/release')->assertOk()->assertJsonPath('data.report.claimed_by', $first->id);
+
+        // An expired claim keeps nobody out.
+        DB::table('moderation_listing_reports')->update(['claim_expires_at' => now()->subMinute(), 'created_at' => now()->subHour()]);
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[1].'/claim')->assertOk()->assertJsonPath('data.report.claimed_by', $second->id);
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[1].'/resolve', ['action' => 'dismissed', 'note' => 'Price is right'])
+            ->assertOk()->assertJsonPath('data.resolved_reports', 2);
+        $this->assertDatabaseMissing('moderation_listing_reports', ['status' => 'open']);
+        $this->assertSame(0, DB::table('moderation_listing_reports')->whereNotNull('claimed_by')->count());
+        $resolved = $this->getJson('/api/v1/admin/reviews/reports?status=resolved')->assertOk()
+            ->assertJsonPath('data.items.0.read_only', true);
+        $this->assertEqualsWithDelta(3600, $resolved->json('data.items.0.review_seconds'), 60);
+        $this->postJson('/api/v1/admin/reviews/reports/'.$reportIds[0].'/claim')->assertConflict()->assertJsonPath('error.code', 'REPORT_ALREADY_RESOLVED');
+    }
+
+    public function test_opening_a_duplicate_candidate_locks_it_until_released(): void
+    {
+        $original = $this->submitListing(User::factory()->create());
+        $copy = $this->submitListing(User::factory()->create());
+        DB::table('moderation_duplicate_candidates')->delete();
+        $candidateId = (string) Str::uuid();
+        DB::table('moderation_duplicate_candidates')->insert([
+            'id' => $candidateId, 'listing_id' => $copy, 'similar_listing_id' => $original, 'score' => 0.9,
+            'signals' => json_encode(['image_hash' => true]), 'status' => 'open',
+            'created_at' => now()->subHour(), 'updated_at' => now()->subHour(),
+        ]);
+        $url = '/api/v1/admin/reviews/duplicates/'.$candidateId;
+
+        $first = $this->signInStaff('reviewer');
+        $this->postJson($url.'/claim')->assertOk()
+            ->assertJsonPath('data.candidate.claimed_by', $first->id)
+            ->assertJsonPath('data.candidate.read_only', false);
+
+        $this->signInStaff('reviewer');
+        $this->getJson('/api/v1/admin/reviews/duplicates')->assertOk()->assertJsonPath('data.items.0.read_only', true);
+        $this->postJson($url.'/claim')->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+        $this->postJson($url.'/decision', ['decision' => 'dismissed'])->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAsStaff($first);
+        $this->postJson($url.'/release')->assertOk()->assertJsonPath('data.candidate.claimed_by', null);
+
+        $this->signInStaff('reviewer');
+        $this->postJson($url.'/decision', ['decision' => 'dismissed'])->assertOk();
+        $this->postJson($url.'/claim')->assertConflict()->assertJsonPath('error.code', 'DUPLICATE_ALREADY_DECIDED');
+        $dismissed = $this->getJson('/api/v1/admin/reviews/duplicates?status=dismissed')->assertOk()
+            ->assertJsonPath('data.items.0.claimed_by', null)
+            ->assertJsonPath('data.items.0.read_only', true);
+        $this->assertEqualsWithDelta(3600, $dismissed->json('data.items.0.review_seconds'), 60);
+
+        $this->signInStaff('support');
+        $this->postJson($url.'/claim')->assertForbidden();
     }
 
     public function test_rejection_reasons_are_managed_by_the_administrator_only(): void

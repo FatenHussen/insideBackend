@@ -21,8 +21,8 @@ final class RunListingLifecycle extends Command
         $subscription = $visibility->syncSubscriptionVisibility();
 
         $this->info(sprintf(
-            'asked=%d hidden_unanswered=%d contact_tasks=%d hidden_no_package=%d restored=%d',
-            $availability['asked'], $availability['hidden'], $availability['contact_tasks'], $subscription['hidden'], $subscription['restored'],
+            'asked=%d hidden_unanswered=%d contact_tasks=%d hidden_no_package=%d restored=%d over_limit=%d',
+            $availability['asked'], $availability['hidden'], $availability['contact_tasks'], $subscription['hidden'], $subscription['restored'], $subscription['over_limit'],
         ));
 
         return self::SUCCESS;

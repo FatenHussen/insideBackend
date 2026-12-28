@@ -84,6 +84,7 @@ final class StaffOrganizationController extends Controller
                 ->orderBy('document_type')->orderByDesc('version')->get()),
             'verifications' => $verifications->map(fn (VerificationRequest $verification): array => [
                 ...(new VerificationRequestResource($verification))->resolve($request),
+                ...VerificationRequestResource::reviewState($verification, $this->staff($request)),
                 'decision' => VerificationRequestResource::decision($decisions->get($verification->id)),
             ])->all(),
         ]);
@@ -103,6 +104,7 @@ final class StaffOrganizationController extends Controller
         return ApiResponse::success($request, [
             'items' => collect($page->items())->map(fn (VerificationRequest $verification): array => [
                 ...(new VerificationRequestResource($verification))->resolve($request),
+                ...VerificationRequestResource::reviewState($verification, $this->staff($request)),
                 'organization' => [
                     'id' => $verification->organization_id,
                     'commercial_name' => $organizations->get($verification->organization_id)?->commercial_name,
@@ -126,6 +128,7 @@ final class StaffOrganizationController extends Controller
         return ApiResponse::success($request, [
             'verification' => [
                 ...(new VerificationRequestResource($verification))->resolve($request),
+                ...VerificationRequestResource::reviewState($verification, $this->staff($request)),
                 'decision' => VerificationRequestResource::decision($decision),
             ],
             'organization' => (new StaffOrganizationResource($organization))->resolve($request),
@@ -139,6 +142,44 @@ final class StaffOrganizationController extends Controller
      * state, so a reviewer can judge the images of an office awaiting review;
      * the public image routes serve active, verified offices only.
      */
+    /**
+     * FR-ADM-01 AC-4: opening a pending request claims it for
+     * VerificationRequest::CLAIM_MINUTES; while the claim lives another
+     * reviewer sees it read-only and cannot decide it. Claiming again
+     * extends the caller's own claim.
+     */
+    public function claimVerification(Request $request, VerificationRequest $verification): JsonResponse
+    {
+        $staff = $this->staff($request);
+
+        $claimed = DB::transaction(function () use ($staff, $verification): VerificationRequest {
+            $locked = VerificationRequest::query()->whereKey($verification->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== VerificationRequest::STATUS_PENDING) {
+                throw OrganizationException::verificationAlreadyDecided();
+            }
+            if ($locked->hasLiveClaim() && $locked->locked_by !== $staff->id) {
+                throw OrganizationException::verificationLocked();
+            }
+            $locked->forceFill(['locked_by' => $staff->id, 'locked_at' => now()])->save();
+
+            return $locked;
+        });
+
+        return ApiResponse::success($request, ['verification' => $this->claimView($request, $claimed, $staff)]);
+    }
+
+    /** Drops the caller's claim; a claim held by someone else is left alone. */
+    public function releaseVerification(Request $request, VerificationRequest $verification): JsonResponse
+    {
+        $staff = $this->staff($request);
+        VerificationRequest::query()->whereKey($verification->id)
+            ->where('status', VerificationRequest::STATUS_PENDING)
+            ->where('locked_by', $staff->id)
+            ->update(['locked_by' => null, 'locked_at' => null, 'updated_at' => now()]);
+
+        return ApiResponse::success($request, ['verification' => $this->claimView($request, $verification->refresh(), $staff)]);
+    }
+
     public function logo(Organization $organization): StreamedResponse
     {
         return $this->image($organization->logo_path);
@@ -182,6 +223,23 @@ final class StaffOrganizationController extends Controller
         });
 
         return ApiResponse::success($request, ['organization' => (new StaffOrganizationResource($updated))->resolve($request)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function claimView(Request $request, VerificationRequest $verification, StaffUser $staff): array
+    {
+        return [
+            ...(new VerificationRequestResource($verification))->resolve($request),
+            ...VerificationRequestResource::reviewState($verification, $staff),
+        ];
+    }
+
+    private function staff(Request $request): StaffUser
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+
+        return $staff;
     }
 
     private function image(?string $path): StreamedResponse

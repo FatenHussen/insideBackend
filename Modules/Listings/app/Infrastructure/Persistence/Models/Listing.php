@@ -99,6 +99,12 @@ final class Listing extends Model
 
     public const HIDDEN_MODERATION = 'moderation';
 
+    /**
+     * FR-OFC-05 AC-2: kept hidden because the office's package holds fewer
+     * listings than it had; the office chooses which ones show.
+     */
+    public const HIDDEN_OVER_LIMIT = 'over_limit';
+
     public const ARCHIVE_SOLD = 'sold';
 
     public const ARCHIVE_RENTED = 'rented';

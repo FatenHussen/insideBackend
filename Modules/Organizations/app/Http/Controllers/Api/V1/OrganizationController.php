@@ -219,8 +219,12 @@ final class OrganizationController extends Controller
         abort_unless($staff->can($permission), 403);
         $result = DB::transaction(function () use ($staff, $verification, $data): VerificationRequest {
             $locked = VerificationRequest::whereKey($verification->id)->lockForUpdate()->firstOrFail();
-            if ($locked->status !== 'pending') {
+            if ($locked->status !== VerificationRequest::STATUS_PENDING) {
                 throw OrganizationException::verificationAlreadyDecided();
+            }
+            // FR-ADM-01 AC-4: a request another reviewer has open is theirs to decide.
+            if ($locked->hasLiveClaim() && $locked->locked_by !== $staff->id) {
+                throw OrganizationException::verificationLocked();
             }
             $organization = Organization::whereKey($locked->organization_id)->lockForUpdate()->firstOrFail();
             if ($organization->profile_version !== $locked->profile_version) {
@@ -247,6 +251,7 @@ final class OrganizationController extends Controller
         // The same shape as the staff verification view (DASHBOARD_API §11).
         return ApiResponse::success($request, ['verification' => [
             ...(new VerificationRequestResource($result))->resolve($request),
+            ...VerificationRequestResource::reviewState($result, $staff),
             'decision' => VerificationRequestResource::decision($decision),
         ]]);
     }

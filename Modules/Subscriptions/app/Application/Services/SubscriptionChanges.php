@@ -15,6 +15,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionEvent;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionScheduledChange;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionSpecialDiscount;
 
 /**
  * D2 package changes (BR-30/UC-26), gated by `inside.features.subscription_changes`.
@@ -22,12 +23,15 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionSchedule
  * The quote follows the approved package screen:
  * - upgrade: (new price − current price) × remaining days ÷ period days, rounded
  *   half up to 2 decimals, applied immediately;
- * - renewal of the same package, or a new subscription: the package price;
- * - downgrade: no charge now; it takes effect at the next renewal.
+ * - renewal of the same package, or a new subscription: the package price,
+ *   less the office's redeemable special discount on that version;
+ * - downgrade: no charge now; it takes effect at the next renewal, so paying
+ *   for the package of a pending downgrade is that renewal.
  *
- * The gateway figure multiplies the amount by the newest USD→SYP rate in force,
- * rounded half up to whole pounds. Prices are never compared across currencies,
- * and special discounts are not applied (GAP-011). Nothing here charges: the
+ * The gateway figure multiplies the amount due by the newest USD→SYP rate in
+ * force, rounded half up to whole pounds. Prices are never compared across
+ * currencies, and discounts never apply to upgrades (GAP-011 engineering
+ * defaults, the same ones the checkout charges). Nothing here charges: the
  * payment step is the external gateway's.
  */
 final class SubscriptionChanges
@@ -69,6 +73,7 @@ final class SubscriptionChanges
      *     remaining_days: int|null,
      *     period_days: int|null,
      *     amount: array{amount: string, currency: string}|null,
+     *     discount: array{special_discount_id: string, discount_type: string, percentage: string|null, amount: array{amount: string, currency: string}, valid_until: string}|null,
      *     gateway_amount: array{amount: string, currency: string, rate: string, rate_effective_at: string|null}|null,
      *     effective_at: string|null,
      *     listing_limit_after: int,
@@ -96,6 +101,9 @@ final class SubscriptionChanges
             $remainingDays = $this->remainingDays($current, $now);
             $periodDays = $this->periodDays($current);
             $kind = $this->kindOf($current, $target);
+            if ($kind === self::KIND_DOWNGRADE && $this->isPendingDowngradeTarget($current, $target)) {
+                $kind = self::KIND_RENEWAL;
+            }
 
             if ($kind === self::KIND_RENEWAL) {
                 $amount = $targetPrice;
@@ -106,6 +114,22 @@ final class SubscriptionChanges
                 $amount = bcadd($exact, '0.005', 2);
             } else {
                 $effectiveAt = $current->ends_at ?? $now;
+            }
+        }
+
+        $discount = null;
+        if (in_array($kind, [self::KIND_NEW, self::KIND_RENEWAL], true) && $amount !== null) {
+            $offer = SubscriptionSpecialDiscount::redeemableFor($organization->id, $target, $now);
+            if ($offer instanceof SubscriptionSpecialDiscount) {
+                $off = $offer->amountOff(bcadd($amount, '0', 4));
+                $amount = bcsub($amount, $off, 4);
+                $discount = [
+                    'special_discount_id' => $offer->id,
+                    'discount_type' => $offer->discount_type,
+                    'percentage' => $offer->percentage === null ? null : (string) $offer->percentage,
+                    'amount' => ['amount' => bcadd($off, '0.005', 2), 'currency' => $currency],
+                    'valid_until' => $offer->valid_until->toISOString(),
+                ];
             }
         }
 
@@ -123,7 +147,8 @@ final class SubscriptionChanges
             ],
             'remaining_days' => $remainingDays,
             'period_days' => $periodDays,
-            'amount' => $amount === null ? null : ['amount' => bcadd($amount, '0', 2), 'currency' => $currency],
+            'amount' => $amount === null ? null : ['amount' => bcadd($amount, '0.005', 2), 'currency' => $currency],
+            'discount' => $discount,
             'gateway_amount' => $amount === null ? null : $this->gatewayAmount($amount, $currency, $now),
             'effective_at' => $effectiveAt->toISOString(),
             'listing_limit_after' => $target->listing_limit,
@@ -212,6 +237,18 @@ final class SubscriptionChanges
 
             return $change;
         });
+    }
+
+    /**
+     * BR-30: a pending downgrade takes effect at renewal, so paying for that
+     * package is the renewal (which applies the downgrade), not a refusal.
+     */
+    private function isPendingDowngradeTarget(Subscription $current, SubscriptionPackageVersion $target): bool
+    {
+        $pending = $this->pendingChangeQuery($current->id)->first();
+
+        return $pending instanceof SubscriptionScheduledChange
+            && SubscriptionPackageVersion::query()->whereKey($pending->target_package_version_id)->value('package_id') === $target->package_id;
     }
 
     /**

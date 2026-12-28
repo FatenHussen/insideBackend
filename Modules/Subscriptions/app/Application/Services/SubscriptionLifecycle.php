@@ -362,11 +362,28 @@ final class SubscriptionLifecycle
         });
     }
 
-    /** The subscription currently granting entitlement to an office, if any. */
+    /**
+     * The subscription currently granting entitlement to an office, if any.
+     *
+     * A paid renewal waits as scheduled until the hourly lifecycle run starts
+     * it. So that the office is never without its package in between, a
+     * renewal whose start has arrived is started here, the same way that run
+     * would start it.
+     */
     public function entitledSubscriptionFor(string $organizationId, ?CarbonImmutable $at = null): ?Subscription
     {
         $at ??= CarbonImmutable::now();
 
+        $entitled = $this->activeEntitlementFor($organizationId, $at);
+        if ($entitled === null && ! $at->isFuture() && $this->startDueScheduledSubscriptions($at, $organizationId) > 0) {
+            $entitled = $this->activeEntitlementFor($organizationId, $at);
+        }
+
+        return $entitled;
+    }
+
+    private function activeEntitlementFor(string $organizationId, CarbonImmutable $at): ?Subscription
+    {
         return Subscription::query()
             ->where('organization_id', $organizationId)
             ->where('status', Subscription::STATUS_ACTIVE)
@@ -381,15 +398,17 @@ final class SubscriptionLifecycle
      * Processing is idempotent: an already-started subscription is not
      * matched again.
      *
+     * @param  string|null  $organizationId  Limit the run to one office.
      * @return int Number of subscriptions started.
      */
-    public function startDueScheduledSubscriptions(?CarbonImmutable $now = null): int
+    public function startDueScheduledSubscriptions(?CarbonImmutable $now = null, ?string $organizationId = null): int
     {
         $now ??= CarbonImmutable::now();
         $started = 0;
 
         Subscription::query()
             ->where('status', Subscription::STATUS_SCHEDULED)
+            ->when($organizationId !== null, fn ($query) => $query->where('organization_id', $organizationId))
             ->whereNotNull('starts_at')
             ->where('starts_at', '<=', $now)
             ->orderBy('id')
@@ -451,7 +470,8 @@ final class SubscriptionLifecycle
     /**
      * FR-OFC-04: record that an expiry notice is due, deduplicated per
      * subscription and notice kind. Actual delivery belongs to Notifications;
-     * this only claims the notice so a rerun cannot notify twice.
+     * this only claims the notice so a rerun cannot notify twice. An office
+     * that already paid its renewal has nothing ending, so it is not reminded.
      *
      * @return list<array{subscription_id: string, notice_kind: string}> Notices newly claimed.
      */
@@ -467,6 +487,9 @@ final class SubscriptionLifecycle
                 ->whereNotNull('ends_at')
                 ->where('ends_at', '>', $now)
                 ->where('ends_at', '<=', $now->addDays($days))
+                ->whereNotExists(fn ($renewal) => $renewal->selectRaw('1')->from('subscriptions as renewals')
+                    ->whereColumn('renewals.organization_id', 'subscriptions.organization_id')
+                    ->where('renewals.status', Subscription::STATUS_SCHEDULED))
                 ->orderBy('id')
                 ->get();
 

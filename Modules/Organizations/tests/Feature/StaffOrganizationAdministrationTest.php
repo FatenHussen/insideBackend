@@ -11,6 +11,7 @@ use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
 use Tests\TestCase;
 
 /**
@@ -162,6 +163,68 @@ class StaffOrganizationAdministrationTest extends TestCase
 
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', [])
             ->assertUnprocessable()->assertJsonValidationErrors(['reason'], 'error.details');
+    }
+
+    /** FR-ADM-01 AC-3/AC-4 for the office queue. */
+    public function test_opening_a_verification_request_locks_it_for_other_reviewers_and_measures_review_time(): void
+    {
+        [$owner, $organizationId] = $this->submittedOffice();
+        $first = $this->signInAs('reviewer');
+        $verificationId = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()
+            ->assertJsonPath('data.items.0.claimed_by', null)
+            ->assertJsonPath('data.items.0.read_only', false)
+            ->json('data.items.0.id');
+        $url = '/api/v1/admin/organizations/verifications/'.$verificationId;
+        $this->postJson($url.'/claim')->assertOk()
+            ->assertJsonPath('data.verification.claimed_by', $first->id)
+            ->assertJsonPath('data.verification.read_only', false);
+
+        $second = $this->signInAs('reviewer');
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.verification.claimed_by', $first->id)
+            ->assertJsonPath('data.verification.read_only', true);
+        $this->postJson($url.'/claim')->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+        $this->postJson($url.'/decision', ['decision' => 'approved'])->assertConflict()->assertJsonPath('error.code', 'REVIEW_TASK_LOCKED');
+        // Releasing another reviewer's claim changes nothing.
+        $this->postJson($url.'/release')->assertOk()->assertJsonPath('data.verification.claimed_by', $first->id);
+
+        // An expired claim keeps nobody out.
+        VerificationRequest::query()->whereKey($verificationId)->update([
+            'locked_at' => now()->subMinutes(VerificationRequest::CLAIM_MINUTES + 1),
+            'submitted_at' => now()->subHour(),
+        ]);
+        $this->postJson($url.'/claim')->assertOk()->assertJsonPath('data.verification.claimed_by', $second->id);
+        $decided = $this->postJson($url.'/decision', ['decision' => 'approved'])->assertOk()
+            ->assertJsonPath('data.verification.claimed_by', null)
+            ->assertJsonPath('data.verification.read_only', true);
+        $this->assertEqualsWithDelta(3600, $decided->json('data.verification.review_seconds'), 60);
+        $this->postJson($url.'/claim')->assertConflict()->assertJsonPath('error.code', 'VERIFICATION_ALREADY_DECIDED');
+        $this->assertDatabaseHas('organization_verification_requests', ['id' => $verificationId, 'locked_by' => $second->id]);
+
+        // The office never sees who is reviewing it.
+        Sanctum::actingAs($owner, ['customer']);
+        $this->getJson('/api/v1/mobile/organizations/'.$organizationId.'/verification')->assertOk()
+            ->assertJsonPath('data.verification.status', 'approved')
+            ->assertJsonMissingPath('data.verification.claimed_by')
+            ->assertJsonMissingPath('data.verification.review_seconds');
+    }
+
+    public function test_a_reviewer_may_still_decide_a_request_nobody_has_open_and_release_their_own_claim(): void
+    {
+        $this->submittedOffice();
+        $reviewer = $this->signInAs('reviewer');
+        $verificationId = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()->json('data.items.0.id');
+        $url = '/api/v1/admin/organizations/verifications/'.$verificationId;
+
+        $this->postJson($url.'/claim')->assertOk()->assertJsonPath('data.verification.claimed_by', $reviewer->id);
+        $this->postJson($url.'/release')->assertOk()->assertJsonPath('data.verification.claimed_by', null);
+        $this->assertDatabaseHas('organization_verification_requests', ['id' => $verificationId, 'locked_by' => null, 'locked_at' => null]);
+
+        $this->signInAs('reviewer');
+        $this->postJson($url.'/decision', ['decision' => 'rejected', 'reason' => 'Unreadable scan'])->assertOk();
+
+        $this->signInAs('sales');
+        $this->postJson($url.'/claim')->assertForbidden();
     }
 
     private function office(string $name, string $verificationStatus, ?User $owner = null): Organization

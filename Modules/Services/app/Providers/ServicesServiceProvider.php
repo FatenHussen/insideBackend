@@ -25,9 +25,9 @@ class ServicesServiceProvider extends ServiceProvider
         $this->app->make(NotificationTemplates::class)->register([
             'service_request.status_changed' => [
                 'category' => 'operational', 'screen' => 'service_request',
-                'title_ar' => 'تحديث على طلب الخدمة', 'title_en' => 'Service request update',
-                'body_ar' => 'أصبحت حالة طلب الخدمة :reference «:status_ar».',
-                'body_en' => 'Your service request :reference is now ":status_en".',
+                // The approved notification screen: «طلب التصوير أصبح مجدولاً».
+                'title_ar' => 'طلب :service_ar :status_phrase_ar', 'title_en' => 'Your :service_en request :status_phrase_en',
+                'body_ar' => 'رقم الطلب :reference', 'body_en' => 'Request :reference',
             ],
             'service_request.rescheduled' => [
                 'category' => 'operational', 'screen' => 'service_request',

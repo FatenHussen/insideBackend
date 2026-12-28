@@ -358,9 +358,13 @@ final class ServiceRequestWorkflow
             'service_request_id' => $locked->id,
             'reference' => $locked->reference,
             'service_code' => $locked->serviceType->code,
+            'service_ar' => $locked->serviceType->name_ar,
+            'service_en' => $locked->serviceType->name_en,
             'status' => $target->value,
             'status_ar' => $target->labelAr(),
             'status_en' => $target->labelEn(),
+            'status_phrase_ar' => $target->noticeAr(),
+            'status_phrase_en' => $target->noticeEn(),
             'scheduled_at' => $locked->scheduled_at?->toISOString(),
         ], 'service_request.status_changed:'.$change->id);
 

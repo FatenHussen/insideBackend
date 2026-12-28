@@ -11,6 +11,9 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Settings\Infrastructure\Persistence\Models\ExchangeRate;
+use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionScheduledChange;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -93,12 +96,19 @@ class SubscriptionChangeTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('error.code', 'PACKAGE_VERSION_NOT_PUBLISHED');
     }
 
-    public function test_a_quote_without_a_subscription_or_a_rate_and_across_currencies(): void
+    public function test_a_quote_without_a_subscription_or_a_rate_and_prices_only_in_dollars(): void
     {
         $this->signInAdmin();
         $this->publishPackages();
-        $syp = $this->publishVersionFor($this->createPackage('local'), ['price_amount' => '500000', 'price_currency' => 'SYP']);
+        // BR-31: packages and fixed discounts are priced in dollars only.
+        $this->postJson('/api/v1/admin/packages/'.$this->createPackage('local').'/versions', $this->versionPayload(['price_amount' => '500000', 'price_currency' => 'SYP']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['price_currency'], 'error.details');
         [$owner, $organization] = $this->verifiedOffice();
+        $this->postJson('/api/v1/admin/discounts', [
+            'organization_id' => $organization->id, 'package_version_id' => $this->versions['basic'],
+            'discount_type' => 'fixed_amount', 'amount' => '5000', 'amount_currency' => 'SYP',
+            'valid_from' => now()->subDay()->toISOString(), 'valid_until' => now()->addMonth()->toISOString(),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['amount_currency'], 'error.details');
         $this->actingAsCustomer($owner);
 
         // No subscription yet: the full price, and no gateway figure without a rate.
@@ -106,20 +116,88 @@ class SubscriptionChangeTest extends TestCase
             ->assertJsonPath('data.quote.kind', 'new')
             ->assertJsonPath('data.quote.current', null)
             ->assertJsonPath('data.quote.amount', ['amount' => '29.00', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.discount', null)
             ->assertJsonPath('data.quote.gateway_amount', null);
-        // A package priced in pounds needs no conversion.
-        $this->getJson('/api/v1/mobile/subscriptions/change-quote?package_version_id='.$syp)->assertOk()
-            ->assertJsonPath('data.quote.gateway_amount', ['amount' => '500000', 'currency' => 'SYP', 'rate' => '1', 'rate_effective_at' => null]);
-
-        // Prices in different currencies are never compared.
-        $this->activate($organization, $this->versions['professional']);
-        $this->actingAsCustomer($owner);
-        $this->getJson('/api/v1/mobile/subscriptions/change-quote?package_version_id='.$syp)
-            ->assertUnprocessable()->assertJsonPath('error.code', 'PACKAGE_CURRENCY_MISMATCH');
 
         // A customer without an office has nothing to change.
         $this->actingAsCustomer(User::factory()->create());
         $this->quoteFor('basic')->assertNotFound();
+    }
+
+    public function test_the_quote_takes_off_the_office_special_discount_but_never_from_an_upgrade(): void
+    {
+        [$owner, $organization] = $this->officeOnProfessional();
+        $this->usdToSypRate('13000');
+        foreach (['professional', 'elite'] as $package) {
+            $this->postJson('/api/v1/admin/discounts', [
+                'organization_id' => $organization->id, 'package_version_id' => $this->versions[$package],
+                'discount_type' => 'percentage', 'percentage' => '15.00',
+                'valid_from' => now()->subDay()->toISOString(), 'valid_until' => now()->addMonth()->toISOString(),
+            ])->assertCreated();
+        }
+        $this->actingAsCustomer($owner);
+
+        // Renewal: 59 − 15% = 50.15 USD, × 13,000 = 651,950 SYP, what the checkout charges.
+        $this->quoteFor('professional')->assertOk()
+            ->assertJsonPath('data.quote.kind', 'renewal')
+            ->assertJsonPath('data.quote.target.price', ['amount' => '59.00', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.discount.discount_type', 'percentage')
+            ->assertJsonPath('data.quote.discount.percentage', '15.00')
+            ->assertJsonPath('data.quote.discount.amount', ['amount' => '8.85', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.amount', ['amount' => '50.15', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.gateway_amount.amount', '651950')
+            ->assertJsonPath('data.quote.payment_required', true);
+
+        // An upgrade pays the price difference without the offer.
+        $this->quoteFor('elite')->assertOk()
+            ->assertJsonPath('data.quote.kind', 'upgrade')
+            ->assertJsonPath('data.quote.discount', null);
+    }
+
+    public function test_paying_for_the_package_of_a_pending_downgrade_is_its_renewal(): void
+    {
+        [$owner] = $this->officeOnProfessional();
+        $this->actingAsCustomer($owner);
+        $endsAt = $this->getJson('/api/v1/mobile/subscriptions/me')->json('data.subscription.ends_at');
+        $this->postJson('/api/v1/mobile/subscriptions/scheduled-change', ['package_version_id' => $this->versions['basic']])->assertCreated();
+
+        $this->quoteFor('basic')->assertOk()
+            ->assertJsonPath('data.quote.kind', 'renewal')
+            ->assertJsonPath('data.quote.amount', ['amount' => '29.00', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.payment_required', true)
+            ->assertJsonPath('data.quote.listing_limit_after', 10)
+            ->assertJsonPath('data.quote.effective_at', $endsAt);
+        // Asking for the same downgrade again still replaces it.
+        $this->postJson('/api/v1/mobile/subscriptions/scheduled-change', ['package_version_id' => $this->versions['basic']])->assertCreated();
+    }
+
+    public function test_an_office_that_renewed_keeps_its_package_and_hears_nothing_about_expiry(): void
+    {
+        [$owner, $organization] = $this->officeOnProfessional();
+        $current = Subscription::query()->where('organization_id', $organization->id)->firstOrFail();
+        $renewal = app(SubscriptionLifecycle::class)->renewPaid($current, SubscriptionPackageVersion::query()->findOrFail($this->versions['professional']), 'payment-1');
+        $this->actingAsCustomer($owner);
+
+        // The running period comes first; the paid renewal is next.
+        $this->getJson('/api/v1/mobile/subscriptions/me')->assertOk()
+            ->assertJsonPath('data.subscription.id', $current->id)
+            ->assertJsonPath('data.next_subscription.id', $renewal->id)
+            ->assertJsonPath('data.next_subscription.status', 'scheduled');
+
+        $this->travel(25)->days();
+        Artisan::call('subscriptions:process-lifecycle');
+        $this->travel(5)->days();
+        $this->travel(1)->minutes();
+        // Between the end and the next hourly run the renewal already counts.
+        $this->getJson('/api/v1/mobile/subscriptions/me')->assertOk()
+            ->assertJsonPath('data.subscription.id', $renewal->id)
+            ->assertJsonPath('data.subscription.status', 'active')
+            ->assertJsonPath('data.next_subscription', null);
+        Artisan::call('subscriptions:process-lifecycle');
+
+        $this->assertSame(0, InboxNotification::query()->where('recipient_id', $owner->id)
+            ->whereIn('type', ['subscription.expiring_seven_days', 'subscription.expiring_one_day', 'subscription.expired'])->count());
+        $this->assertSame(Subscription::STATUS_EXPIRED, $current->fresh()?->status);
     }
 
     public function test_an_office_schedules_and_cancels_a_downgrade_for_renewal(): void
@@ -234,6 +312,10 @@ class SubscriptionChangeTest extends TestCase
 
         $notice = InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_seven_days')->firstOrFail();
         $this->assertTrue($notice->data['is_trial']);
+        // The approved notification screen: «تنتهي تجربة المكتب خلال 7 أيام».
+        $this->assertSame('تنتهي تجربة المكتب خلال 7 أيام', $notice->title_ar);
+        $this->assertSame('Your office trial ends in 7 days', $notice->title_en);
+        $this->assertStringContainsString('اشترك في باقة', $notice->body_ar);
     }
 
     public function test_an_office_without_a_registration_number_cannot_claim_the_trial(): void

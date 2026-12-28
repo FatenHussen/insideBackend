@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
 use Modules\Subscriptions\Http\Requests\ManualPromotionRequest;
@@ -19,8 +20,10 @@ use Modules\Subscriptions\Http\Resources\PromotionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
 
 /**
- * FR-ADM-07 AC-2 / UC-43 A1: manual promotion of an office on the home page or
- * in search, and the public read that shows it with a "promoted" marker.
+ * FR-ADM-07 AC-2 / UC-43 A1: manual promotion of an office or a listing on the
+ * home page or in search, and the public read that shows a promoted office
+ * with a "promoted" marker. A promoted listing carries the marker in the
+ * listing reads themselves (is_promoted).
  */
 final class PromotionController extends Controller
 {
@@ -61,8 +64,10 @@ final class PromotionController extends Controller
     }
 
     /**
-     * Only a verified, active office can be promoted, and one target cannot
-     * hold two overlapping promotions in the same placement.
+     * Only a verified, active office or a publicly visible listing can be
+     * promoted, and one target cannot hold two overlapping promotions in the
+     * same placement. A manual promotion is an administrative decision, so the
+     * paid placement capacity does not limit it.
      */
     public function store(ManualPromotionRequest $request): JsonResponse
     {
@@ -73,11 +78,7 @@ final class PromotionController extends Controller
         $endsAt = $startsAt->addDays($data['duration_days']);
 
         $promotion = DB::transaction(function () use ($staff, $data, $startsAt, $endsAt): SubscriptionPromotion {
-            $organization = Organization::query()->whereKey($data['target_id'])->lockForUpdate()->first();
-
-            if ($organization === null || $organization->verification_status !== 'verified' || $organization->account_status !== 'active') {
-                throw ValidationException::withMessages(['target_id' => ['Only a verified, active office can be promoted.']]);
-            }
+            $this->assertPromotable($data['target_type'], $data['target_id']);
 
             $overlaps = SubscriptionPromotion::query()->where('target_type', $data['target_type'])
                 ->where('target_id', $data['target_id'])->where('placement', $data['placement'])
@@ -142,10 +143,11 @@ final class PromotionController extends Controller
             ->orderBy('starts_at')->orderBy('id')->limit(50)->get();
         $organizations = Organization::query()->whereIn('id', $promotions->pluck('target_id'))
             ->where('verification_status', 'verified')->where('account_status', 'active')->get()->keyBy('id');
+        $regions = $this->regionLabels($organizations->pluck('region_id')->filter()->unique()->values()->all());
 
         return ApiResponse::success($request, ['items' => $promotions
             ->filter(fn (SubscriptionPromotion $promotion): bool => $organizations->has($promotion->target_id))
-            ->map(function (SubscriptionPromotion $promotion) use ($organizations): array {
+            ->map(function (SubscriptionPromotion $promotion) use ($organizations, $regions): array {
                 $organization = $organizations->get($promotion->target_id);
 
                 return [
@@ -158,9 +160,60 @@ final class PromotionController extends Controller
                         'slug' => $organization?->getAttribute('slug'),
                         'commercial_name' => $organization?->commercial_name,
                         'logo_url' => $organization?->logo_path ? route('api.v1.public.organizations.logo', $organization->id) : null,
+                        // The home office card shows the office photo and «دمشق، المالكي».
+                        'cover_url' => $organization?->cover_path ? route('api.v1.public.organizations.cover', $organization->id) : null,
+                        'region' => $regions[(string) $organization?->region_id] ?? null,
                     ],
                 ];
             })->values()->all()]);
+    }
+
+    /**
+     * Region names with their governorate, as the public office card shows them.
+     *
+     * @param  list<string>  $regionIds
+     * @return array<string, array{id: string, name_ar: string, name_en: string, governorate: array{id: string, name_ar: string, name_en: string}|null}>
+     */
+    private function regionLabels(array $regionIds): array
+    {
+        if ($regionIds === []) {
+            return [];
+        }
+
+        $regions = DB::table('catalog_regions')->whereIn('id', $regionIds)->get(['id', 'name_ar', 'name_en', 'parent_id'])->keyBy('id');
+        $parents = DB::table('catalog_regions')->whereIn('id', $regions->pluck('parent_id')->filter()->unique()->all())
+            ->get(['id', 'name_ar', 'name_en'])->keyBy('id');
+
+        $labels = [];
+        foreach ($regions as $id => $region) {
+            $parent = $region->parent_id === null ? null : $parents->get($region->parent_id);
+            $labels[(string) $id] = [
+                'id' => (string) $region->id,
+                'name_ar' => (string) $region->name_ar,
+                'name_en' => (string) $region->name_en,
+                'governorate' => $parent === null ? null : ['id' => (string) $parent->id, 'name_ar' => (string) $parent->name_ar, 'name_en' => (string) $parent->name_en],
+            ];
+        }
+
+        return $labels;
+    }
+
+    /** Locks the target row for the overlap check and refuses one that cannot be shown. */
+    private function assertPromotable(string $targetType, string $targetId): void
+    {
+        if ($targetType === SubscriptionPromotion::TARGET_LISTING) {
+            $listing = Listing::query()->whereKey($targetId)->lockForUpdate()->first();
+            if ($listing === null || ! $listing->isPubliclyVisible()) {
+                throw ValidationException::withMessages(['target_id' => ['Only a published listing visible to the public can be promoted.']]);
+            }
+
+            return;
+        }
+
+        $organization = Organization::query()->whereKey($targetId)->lockForUpdate()->first();
+        if ($organization === null || $organization->verification_status !== 'verified' || $organization->account_status !== 'active') {
+            throw ValidationException::withMessages(['target_id' => ['Only a verified, active office can be promoted.']]);
+        }
     }
 
     private function staff(Request $request): StaffUser

@@ -49,6 +49,10 @@ final class ProcessSubscriptionLifecycle extends Command
             } catch (UniqueConstraintViolationException) {
                 continue;
             }
+            // A renewal already took over: nothing was hidden, so nothing to tell.
+            if ($lifecycle->entitledSubscriptionFor($subscription->organization_id, $now) !== null) {
+                continue;
+            }
             $this->notifyOwner($notifications, $subscription->id, 'subscription.expired');
         }
 
@@ -65,11 +69,35 @@ final class ProcessSubscriptionLifecycle extends Command
             return;
         }
 
-        // is_trial lets the app word a trial ending differently from a paid package.
+        $isTrial = $subscription->origin === Subscription::ORIGIN_TRIAL;
         $notifications->toCustomer($ownerId, $type, [
             'subscription_id' => $subscriptionId,
             'ends_at' => $subscription->ends_at?->toDateString(),
-            'is_trial' => $subscription->origin === Subscription::ORIGIN_TRIAL,
-        ], $type.':'.$subscriptionId);
+            'is_trial' => $isTrial,
+        ] + $this->wording($isTrial, $type === 'subscription.expired'), $type.':'.$subscriptionId);
+    }
+
+    /**
+     * The approved notification screen words a trial ending as the office
+     * trial ("تنتهي تجربة المكتب خلال 7 أيام") and a package ending as the
+     * package; the next step differs too (subscribe vs renew).
+     *
+     * @return array{subject_ar: string, subject_en: string, action_ar: string, action_en: string}
+     */
+    private function wording(bool $isTrial, bool $hasEnded): array
+    {
+        if ($isTrial) {
+            return [
+                'subject_ar' => 'تجربة المكتب', 'subject_en' => 'office trial',
+                'action_ar' => $hasEnded ? 'اشترك في باقة لإظهارها.' : 'اشترك في باقة لتبقى عقاراتك ظاهرة.',
+                'action_en' => $hasEnded ? 'Subscribe to a package to show them again.' : 'Subscribe to a package to keep your listings visible.',
+            ];
+        }
+
+        return [
+            'subject_ar' => 'باقتك', 'subject_en' => 'package',
+            'action_ar' => $hasEnded ? 'جدّد باقتك لإظهارها.' : 'جدّدها لتبقى عقاراتك ظاهرة.',
+            'action_en' => $hasEnded ? 'Renew your package to show them again.' : 'Renew to keep your listings visible.',
+        ];
     }
 }

@@ -5,6 +5,7 @@ namespace Modules\Organizations\Http\Resources;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
 
 final class VerificationRequestResource extends JsonResource
@@ -24,6 +25,25 @@ final class VerificationRequestResource extends JsonResource
             'document_versions' => (object) ($verification->getAttribute('document_versions') ?? []),
             'submitted_at' => $verification->getAttribute('submitted_at')?->toISOString(),
             'decided_at' => $verification->getAttribute('decided_at')?->toISOString(),
+        ];
+    }
+
+    /**
+     * The staff-only review state (FR-ADM-01): who has the request open and
+     * until when, whether it is read-only for the viewer, and the review
+     * time. The office's own view never carries it.
+     *
+     * @return array{claimed_by: string|null, claim_expires_at: string|null, read_only: bool, review_seconds: int|null}
+     */
+    public static function reviewState(VerificationRequest $verification, StaffUser $viewer): array
+    {
+        $claimed = $verification->hasLiveClaim();
+
+        return [
+            'claimed_by' => $claimed ? $verification->locked_by : null,
+            'claim_expires_at' => $claimed ? $verification->claimExpiresAt()?->toISOString() : null,
+            'read_only' => ($claimed && $verification->locked_by !== $viewer->id) || $verification->status !== VerificationRequest::STATUS_PENDING,
+            'review_seconds' => $verification->reviewSeconds(),
         ];
     }
 

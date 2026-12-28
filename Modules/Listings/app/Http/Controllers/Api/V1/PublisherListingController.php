@@ -16,10 +16,12 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Application\Services\ListingDisplayStatus;
 use Modules\Listings\Application\Services\ListingFeaturingService;
 use Modules\Listings\Application\Services\ListingPublishing;
+use Modules\Listings\Application\Services\ListingVisibility;
 use Modules\Listings\Domain\Exceptions\ListingException;
 use Modules\Listings\Http\Requests\ListingDraftRequest;
 use Modules\Listings\Http\Resources\PublisherListingResource;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingPriceChange;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
@@ -38,6 +40,7 @@ final class PublisherListingController extends Controller
         private ListingFeaturingService $featuring,
         private BrokerageTermsService $terms,
         private AuditRecorder $audit,
+        private ListingVisibility $visibility,
     ) {}
 
     /**
@@ -47,6 +50,9 @@ final class PublisherListingController extends Controller
      * or office listings, counted as eligibility counts them; without it the
      * list keeps covering every listing of the caller. The summary's active
      * figures are eligibility's own (owner when no type is given).
+     * `awaiting_availability` counts unanswered "still available?" questions
+     * (the availability screen's badge) and `over_limit` the listings a
+     * smaller package keeps hidden for the office to choose (FR-OFC-05 AC-2).
      */
     public function index(Request $request): JsonResponse
     {
@@ -79,6 +85,10 @@ final class PublisherListingController extends Controller
             'summary' => [
                 'counts' => $counts,
                 'active' => ['used' => $eligibility['active'], 'limit' => $eligibility['limit']],
+                'awaiting_availability' => (clone $base)->whereNull('archived_at')
+                    ->whereIn('id', ListingAvailabilityCheck::query()->whereNull('responded_at')->select('listing_id'))->count(),
+                'over_limit' => (clone $base)->whereNull('archived_at')
+                    ->where('hidden_reason', 'like', '%'.Listing::HIDDEN_OVER_LIMIT.'%')->count(),
             ],
         ]);
     }
@@ -204,6 +214,29 @@ final class PublisherListingController extends Controller
         $updated = $this->publishing->archive($record, $this->customer($request), $data['reason']);
 
         return ApiResponse::success($request, ['listing' => (new PublisherListingResource($updated))->resolve($request)]);
+    }
+
+    /**
+     * FR-OFC-05 AC-2: show a listing the package limit kept hidden, when the
+     * limit has room (409 LISTING_LIMIT_REACHED otherwise).
+     */
+    public function showWithinLimit(Request $request, string $listing): JsonResponse
+    {
+        $record = $this->owned($request, $listing);
+        $updated = $this->visibility->showWithinLimit($record);
+        $this->audit->record('listing.shown_within_limit', $this->customer($request), 'listing', $record->id, []);
+
+        return ApiResponse::success($request, ['listing' => (new PublisherListingResource($updated->refresh()))->resolve($request)]);
+    }
+
+    /** FR-OFC-05 AC-2: take an office listing off the page to make room for another. */
+    public function hideToMakeRoom(Request $request, string $listing): JsonResponse
+    {
+        $record = $this->owned($request, $listing);
+        $updated = $this->visibility->hideToMakeRoom($record);
+        $this->audit->record('listing.hidden_to_make_room', $this->customer($request), 'listing', $record->id, []);
+
+        return ApiResponse::success($request, ['listing' => (new PublisherListingResource($updated->refresh()))->resolve($request)]);
     }
 
     /** FR-LST-06 AC-1: answer "is it still available?", or confirm it before being asked. */

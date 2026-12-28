@@ -72,6 +72,8 @@ class PackagePresentationTest extends TestCase
         $this->assertSame([$basic], $this->currentVersionIds());
         $items = $this->getJson('/api/v1/mobile/subscriptions/packages')->assertOk()->collect('data.items')->keyBy('id');
         $this->assertSame(['amount' => '2.36', 'currency' => 'USD'], $items[$pro]['price_per_listing']);
+        $this->assertNotNull($items[$pro]['package_code']);
+        $this->assertNotSame($items[$pro]['package_code'], $items[$basic]['package_code']);
 
         // A customer without an office has no current package.
         $this->actingAsCustomer(User::factory()->create());
@@ -93,6 +95,7 @@ class PackagePresentationTest extends TestCase
         $this->actingAsCustomer($owner);
         $subscription = $this->getJson('/api/v1/mobile/subscriptions/me')->assertOk()
             ->assertJsonPath('data.subscription.package_id', $packageId)
+            ->assertJsonPath('data.subscription.package_code', 'pro')
             ->assertJsonPath('data.subscription.price', ['amount' => '59.0000', 'currency' => 'USD'])
             ->assertJsonPath('data.subscription.duration_days', 30)
             ->assertJsonPath('data.subscription.days_remaining', 20)

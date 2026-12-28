@@ -3,6 +3,7 @@
 namespace Modules\Subscriptions\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
+use App\Shared\Contracts\NotificationDispatcher;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
@@ -13,16 +14,18 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Http\Requests\SpecialDiscountRequest;
 use Modules\Subscriptions\Http\Resources\SpecialDiscountResource;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionSpecialDiscount;
 
 /**
  * FR-ADM-06 special discount offers. AC-2 requires the offer to be visible to
  * the targeted office only, which the office-facing query enforces by scoping
- * to the authenticated owner's organization.
+ * to the authenticated owner's organization. UC-42 step 4: the office owner
+ * is told about a new offer.
  */
 final class SpecialDiscountController extends Controller
 {
-    public function __construct(private AuditRecorder $audit) {}
+    public function __construct(private AuditRecorder $audit, private NotificationDispatcher $notifications) {}
 
     public function adminIndex(Request $request): JsonResponse
     {
@@ -41,7 +44,7 @@ final class SpecialDiscountController extends Controller
         $data = $request->validated();
 
         // Both references must exist before an offer is recorded against them.
-        Organization::query()->findOrFail($data['organization_id']);
+        $organization = Organization::query()->findOrFail($data['organization_id']);
 
         // created_by is guarded against mass assignment, so it is set
         // explicitly from the authenticated staff member.
@@ -54,8 +57,38 @@ final class SpecialDiscountController extends Controller
             'package_version_id' => $discount->package_version_id,
             'discount_type' => $discount->discount_type,
         ]);
+        $discount->refresh();
+        $this->notifyOffice($organization, $discount);
 
-        return ApiResponse::success($request, ['special_discount' => (new SpecialDiscountResource($discount->refresh()))->resolve($request)], 201);
+        return ApiResponse::success($request, ['special_discount' => (new SpecialDiscountResource($discount))->resolve($request)], 201);
+    }
+
+    /** UC-42 step 4: "15% off the Professional package until 31 Jan", once per offer. */
+    private function notifyOffice(Organization $organization, SubscriptionSpecialDiscount $discount): void
+    {
+        $version = SubscriptionPackageVersion::query()->find($discount->package_version_id);
+        if (! $version instanceof SubscriptionPackageVersion) {
+            return;
+        }
+
+        $value = $discount->discount_type === SubscriptionSpecialDiscount::TYPE_PERCENTAGE
+            ? $this->plain((string) $discount->percentage).'%'
+            : $this->plain((string) $discount->amount).' '.$discount->getAttribute('amount_currency');
+
+        $this->notifications->toCustomer($organization->owner_user_id, 'subscription.special_discount_offered', [
+            'special_discount_id' => $discount->id,
+            'package_version_id' => $version->id,
+            'package_ar' => $version->name_ar,
+            'package_en' => $version->name_en,
+            'discount' => $value,
+            'valid_until' => $discount->valid_until->toDateString(),
+        ], 'subscription.special_discount_offered:'.$discount->id);
+    }
+
+    /** A stored decimal without its trailing zeros: 15.00 → 15, 12.50 → 12.5. */
+    private function plain(string $decimal): string
+    {
+        return str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal;
     }
 
     public function adminShow(Request $request, SubscriptionSpecialDiscount $discount): JsonResponse

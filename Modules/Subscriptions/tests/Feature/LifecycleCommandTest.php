@@ -35,6 +35,7 @@ class LifecycleCommandTest extends TestCase
         Artisan::call('subscriptions:process-lifecycle');
         Artisan::call('subscriptions:process-lifecycle');
         $this->assertSame(1, InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_seven_days')->count());
+        $this->assertSame('تنتهي باقتك خلال 7 أيام', InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_seven_days')->value('title_ar'));
 
         $this->travel(7)->days();
         Artisan::call('subscriptions:process-lifecycle');

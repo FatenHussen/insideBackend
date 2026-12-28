@@ -72,6 +72,7 @@ final class MetricsDashboard
             'subscriptions_activated' => $this->inPeriod(DB::table('subscriptions')->where('origin', '!=', 'trial'), 'activated_at', $period)->count(),
             'trial_conversions' => $this->trialConversions($period),
             'average_review_seconds' => $this->averageReviewSeconds($period),
+            'average_office_review_seconds' => $this->averageOfficeReviewSeconds($period),
             'average_first_offer_seconds' => $firstOffer,
             'service_requests' => $this->eventCount('service_request.created', $period),
         ];
@@ -176,6 +177,23 @@ final class MetricsDashboard
             ->where('decided_at', '>=', $period['from'])->where('decided_at', '<', $period['to'])->avg('review_seconds');
 
         return $average === null ? null : (int) round((float) $average);
+    }
+
+    /**
+     * FR-ADM-01 AC-3 for the office queue: submission to decision of the
+     * requests decided in the period. Offices are few, so the difference is
+     * taken here rather than in dialect-specific SQL.
+     *
+     * @param  Period  $period
+     */
+    private function averageOfficeReviewSeconds(array $period): ?int
+    {
+        $seconds = DB::table('organization_verification_requests')->where('status', '!=', 'pending')
+            ->whereNotNull('decided_at')->where('decided_at', '>=', $period['from'])->where('decided_at', '<', $period['to'])
+            ->get(['submitted_at', 'decided_at'])
+            ->map(fn (object $row): int => max(0, CarbonImmutable::parse($row->decided_at)->getTimestamp() - CarbonImmutable::parse($row->submitted_at)->getTimestamp()));
+
+        return $seconds->isEmpty() ? null : (int) round($seconds->avg());
     }
 
     /**

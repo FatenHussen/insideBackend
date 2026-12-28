@@ -79,8 +79,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
             ],
             'request.matches_digest' => [
                 'category' => 'operational', 'screen' => 'my_requests',
-                'title_ar' => 'عقارات مطابقة جديدة', 'title_en' => 'New matching properties',
-                'body_ar' => 'لديك :count عقار مطابق جديد لطلباتك.', 'body_en' => 'You have :count new matching properties for your requests.',
+                'title_ar' => ':matches_ar', 'title_en' => ':matches_en',
+                'body_ar' => 'نرسل هذا الملخص مرة يوميًا كحد أقصى.', 'body_en' => 'We send this summary at most once a day.',
             ],
             'request.continuation_question' => [
                 'category' => 'operational', 'screen' => 'property_request',

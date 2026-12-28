@@ -72,6 +72,43 @@ class OfficeListingTest extends TestCase
         $this->getJson('/api/v1/public/listings/'.$id)->assertOk();
     }
 
+    public function test_a_smaller_package_restores_up_to_its_limit_and_the_office_chooses_the_rest(): void
+    {
+        [$owner, $organization] = $this->officeWithPackage(listingLimit: 3);
+        $ids = [];
+        foreach (range(1, 3) as $ignored) {
+            $ids[] = $id = $this->submitListing($owner, Listing::PUBLISHER_OFFICE);
+            $this->approve($id);
+        }
+        Subscription::query()->where('organization_id', $organization->id)->update(['status' => Subscription::STATUS_EXPIRED]);
+        Artisan::call('listings:run-lifecycle');
+        $this->assertSame(3, Listing::query()->whereIn('id', $ids)->whereNotNull('hidden_at')->count());
+
+        // AC-2: a package for two brings two back; the third waits for the office's choice.
+        $this->activeSubscription($organization, 2, 0);
+        Artisan::call('listings:run-lifecycle');
+        $this->assertSame(2, Listing::query()->whereIn('id', $ids)->whereNull('hidden_at')->count());
+        $waiting = (string) Listing::query()->whereIn('id', $ids)->where('hidden_reason', Listing::HIDDEN_OVER_LIMIT)->valueOrFail('id');
+        $shown = (string) Listing::query()->whereIn('id', $ids)->whereNull('hidden_at')->valueOrFail('id');
+        Artisan::call('listings:run-lifecycle');
+        $this->assertDatabaseHas('listings', ['id' => $waiting, 'hidden_reason' => Listing::HIDDEN_OVER_LIMIT]);
+
+        $this->actingAsCustomer($owner);
+        $this->getJson('/api/v1/mobile/listings?publisher_type=office')->assertOk()->assertJsonPath('data.summary.over_limit', 1);
+        $this->getJson('/api/v1/mobile/listings/'.$waiting)->assertOk()->assertJsonPath('data.listing.hidden.reasons', [Listing::HIDDEN_OVER_LIMIT]);
+        $this->postJson('/api/v1/mobile/listings/'.$waiting.'/show')->assertConflict()->assertJsonPath('error.code', 'LISTING_LIMIT_REACHED');
+        $this->postJson('/api/v1/mobile/listings/'.$shown.'/show')->assertConflict()->assertJsonPath('error.code', 'INVALID_LISTING_TRANSITION');
+
+        // Swap: take one off the page, then bring the waiting one in.
+        $this->postJson('/api/v1/mobile/listings/'.$shown.'/hide')->assertOk()->assertJsonPath('data.listing.is_public', false);
+        $this->postJson('/api/v1/mobile/listings/'.$shown.'/hide')->assertConflict();
+        $this->postJson('/api/v1/mobile/listings/'.$waiting.'/show')->assertOk()->assertJsonPath('data.listing.is_public', true);
+        $this->getJson('/api/v1/public/listings/'.$waiting)->assertOk();
+        $this->getJson('/api/v1/public/listings/'.$shown)->assertNotFound();
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'listing.shown_within_limit', 'target_id' => $waiting]);
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'listing.hidden_to_make_room', 'target_id' => $shown]);
+    }
+
     public function test_unanswered_availability_hides_an_office_listing_until_confirmed(): void
     {
         [$owner] = $this->officeWithPackage();
@@ -90,8 +127,10 @@ class OfficeListingTest extends TestCase
 
         // FR-LST-06 AC-2: confirming brings it back immediately.
         $this->actingAsCustomer($owner);
+        $this->getJson('/api/v1/mobile/listings?publisher_type=office')->assertOk()->assertJsonPath('data.summary.awaiting_availability', 1);
         $this->postJson('/api/v1/mobile/listings/'.$id.'/availability', ['response' => 'available'])->assertOk();
         $this->getJson('/api/v1/public/listings/'.$id)->assertOk();
+        $this->getJson('/api/v1/mobile/listings?publisher_type=office')->assertOk()->assertJsonPath('data.summary.awaiting_availability', 0);
     }
 
     public function test_featuring_consumes_credit_and_a_cancellation_before_start_returns_it(): void

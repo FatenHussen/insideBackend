@@ -58,6 +58,29 @@ enum ServiceRequestStatus: string
         };
     }
 
+    /** The end of the status notice title, as in «طلب تصوير احترافي أصبح مجدولاً». */
+    public function noticeAr(): string
+    {
+        return match ($this) {
+            self::New => 'وصلنا',
+            self::Contacted => 'قيد التنسيق',
+            self::Scheduled => 'أصبح مجدولاً',
+            self::Executed => 'تم تنفيذه',
+            self::Cancelled => 'أُلغي',
+        };
+    }
+
+    public function noticeEn(): string
+    {
+        return match ($this) {
+            self::New => 'was received',
+            self::Contacted => 'is being arranged',
+            self::Scheduled => 'is now scheduled',
+            self::Executed => 'is done',
+            self::Cancelled => 'was cancelled',
+        };
+    }
+
     /** @return list<string> */
     public static function values(): array
     {

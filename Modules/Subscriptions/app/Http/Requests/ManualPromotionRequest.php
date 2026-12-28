@@ -7,8 +7,9 @@ use Illuminate\Validation\Rule;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
 
 /**
- * FR-ADM-07 AC-2: a manual promotion states its target, placement and
- * duration; the reason is required like manual activation's.
+ * FR-ADM-07 AC-2: a manual promotion states its target (an office or a
+ * listing), placement and duration; the reason is required like manual
+ * activation's.
  */
 class ManualPromotionRequest extends FormRequest
 {
@@ -21,7 +22,7 @@ class ManualPromotionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'target_type' => ['required', Rule::in([SubscriptionPromotion::TARGET_ORGANIZATION])],
+            'target_type' => ['required', Rule::in(SubscriptionPromotion::TARGETS)],
             'target_id' => ['required', 'uuid'],
             'placement' => ['required', Rule::in(SubscriptionPromotion::PLACEMENTS)],
             'starts_at' => ['sometimes', 'date', 'after_or_equal:today'],

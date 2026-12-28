@@ -3529,6 +3529,136 @@
           }
         },
         {
+          "id": "55274805-31bc-402d-b898-217a6aa48c67",
+          "name": "حجز طلب توثيق",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"verification_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/verifications/{{verification_id}}/claim",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "organizations",
+                "verifications",
+                "{{verification_id}}",
+                "claim"
+              ]
+            },
+            "description": "§11.4.1. الصلاحية: `organizations.review`. يعيد `{ verification }` مع `claimed_by` و`claim_expires_at` و`read_only` و`review_seconds`.\n\nيُحجز لك 15 دقيقة؛ يراه غيرك `read_only = true` ولا يستطيع حسمه. استدعاء الحجز مرة أخرى يمدده. الحجز اختياري ولا يحتاج `claim_token`.\n\n409 `REVIEW_TASK_LOCKED` إن حجزه غيرك، و`VERIFICATION_ALREADY_DECIDED` إن لم يكن `pending`."
+          }
+        },
+        {
+          "id": "4eebc1a4-0bee-4898-88a2-4fe9b9db4baa",
+          "name": "تحرير حجز طلب توثيق",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"verification_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/verifications/{{verification_id}}/release",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "organizations",
+                "verifications",
+                "{{verification_id}}",
+                "release"
+              ]
+            },
+            "description": "§11.4.1. الصلاحية: `organizations.review`. يحرر حجزك فقط. يعيد `{ verification }`."
+          }
+        },
+        {
           "id": "b9366984-36da-5829-ade2-15eeb23ae5b7",
           "name": "قرار التوثيق — موافقة",
           "event": [
@@ -6924,7 +7054,7 @@
                 "promotions"
               ]
             },
-            "description": "§16.2. الصلاحية: `promotions.activate_manually`. **201** ← `{ promotion }` بـ `source: manual`.\n\n- `target_type` مطلوب: `organization`؛ `target_id` مطلوب، UUID المكتب.\n- `placement` مطلوب: `home` | `search`.\n- `starts_at` اختياري، اليوم أو بعده (احذفه ليبدأ الآن)؛ `duration_days` مطلوب 1–365؛ `ends_at = starts_at + duration_days`.\n- `reason` مطلوب 3–1000. ممنوعة: `source`, `ends_at`.\n\nيحفظ id الترويج في promotion_id.\n\n| خطأ 422 | السبب |\n| --- | --- |\n| `target_id` | المكتب غير موجود أو غير موثّق أو موقوف |\n| `starts_at` | ترويج غير ملغى متداخل لنفس المكتب في نفس الموضع (يحدث عند إعادة التشغيل؛ ألغِ السابق أو غيّر التاريخ) |",
+            "description": "§16.2. الصلاحية: `promotions.activate_manually`. **201** ← `{ promotion }` بـ `source: manual`.\n\n- `target_type` مطلوب: `organization` | `listing`؛ `target_id` مطلوب، UUID المكتب أو العقار (عقار منشور ظاهر للعامة). سعة المواضع المدفوعة لا تحدّ الترويج اليدوي.\n- `placement` مطلوب: `home` | `search`.\n- `starts_at` اختياري، اليوم أو بعده (احذفه ليبدأ الآن)؛ `duration_days` مطلوب 1–365؛ `ends_at = starts_at + duration_days`.\n- `reason` مطلوب 3–1000. ممنوعة: `source`, `ends_at`.\n\nيحفظ id الترويج في promotion_id.\n\n| خطأ 422 | السبب |\n| --- | --- |\n| `target_id` | المكتب غير موجود أو غير موثّق أو موقوف، أو العقار غير موجود أو غير ظاهر للعامة |\n| `starts_at` | ترويج غير ملغى متداخل لنفس الهدف في نفس الموضع (يحدث عند إعادة التشغيل؛ ألغِ السابق أو غيّر التاريخ) |",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"target_type\": \"organization\",\n  \"target_id\": \"{{organization_id}}\",\n  \"placement\": \"home\",\n  \"starts_at\": \"2027-03-01\",\n  \"duration_days\": 14,\n  \"reason\": \"ترويج تعويضي للمكتب بعد انقطاع الخدمة في الأسبوع الماضي.\"\n}",
@@ -9267,6 +9397,136 @@
           }
         },
         {
+          "id": "f9558d60-2486-44fa-b404-2d1afeb8f528",
+          "name": "حجز مرشّح تكرار",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"duplicate_candidate_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/reviews/duplicates/{{duplicate_candidate_id}}/claim",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "reviews",
+                "duplicates",
+                "{{duplicate_candidate_id}}",
+                "claim"
+              ]
+            },
+            "description": "§20.7.1. الصلاحية: `listings.reject`. يعيد `{ candidate }` مع `claimed_by` و`claim_expires_at` و`read_only` و`review_seconds`.\n\nيُحجز لك 15 دقيقة؛ يراه غيرك `read_only = true` ولا يستطيع حسمه. استدعاء الحجز مرة أخرى يمدده. الحجز اختياري ولا يحتاج `claim_token`.\n\n409 `REVIEW_TASK_LOCKED` إن حجزه غيرك، و`DUPLICATE_ALREADY_DECIDED` إن لم يكن `open`."
+          }
+        },
+        {
+          "id": "34253762-34c8-44ad-951c-6ff6aa3ee23c",
+          "name": "تحرير حجز مرشّح تكرار",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"duplicate_candidate_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/reviews/duplicates/{{duplicate_candidate_id}}/release",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "reviews",
+                "duplicates",
+                "{{duplicate_candidate_id}}",
+                "release"
+              ]
+            },
+            "description": "§20.7.1. الصلاحية: `listings.reject`. يحرر حجزك فقط؛ حجز غيرك يبقى كما هو. يعيد `{ candidate }`."
+          }
+        },
+        {
           "id": "2b991837-b2be-573d-a0cb-2456dfe8926b",
           "name": "قرار التكرار — ليس مكرراً",
           "event": [
@@ -9516,6 +9776,136 @@
               ]
             },
             "description": "§20.9. الصلاحية: `listing_reports.manage`. الشكل A، الأقدم أولاً. يحفظ أول بلاغ في listing_report_id.\n\nكل عنصر: listing_id, reason (`unavailable`, `incorrect_price`, `images_not_matching`, `duplicate`, `suspected_fraud`, `other`), description, status, resolution, resolution_note. هوية المُبلِّغ لا تُعرض. البلاغات تنشأ من تطبيق الموبايل."
+          }
+        },
+        {
+          "id": "f96a4985-3d02-44cf-9045-b41ede053e90",
+          "name": "حجز بلاغ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"listing_report_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/reviews/reports/{{listing_report_id}}/claim",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "reviews",
+                "reports",
+                "{{listing_report_id}}",
+                "claim"
+              ]
+            },
+            "description": "§20.9.1. الصلاحية: `listing_reports.manage`. يحجز كل البلاغات المفتوحة على نفس الإعلان. يعيد `{ report }` مع `claimed_by` و`claim_expires_at` و`read_only` و`review_seconds`.\n\nيُحجز لك 15 دقيقة؛ يراه غيرك `read_only = true` ولا يستطيع حسمه. استدعاء الحجز مرة أخرى يمدده. الحجز اختياري ولا يحتاج `claim_token`.\n\n409 `REVIEW_TASK_LOCKED` إن حجزها غيرك، و`REPORT_ALREADY_RESOLVED` إن لم يكن البلاغ `open`."
+          }
+        },
+        {
+          "id": "42de4881-2fd9-403b-8c22-4f75841a7e5f",
+          "name": "تحرير حجز بلاغ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"listing_report_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/reviews/reports/{{listing_report_id}}/release",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "reviews",
+                "reports",
+                "{{listing_report_id}}",
+                "release"
+              ]
+            },
+            "description": "§20.9.1. الصلاحية: `listing_reports.manage`. يحرر حجزك على بلاغات الإعلان فقط. يعيد `{ report }`."
           }
         },
         {

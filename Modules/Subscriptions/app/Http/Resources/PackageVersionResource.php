@@ -14,7 +14,8 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageV
  * comparison figure for the package screen, never a charge (GAP-011).
  * `is_current` marks the version of the caller office's entitled
  * subscription; only the office package list supplies that version, so it is
- * false everywhere else.
+ * false everywhere else. `package_code` is the package's stable code
+ * (e.g. basic, professional, elite) the app keys its package styling on.
  *
  * @mixin SubscriptionPackageVersion
  */
@@ -31,6 +32,7 @@ final class PackageVersionResource extends JsonResource
         return [
             'id' => $this->resource->id,
             'package_id' => $this->resource->package_id,
+            'package_code' => $this->resource->package?->code,
             'version_number' => $this->resource->version_number,
             'name_ar' => $this->resource->name_ar,
             'name_en' => $this->resource->name_en,

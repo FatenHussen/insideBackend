@@ -252,6 +252,8 @@ class MobileRequestPresentationTest extends TestCase
         $this->getJson('/api/v1/mobile/notifications')->assertOk()
             ->assertJsonPath('data.items.0.type', 'request.matches_digest')
             ->assertJsonPath('data.items.0.data.count', 1)
+            ->assertJsonPath('data.items.0.title.ar', 'عقار جديد يطابق طلبك')
+            ->assertJsonPath('data.items.0.title.en', '1 new property matches your request')
             ->assertJsonPath('data.items.0.data.request_ids', [$id])
             ->assertJsonPath('data.items.0.data.request_id', $id)
             ->assertJsonPath('data.items.0.data.reference', $reference);
@@ -273,6 +275,8 @@ class MobileRequestPresentationTest extends TestCase
         $data = $this->getJson('/api/v1/mobile/notifications')->assertOk()
             ->assertJsonPath('data.items.0.type', 'request.matches_digest')
             ->assertJsonPath('data.items.0.data.count', 2)
+            // One property matching two requests is one new property.
+            ->assertJsonPath('data.items.0.title.ar', 'عقار جديد يطابق طلباتك')
             ->json('data.items.0.data');
         $this->assertEqualsCanonicalizing([$first, $second], $data['request_ids']);
         $this->assertArrayNotHasKey('request_id', $data);

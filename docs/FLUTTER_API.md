@@ -1693,17 +1693,35 @@ await dio.post('/mobile/profile', data: form);
         "id": "8f2d…",
         "slug": "mktb-alkhyr-x7k2p9qa",
         "commercial_name": "مكتب الخير للعقارات",
-        "logo_url": "https://<host>/api/v1/public/organizations/8f2d…/logo"
+        "logo_url": "https://<host>/api/v1/public/organizations/8f2d…/logo",
+        "cover_url": "https://<host>/api/v1/public/organizations/8f2d…/cover",
+        "region": {
+          "id": "…",
+          "name_ar": "المالكي",
+          "name_en": "Malki",
+          "governorate": { "id": "…", "name_ar": "دمشق", "name_en": "Damascus" }
+        }
       }
     }
   ]
 }
 ```
 
+**كائن `organization`:**
+
+| الحقل | النوع | المعنى |
+| --- | --- | --- |
+| `id` | uuid | معرّف المكتب |
+| `slug` | string | لفتح صفحة المكتب §12.2 |
+| `commercial_name` | string | اسم المكتب |
+| `logo_url` | string\|null | الشعار (§12.4)، أو `null` إن لم يُرفع |
+| `cover_url` | string\|null | صورة الغلاف (§12.5)، أو `null` إن لم تُرفع |
+| `region` | object\|null | منطقة المكتب `{id, name_ar, name_en, governorate}`. `governorate` = `{id, name_ar, name_en}`، أو `null` إذا كانت المنطقة نفسها محافظة |
+
 **أخطاء خاصة بهذه العملية:** لا يوجد (`placement` مفقود أو غير معروف ← `422 VALIDATION_ERROR`).
 
 **ملاحظات للواجهة:**
-- بطاقة المكتب في التصميم تعرض صورة غلاف وموقعاً ("دمشق، شارع بغداد"). هذا المسار **لا** يعيد غلافاً ولا منطقة، فقط الاسم والشعار. إذا أردت البطاقة كما في التصميم فاستخدم دليل المكاتب §12.1 (فيه `cover_url` و`region`)، أو ادمج القائمتين.
+- بطاقة المكتب في الرئيسية: الغلاف من `cover_url` (وعند `null` خلفية افتراضية)، والشعار من `logo_url`، والموقع "دمشق، المالكي" من `region.governorate.name_ar` و`region.name_ar`. إذا كانت `governorate` = `null` فاعرض `region.name_ar` وحده.
 - الضغط على المكتب يفتح صفحته `GET public/offices/{slug}` (§12.2) باستخدام `organization.slug`.
 
 ### 9.5 البحث في العقارات

@@ -1,18 +1,18 @@
 # INSIDE — حالة واجهات لوحة التحكم (Admin APIs)
 
-**التاريخ:** 2026-12-22
+**التاريخ:** 2026-12-28
 **الجمهور:** صاحبة المشروع وفريق لوحة التحكم (React).
 **المصدر:** جدول المسارات الفعلي في الخادم (`php artisan route:list --path=api/v1/admin`)، وليس تقديراً.
 
 ## الجواب المختصر
 
-**نعم، واجهات لوحة التحكم مكتملة في الخادم: 214 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
+**نعم، واجهات لوحة التحكم مكتملة في الخادم: 226 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
 
-- **167 مساراً** تعمل الآن لكل أقسام D1.
-- **47 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
+- **173 مساراً** تعمل الآن لكل أقسام D1.
+- **53 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
   - الاستثمار (D3): 28 مساراً.
   - توثيق قدرات المطوّر وشركة الاستثمار (D3): 7 مسارات.
-  - الدفعات والإيصالات وحركات الحسابات ومطابقة البوابة (D2): 8 مسارات.
+  - الدفعات والإيصالات وحركات الحسابات ومطابقة البوابة والتحويل اليدوي (D2): 14 مساراً.
   - النشر على السوشال ميديا (D2): 3 مسارات.
   - إلغاء تخفيض الباقة المجدول (D2): مسار واحد.
 - **لم يبقَ في الخادم شيء غير مبني.** الظهور المروّج المدفوع (D3) مبني أيضاً، ومساراته في التطبيق لا في اللوحة. ما ينقص بيانات من جهات خارجية فقط: وثيقة بوابة الدفع، ووثيقة بوابة الرسائل النصية، وملف اعتماد Firebase (التفاصيل أدناه).
@@ -25,18 +25,18 @@
 | --- | --- | --- | --- | --- |
 | المصادقة والجلسة | 8 | ✅ جاهز (منها قبول دعوة الموظف) | FR-ADM-12، UC-48 | §6 |
 | المؤشرات والرئيسية | 4 | ✅ جاهز | FR-ADM-10 | §7، §27 |
-| المراجعة والعقارات | 23 | ✅ جاهز | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
+| المراجعة والعقارات | 27 | ✅ جاهز (منها حجز البلاغات ومرشّحي التكرار وتحريرها) | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
 | صندوق الطلبات | 13 | ✅ جاهز | FR-ADM-02، FR-REQ-01..06 | §22 |
 | الاستفسارات والصفقات | 22 | ✅ جاهز (منها تصحيح العمولة وعكس التحصيل) | FR-ADM-03، FR-ADM-11، FR-SRCH-06 | §17، §23 |
 | الخدمات المضافة | 12 | ✅ جاهز | FR-ADM-08، FR-SRV-01/02 | §24 |
-| المكاتب والباقات | 36 | ✅ جاهز (منها 7 مسارات لقدرات المطوّر والشركة خلف بوابة D3، ومسار تخفيض الباقة خلف بوابة D2) | FR-OFC-01..06، FR-ADM-05..07، FR-INV-01 | §11، §13–§16، §28 |
-| المالية (D2) | 11 | ⚠️ مبني ومغلق: الدفعات (8) والنشر على السوشال ميديا (3) | FR-OFC-08، FR-ADM-13، FR-PAY-01..04 | §29، §31 |
+| المكاتب والباقات | 38 | ✅ جاهز (منها حجز طلب التوثيق وتحريره، و7 مسارات لقدرات المطوّر والشركة خلف بوابة D3، ومسار تخفيض الباقة خلف بوابة D2) | FR-OFC-01..06، FR-ADM-05..07، FR-INV-01 | §11، §13–§16، §28 |
+| المالية (D2) | 17 | ⚠️ مبني ومغلق: الدفعات (14، منها اعتماد التحويل اليدوي ورفضه ورمز QR لطرق الدفع) والنشر على السوشال ميديا (3) | FR-OFC-08، FR-ADM-13، FR-PAY-01..04 | §29، §31 |
 | الاستثمار (D3) | 28 | ⚠️ مبني ومغلق | FR-INV-01..06، FR-ADM-14 | §30 |
 | المحتوى والتواصل | 23 | ✅ جاهز | FR-ADM-09، FR-ADM-15، FR-NTF-05 | §25، §26 |
 | الإعدادات والكتالوج | 8 | ✅ جاهز | FR-ADM-04 | §12، §18 |
 | الفريق والعملاء | 22 | ✅ جاهز (منها إعادة إرسال دعوة الموظف) | FR-ADM-12، FR-ADM-15، UC-48 | §8–§10 |
 | سجل التدقيق | 4 | ✅ جاهز | FR-ADM-12 | §19 |
-| **المجموع** | **214** | | | |
+| **المجموع** | **226** | | | |
 
 ## البوابات المغلقة وكيف تُفتح
 
@@ -45,7 +45,7 @@
 | `INSIDE_FEATURE_SOCIAL_PUBLICATION=true` | طابور طلبات النشر على السوشال ميديا (جدولة، ثم نشر برابط المنشور) | عند بدء المرحلة D2 |
 | `INSIDE_FEATURE_INVESTMENTS=true` | المشاريع، الفرص، مراجعتها، النشر باسم INSIDE، تسجيلات الاهتمام وتصديرها، نص التنبيه، توثيق قدرات المطوّر وشركة الاستثمار (35 مساراً) | عند بدء المرحلة D3 |
 | `INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true` | إلغاء تخفيض باقة جدوله مكتب، وإظهار التخفيض المجدول في كائن الاشتراك | مع الدفع في D2 |
-| `INSIDE_FEATURE_PAYMENTS=true` | الدفعات وتفاصيلها، المطابقة مع البوابة، إعادة تطبيق الشراء، التصدير، حركات الحسابات، أسعار التمييز والظهور المروّج (8 مسارات)؛ وفي التطبيق: شراء الباقة وتمييز العقار | عند بدء D2، وبعد كتابة مشغّل بوابة الدفع |
+| `INSIDE_FEATURE_PAYMENTS=true` | الدفعات وتفاصيلها، المطابقة مع البوابة، إعادة تطبيق الشراء، التصدير، حركات الحسابات، أسعار التمييز والظهور المروّج، والتحويل اليدوي (14 مساراً)؛ وفي التطبيق: شراء الباقة وتمييز العقار | عند بدء D2، وبعد كتابة مشغّل بوابة الدفع |
 | `INSIDE_FEATURE_PAID_PROMOTIONS=true` | شراء الظهور المروّج من التطبيق (3 مسارات في التطبيق، ولا مسار جديد في اللوحة). يحتاج بوابة الدفع مفتوحة أيضاً | عند بدء D3 |
 
 إعداد تشغيلي ليس بوابة مرحلة: `INSIDE_BROKERAGE_AUTO_ASSIGN_INQUIRIES=true` يسند كل استفسار جديد تلقائياً لموظف المتابعة الأقل حملاً (الافتراضي `false`: الإسناد يدوي).
@@ -102,6 +102,30 @@
   - `GET /admin/brokerage-terms` يقبل `status`.
 - **متطلبات مستندات القدرات (D3):** القائمة تُقرأ بـ `organizations.capabilities.review` أو `organizations.manage`، فمن يعدّلها يراها.
 
+## قرارات اعتُمدت في 2026-12-28
+
+- **قفل عناصر المراجعة (FR-ADM-01 م.ق-4):** البلاغات ومرشّحو التكرار وطلبات توثيق المكاتب تُحجز الآن مثل مهام مراجعة الإعلانات.
+  - المسارات: `POST .../claim` و `POST .../release` تحت `/admin/reviews/reports/{report}` و `/admin/reviews/duplicates/{candidate}` و `/admin/organizations/verifications/{verification}`.
+  - مدة الحجز 15 دقيقة، وإعادة الحجز تمددها.
+  - الحجز اختياري ولا يحتاج `claim_token`: العنصر غير المحجوز يُحسم مباشرة كما كان، أما المحجوز لمراجع آخر فيُرفض حسمه بـ 409 `REVIEW_TASK_LOCKED`.
+  - حجز بلاغ واحد يحجز كل البلاغات المفتوحة على نفس الإعلان، لأن معالجتها تتم معاً.
+  - القوائم والردود تحمل `claimed_by` و `claim_expires_at` و `read_only`.
+- **قياس زمن المراجعة (FR-ADM-01 م.ق-3):**
+  - كل عنصر في الطوابير الثلاثة يحمل `review_seconds` من الإرسال حتى القرار.
+  - المؤشر الجديد `average_office_review_seconds` في `GET /admin/metrics`.
+  - صاحب المكتب لا يرى حالة الحجز ولا زمن المراجعة.
+- **الترويج اليدوي لعقار (FR-ADM-07، UC-43 أ1):** `POST /admin/promotions` يقبل `target_type: listing` لأي عقار منشور ظاهر للعامة. سعة المواضع المدفوعة لا تحدّه، ويتصدّر العقار البحث بعلامة `is_promoted`.
+- **الصفقة تؤرشف العقار (UC-39):** تسجيل الصفقة يؤرشف الإعلان المنشور بسبب `rented` للإيجار أو `sold` لغيره.
+- **تاريخ سريان شروط الوساطة (UC-47):** الحقل `effective_on` اختياري في المسودة، ويأخذ يوم النشر إن لم يُحدد.
+- **سجل التدقيق قبل/بعد (FR-ADM-12):** قرارات التوثيق والمراجعة والبلاغات والتكرار، ونشر الباقات وتعديلها، وإلغاء الترويج والخصم، وإنشاء الكتالوج وربط الخصائص، وشروط الوساطة، كلها تحفظ القيم قبل التغيير وبعده.
+- **تصحيحات عقد:**
+  - `decision.decided_at` في التوثيق بصيغة ISO-8601.
+  - `scheduled_at` في طلبات الخدمة يجب أن يكون في المستقبل.
+  - الباقات والخصومات بالدولار فقط (BR-31).
+- **مهام التواصل مع المالكين:** الإغلاق يقبل `outcome` (`available`، `sold`، `rented`، `no_answer`) ويطبّق جواب الإتاحة نيابة عن المالك.
+- **سبب رفض طلب عقار جديد:** `unrealistic_budget` (الميزانية أقل بكثير من أسعار المنطقة).
+- **ترحيل قاعدة بيانات جديد:** `php artisan migrate --force` يضيف أعمدة الحجز للبلاغات ومرشّحي التكرار، و `effective_on` لشروط الوساطة.
+
 ## التحقق السريع
 
 1. تسجيل الدخول: `POST /admin/auth/login` بالحقلين `login` و `password`، ثم خطوة MFA (`mfa/enroll` و `mfa/confirm` أول مرة، أو `mfa/verify`). التفاصيل في §6.
@@ -136,7 +160,7 @@
 | `GET` | `/admin/metrics` | metrics.show | `analytics.view` | — |
 | `GET` | `/admin/metrics/export` | metrics.export | `analytics.export` | — |
 
-### المراجعة والعقارات — 23 endpoint
+### المراجعة والعقارات — 27 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
@@ -152,11 +176,15 @@
 | `POST` | `/admin/listings/{listing}/unhide` | listings.unhide | `listings.manage` | — |
 | `GET` | `/admin/reviews` | reviews.index | `listings.review` | — |
 | `GET` | `/admin/reviews/duplicates` | reviews.duplicates.index | `listings.review` | — |
+| `POST` | `/admin/reviews/duplicates/{candidate}/claim` | reviews.duplicates.claim | `listings.reject` | — |
 | `POST` | `/admin/reviews/duplicates/{candidate}/decision` | reviews.duplicates.decision | `listings.reject` | — |
+| `POST` | `/admin/reviews/duplicates/{candidate}/release` | reviews.duplicates.release | `listings.reject` | — |
 | `GET` | `/admin/reviews/rejection-reasons` | reviews.rejection-reasons.index | `listings.review` | — |
 | `POST` | `/admin/reviews/rejection-reasons` | reviews.rejection-reasons.store | `rejection_reasons.manage` | — |
 | `PATCH` | `/admin/reviews/rejection-reasons/{reason}` | reviews.rejection-reasons.update | `rejection_reasons.manage` | — |
 | `GET` | `/admin/reviews/reports` | reviews.reports.index | `listing_reports.manage` | — |
+| `POST` | `/admin/reviews/reports/{report}/claim` | reviews.reports.claim | `listing_reports.manage` | — |
+| `POST` | `/admin/reviews/reports/{report}/release` | reviews.reports.release | `listing_reports.manage` | — |
 | `POST` | `/admin/reviews/reports/{report}/resolve` | reviews.reports.resolve | `listing_reports.manage` | — |
 | `GET` | `/admin/reviews/summary` | reviews.summary | `listings.review` | — |
 | `GET` | `/admin/reviews/{task}` | reviews.show | `listings.review` | — |
@@ -226,7 +254,7 @@
 | `DELETE` | `/admin/service-types/{serviceType}` | service-types.destroy | `service_catalog.manage` | — |
 | `PATCH` | `/admin/service-types/{serviceType}` | service-types.update | `service_catalog.manage` | — |
 
-### المكاتب والباقات — 36 endpoint
+### المكاتب والباقات — 38 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
@@ -245,7 +273,9 @@
 | `GET` | `/admin/organizations/documents/{document}` | organizations.documents.show | `organizations.documents.view` | — |
 | `GET` | `/admin/organizations/verifications` | organizations.verifications.index | `organizations.review` | — |
 | `GET` | `/admin/organizations/verifications/{verification}` | organizations.verifications.show | `organizations.review` | — |
+| `POST` | `/admin/organizations/verifications/{verification}/claim` | organizations.verifications.claim | `organizations.review` | — |
 | `POST` | `/admin/organizations/verifications/{verification}/decision` | organizations.verifications.decision | `organizations.review` | — |
+| `POST` | `/admin/organizations/verifications/{verification}/release` | organizations.verifications.release | `organizations.review` | — |
 | `GET` | `/admin/organizations/{organization}` | organizations.show | `organizations.view` | — |
 | `GET` | `/admin/organizations/{organization}/cover` | organizations.cover | `organizations.view أو organizations.review` | — |
 | `GET` | `/admin/organizations/{organization}/logo` | organizations.logo | `organizations.view أو organizations.review` | — |
@@ -267,18 +297,24 @@
 | `GET` | `/admin/subscriptions/{subscription}` | subscriptions.show | `subscriptions.view` | — |
 | `DELETE` | `/admin/subscriptions/{subscription}/scheduled-change` | subscriptions.scheduled-change.destroy | `subscriptions.activate_manually` | `subscription_changes` ⚠️ |
 
-### المالية (D2) — 11 endpoint
+### المالية (D2) — 17 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
 | `GET` | `/admin/account-transactions` | account-transactions.index | `payments.view` | `payments` ⚠️ |
 | `GET` | `/admin/payments` | payments.index | `payments.view` | `payments` ⚠️ |
 | `GET` | `/admin/payments/export` | payments.export | `payments.export` | `payments` ⚠️ |
+| `GET` | `/admin/payments/methods/{method}/qr` | payments.methods.qr.show | `payments.view` | `payments` ⚠️ |
+| `POST` | `/admin/payments/methods/{method}/qr` | payments.methods.qr.store | `payments.manage` | `payments` ⚠️ |
+| `DELETE` | `/admin/payments/methods/{method}/qr` | payments.methods.qr.destroy | `payments.manage` | `payments` ⚠️ |
 | `GET` | `/admin/payments/settings` | payments.settings.show | `payments.view` | `payments` ⚠️ |
 | `PUT` | `/admin/payments/settings` | payments.settings.update | `payments.manage` | `payments` ⚠️ |
 | `GET` | `/admin/payments/{payment}` | payments.show | `payments.view` | `payments` ⚠️ |
+| `POST` | `/admin/payments/{payment}/approve` | payments.approve | `payments.reconcile` | `payments` ⚠️ |
 | `POST` | `/admin/payments/{payment}/fulfil` | payments.fulfil | `payments.reconcile` | `payments` ⚠️ |
+| `GET` | `/admin/payments/{payment}/proof` | payments.proof | `payments.view` | `payments` ⚠️ |
 | `POST` | `/admin/payments/{payment}/reconcile` | payments.reconcile | `payments.reconcile` | `payments` ⚠️ |
+| `POST` | `/admin/payments/{payment}/reject` | payments.reject | `payments.reconcile` | `payments` ⚠️ |
 | `GET` | `/admin/social-publications` | social-publications.index | `social_publications.manage` | `social_publication` ⚠️ |
 | `POST` | `/admin/social-publications/{publication}/publish` | social-publications.publish | `social_publications.manage` | `social_publication` ⚠️ |
 | `POST` | `/admin/social-publications/{publication}/schedule` | social-publications.schedule | `social_publications.manage` | `social_publication` ⚠️ |

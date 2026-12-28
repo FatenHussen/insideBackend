@@ -8,8 +8,14 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
+use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
+use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Tests\TestCase;
 
@@ -141,9 +147,12 @@ class ManualPromotionTest extends TestCase
     public function test_public_read_marks_promoted_offices_and_excludes_scheduled_or_ended_ones(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-11-29T10:00:00Z'));
+        $this->seed(GeographySeeder::class);
         $this->signInAdmin();
         [, $promoted] = $this->verifiedOffice('CR 900');
         [, $future] = $this->verifiedOffice('CR 901');
+        $neighbourhood = Region::query()->whereNotNull('parent_id')->firstOrFail();
+        $promoted->forceFill(['region_id' => $neighbourhood->id, 'cover_path' => 'organizations/covers/office.jpg'])->save();
 
         $this->postJson('/api/v1/admin/promotions', [
             'target_type' => 'organization', 'target_id' => $promoted->id,
@@ -160,7 +169,11 @@ class ManualPromotionTest extends TestCase
         $response = $this->getJson('/api/v1/public/promotions?placement=home')->assertOk();
         $response->assertJsonCount(1, 'data.items')
             ->assertJsonPath('data.items.0.organization.id', $promoted->id)
-            ->assertJsonPath('data.items.0.promoted', true);
+            ->assertJsonPath('data.items.0.promoted', true)
+            // The home office card: photo and «governorate، neighbourhood».
+            ->assertJsonPath('data.items.0.organization.cover_url', route('api.v1.public.organizations.cover', $promoted->id))
+            ->assertJsonPath('data.items.0.organization.region.id', $neighbourhood->id)
+            ->assertJsonPath('data.items.0.organization.region.governorate.id', $neighbourhood->parent_id);
         // The public payload carries no private office evidence.
         $response->assertJsonMissingPath('data.items.0.organization.commercial_registration_number');
         $response->assertJsonMissingPath('data.items.0.reason');
@@ -195,6 +208,47 @@ class ManualPromotionTest extends TestCase
         $this->assertDatabaseHas('subscription_promotions', ['target_id' => $organization->id, 'cancelled_at' => null]);
     }
 
+    /** UC-43 A1: the target may be a listing; it leads search with the promoted marker. */
+    public function test_a_visible_listing_can_be_promoted_manually_and_leads_search(): void
+    {
+        $this->seed(GeographySeeder::class);
+        $this->seed(PropertyReferenceSeeder::class);
+        $this->signInAdmin();
+        [, $organization] = $this->verifiedOffice();
+        $promoted = $this->ownerListing(now()->subDays(3));
+        $newer = $this->ownerListing(now());
+        $payload = ['target_type' => 'listing', 'placement' => 'search', 'duration_days' => 7, 'reason' => 'Agreed with the owner'];
+
+        $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => (string) Str::uuid()])
+            ->assertUnprocessable()->assertJsonValidationErrors(['target_id'], 'error.details');
+        // An office id is not a listing.
+        $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => $organization->id])->assertUnprocessable();
+        Listing::query()->whereKey($promoted->id)->update(['hidden_at' => now()]);
+        $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => $promoted->id])->assertUnprocessable();
+        Listing::query()->whereKey($promoted->id)->update(['hidden_at' => null]);
+
+        $promotionId = $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => $promoted->id])->assertCreated()
+            ->assertJsonPath('data.promotion.target_type', 'listing')
+            ->assertJsonPath('data.promotion.target_id', $promoted->id)
+            ->assertJsonPath('data.promotion.source', 'manual')
+            ->assertJsonPath('data.promotion.status', 'active')
+            ->json('data.promotion.id');
+        $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => $promoted->id])->assertUnprocessable();
+        $this->getJson('/api/v1/admin/promotions?target_type=listing')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)->assertJsonPath('data.items.0.id', $promotionId);
+        $audit = AuditLog::query()->where('event_type', 'promotion.activated_manually')->where('target_id', $promotionId)->firstOrFail();
+        $this->assertSame('listing', $audit->metadata['target_type']);
+
+        $this->withoutToken();
+        $this->getJson('/api/v1/public/listings')->assertOk()
+            ->assertJsonPath('data.items.0.id', $promoted->id)
+            ->assertJsonPath('data.items.0.is_promoted', true)
+            ->assertJsonPath('data.items.1.id', $newer->id)
+            ->assertJsonPath('data.items.1.is_promoted', false);
+        // The office promotion read lists offices only.
+        $this->getJson('/api/v1/public/promotions?placement=search')->assertOk()->assertJsonCount(0, 'data.items');
+    }
+
     public function test_only_authorized_staff_can_create_or_cancel_promotions(): void
     {
         $this->signInAdmin();
@@ -221,5 +275,21 @@ class ManualPromotionTest extends TestCase
         $this->postJson('/api/v1/admin/promotions', ['placement' => 'search'] + $payload)->assertUnauthorized();
 
         $this->assertDatabaseCount('subscription_promotions', 1);
+    }
+
+    private function ownerListing(\DateTimeInterface $publishedAt): Listing
+    {
+        $listing = new Listing;
+        $listing->forceFill([
+            'reference' => 'LST-'.random_int(10000000, 99999999), 'owner_user_id' => User::factory()->create()->id,
+            'publisher_type' => Listing::PUBLISHER_OWNER,
+            'property_type_id' => PropertyType::query()->where('code', 'apartment')->valueOrFail('id'),
+            'purpose_id' => PropertyPurpose::query()->where('code', 'sale')->valueOrFail('id'),
+            'region_id' => Region::query()->valueOrFail('id'),
+            'title_ar' => 'شقة مالك', 'price_amount' => '90000.0000', 'price_currency' => 'USD',
+            'area_sqm' => 110, 'status' => Listing::STATUS_PUBLISHED, 'published_at' => $publishedAt,
+        ])->save();
+
+        return $listing;
     }
 }

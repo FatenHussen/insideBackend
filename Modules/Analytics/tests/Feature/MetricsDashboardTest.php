@@ -68,6 +68,33 @@ class MetricsDashboardTest extends TestCase
             ->assertJsonPath('data.previous_metrics.offices_verified', 0);
     }
 
+    /** FR-ADM-01 AC-3: office review time counts the requests decided in the period. */
+    public function test_office_review_time_averages_the_requests_decided_in_the_period(): void
+    {
+        $organization = new Organization;
+        $organization->forceFill([
+            'owner_user_id' => User::factory()->create()->id, 'slug' => 'review-time-office', 'commercial_name' => 'مكتب الزمن',
+            'address' => 'Damascus', 'contact_numbers' => ['+963944000222'], 'verification_status' => 'verified', 'account_status' => 'active',
+        ])->save();
+        foreach ([
+            [1, '2026-11-20 08:00:00', '2026-11-20 09:00:00', 'rejected'],
+            [2, '2026-11-21 08:00:00', '2026-11-21 11:00:00', 'approved'],
+            [3, '2026-10-01 08:00:00', '2026-10-05 08:00:00', 'rejected'],
+            [4, '2026-11-25 08:00:00', null, 'pending'],
+        ] as [$version, $submittedAt, $decidedAt, $status]) {
+            DB::table('organization_verification_requests')->insert([
+                'id' => (string) Str::uuid(), 'organization_id' => $organization->id, 'submission_version' => $version,
+                'profile_version' => 1, 'document_versions' => '{}', 'status' => $status,
+                'submitted_at' => $submittedAt, 'decided_at' => $decidedAt, 'created_at' => $submittedAt, 'updated_at' => $submittedAt,
+            ]);
+        }
+
+        $this->signIn('admin');
+        $this->getJson('/api/v1/admin/metrics?from=2026-11-15&to=2026-11-30')->assertOk()
+            ->assertJsonPath('data.metrics.average_office_review_seconds', 7200)
+            ->assertJsonPath('data.previous_metrics.average_office_review_seconds', null);
+    }
+
     public function test_measurement_starts_at_launch(): void
     {
         config(['inside.launch_at' => '2026-11-22T00:00:00Z']);

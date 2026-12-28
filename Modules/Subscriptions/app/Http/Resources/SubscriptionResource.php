@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackage;
 
 /**
  * FR-OFC-03: the office sees its package, expiry date, active-listing limit,
@@ -34,6 +35,7 @@ final class SubscriptionResource extends JsonResource
             'organization_id' => $subscription->organization_id,
             'package_version_id' => $subscription->package_version_id,
             'package_id' => $this->snapshotValue($subscription, 'package_id'),
+            'package_code' => SubscriptionPackage::query()->whereKey($this->snapshotValue($subscription, 'package_id'))->value('code'),
             'origin' => $subscription->origin,
             'status' => $subscription->status,
             'grants_entitlement' => $subscription->grantsEntitlement(),

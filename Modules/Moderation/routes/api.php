@@ -15,8 +15,13 @@ Route::post('mobile/listing-reports', [ReportController::class, 'store'])
 Route::prefix('admin/reviews')->name('admin.reviews.')->middleware(['staff.auth'])->group(function (): void {
     Route::get('summary', [ReviewController::class, 'summary'])->middleware('permission:listings.review,staff')->name('summary');
     Route::get('reports', [ReportController::class, 'index'])->middleware('permission:listing_reports.manage,staff')->name('reports.index');
+    Route::post('reports/{report}/claim', [ReportController::class, 'claimReport'])->whereUuid('report')->middleware('permission:listing_reports.manage,staff')->name('reports.claim');
+    Route::post('reports/{report}/release', [ReportController::class, 'releaseReport'])->whereUuid('report')->middleware('permission:listing_reports.manage,staff')->name('reports.release');
     Route::post('reports/{report}/resolve', [ReportController::class, 'resolve'])->whereUuid('report')->middleware('permission:listing_reports.manage,staff')->name('reports.resolve');
     Route::get('duplicates', [ReportController::class, 'duplicates'])->middleware('permission:listings.review,staff')->name('duplicates.index');
+    /** Only someone who may decide a candidate can hold it. */
+    Route::post('duplicates/{candidate}/claim', [ReportController::class, 'claimDuplicate'])->whereUuid('candidate')->middleware('permission:listings.reject,staff')->name('duplicates.claim');
+    Route::post('duplicates/{candidate}/release', [ReportController::class, 'releaseDuplicate'])->whereUuid('candidate')->middleware('permission:listings.reject,staff')->name('duplicates.release');
     Route::post('duplicates/{candidate}/decision', [ReportController::class, 'decideDuplicate'])->whereUuid('candidate')->middleware('permission:listings.reject,staff')->name('duplicates.decision');
     Route::get('rejection-reasons', [RejectionReasonController::class, 'index'])->middleware('permission:listings.review,staff')->name('rejection-reasons.index');
     Route::post('rejection-reasons', [RejectionReasonController::class, 'store'])->middleware('permission:rejection_reasons.manage,staff')->name('rejection-reasons.store');

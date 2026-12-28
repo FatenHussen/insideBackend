@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
 use Tests\TestCase;
 
 /**
@@ -124,6 +125,11 @@ class ManualActivationAndDiscountTest extends TestCase
             'valid_until' => now()->addMonth()->toISOString(),
             'note' => 'Negotiated by sales',
         ])->assertCreated()->assertJsonPath('data.special_discount.is_redeemable', true);
+
+        // UC-42 step 4: the office owner hears about the offer.
+        $notice = InboxNotification::query()->where('recipient_id', $targetOwner->id)->where('type', 'subscription.special_discount_offered')->sole();
+        $this->assertSame('خصم 15% لمكتبك حتى '.now()->addMonth()->toDateString().'.', $notice->body_ar);
+        $this->assertSame(0, InboxNotification::query()->where('recipient_id', $otherOwner->id)->count());
 
         // AC-2: the targeted office sees the offer; another office does not.
         $this->actingAsCustomer($targetOwner);

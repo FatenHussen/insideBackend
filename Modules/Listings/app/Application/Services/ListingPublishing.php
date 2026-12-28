@@ -410,11 +410,7 @@ final class ListingPublishing
     /** FR-LST-03 AC-4: archived and hidden listings do not count. */
     public function officeActiveCount(string $organizationId, ?string $exceptListingId = null): int
     {
-        return Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
-            ->whereNull('archived_at')->whereNull('hidden_at')
-            ->whereIn('status', [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED])
-            ->when($exceptListingId !== null, fn ($query) => $query->whereKeyNot($exceptListingId))
-            ->count();
+        return $this->visibility->officeActiveCount($organizationId, $exceptListingId);
     }
 
     public function ownedOrganization(User $user): ?Organization

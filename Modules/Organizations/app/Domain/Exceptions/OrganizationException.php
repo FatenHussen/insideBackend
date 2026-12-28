@@ -70,6 +70,15 @@ final class OrganizationException extends RuntimeException implements BusinessRu
         return new self('VERIFICATION_PROFILE_CHANGED', 'The office profile changed after this request was submitted. Reload it before deciding.', 409);
     }
 
+    /**
+     * FR-ADM-01 AC-4: another reviewer has the request open. The code is the
+     * one every review queue uses, so the dashboard handles it once.
+     */
+    public static function verificationLocked(): self
+    {
+        return new self('REVIEW_TASK_LOCKED', 'Another reviewer is working on this verification request.', 409);
+    }
+
     public static function notActive(): self
     {
         return new self('ORGANIZATION_NOT_ACTIVE', 'Only an active office can be suspended.', 409);

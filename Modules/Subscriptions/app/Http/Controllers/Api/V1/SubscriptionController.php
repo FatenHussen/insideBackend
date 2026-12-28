@@ -38,7 +38,7 @@ final class SubscriptionController extends Controller
         $organization = Organization::query()->where('owner_user_id', $user->id)->first();
         $current = $organization === null ? null : $this->lifecycle->entitledSubscriptionFor($organization->id);
 
-        $versions = SubscriptionPackageVersion::query()
+        $versions = SubscriptionPackageVersion::query()->with('package')
             ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
             ->whereIn('package_id', SubscriptionPackage::query()->where('is_active', true)->select('id'))
             ->orderBy('price_amount')
@@ -49,20 +49,31 @@ final class SubscriptionController extends Controller
             ->values()->all()]);
     }
 
-    /** FR-OFC-03: the office's current package, expiry and counters. */
+    /**
+     * FR-OFC-03: the office's current package, expiry and counters. The
+     * package the office is entitled under comes first, so a paid renewal
+     * waiting to start does not hide the running period; that renewal is
+     * `next_subscription`. Without an entitled package, a scheduled one (a
+     * prelaunch trial) or else the latest one is shown.
+     */
     public function mine(Request $request): JsonResponse
     {
         $organization = $this->ownedOrganization($request);
 
-        $subscription = Subscription::query()
+        $entitled = $this->lifecycle->entitledSubscriptionFor($organization->id);
+        $scheduled = Subscription::query()
             ->where('organization_id', $organization->id)
-            ->whereIn('status', [Subscription::STATUS_SCHEDULED, Subscription::STATUS_ACTIVE])
-            ->latest('created_at')
-            ->first()
+            ->where('status', Subscription::STATUS_SCHEDULED)
+            ->orderBy('starts_at')
+            ->first();
+        $subscription = $entitled
+            ?? $scheduled
             ?? Subscription::query()->where('organization_id', $organization->id)->latest('created_at')->first();
+        $next = $entitled !== null ? $scheduled : null;
 
         return ApiResponse::success($request, [
             'subscription' => $subscription === null ? null : (new SubscriptionResource($subscription))->resolve($request),
+            'next_subscription' => $next === null ? null : (new SubscriptionResource($next))->resolve($request),
         ]);
     }
 

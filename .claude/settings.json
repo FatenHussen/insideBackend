@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(awk -F: '$2>3900 && $2<5100')",
+      "Bash(grep -n -o '.\\\\{0,120\\\\}\\\\\\(not_serious\\\\|rejection\\\\|unrealistic\\\\|reason_code\\\\|reject\\\\\\).\\\\{0,120\\\\}' INSIDE.Flutter.postman_collection.json)",
+      "Bash(awk 'NR>7118 && /^\\\\| §/' docs/FLUTTER_API.md)",
+      "Bash(python -I - docs/INSIDE.Flutter.postman_collection.json)",
+      "Bash(grep -n -o '.\\\\{0,200\\\\}\\\\\\(مرفوض\\\\|رفض الطلب\\\\|reason_label\\\\\\).\\\\{0,200\\\\}' INSIDE.Flutter.postman_collection.json)",
+      "Bash(grep -n \"duplicate\\\\`\\\\|طلب مكرر\\\\|خارج النطاق الجغرافي\\\\|reason_label\\\\|request.rejected\\\\|rejection\\\\.\" FLUTTER_API.md)",
+      "Bash(grep -c \"\\\\`duplicate\\\\` \\(طلب مكرر\\)، \\\\`other\\\\` \\(سبب آخر، والملاحظة إلزامية معه\\)\" FLUTTER_API.md)",
+      "Bash(grep -c \"فقط عند \\\\`status = rejected\\\\`: \\\\`{reason_code, reason_label: {ar, en}, note}\\\\`\" FLUTTER_API.md)",
+      "Bash(grep -n \"قيمة \\\\`reason_ar\\\\` هي نص السبب جاهزاً\" FLUTTER_API.md)"
+    ]
+  }
+}

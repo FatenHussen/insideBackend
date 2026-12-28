@@ -26,6 +26,8 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
     Route::get('', [StaffOrganizationController::class, 'index'])->middleware('permission:organizations.view,staff')->name('index');
     Route::get('verifications', [StaffOrganizationController::class, 'verifications'])->middleware('permission:organizations.review,staff')->name('verifications.index');
     Route::get('verifications/{verification}', [StaffOrganizationController::class, 'verification'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.show');
+    Route::post('verifications/{verification}/claim', [StaffOrganizationController::class, 'claimVerification'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.claim');
+    Route::post('verifications/{verification}/release', [StaffOrganizationController::class, 'releaseVerification'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.release');
     Route::get('documents/{document}', [OrganizationController::class, 'document'])->whereUuid('document')->middleware('permission:organizations.documents.view,staff')->name('documents.show');
     Route::post('verifications/{verification}/decision', [OrganizationController::class, 'decide'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.decision');
     Route::get('{organization}', [StaffOrganizationController::class, 'show'])->whereUuid('organization')->middleware('permission:organizations.view,staff')->name('show');

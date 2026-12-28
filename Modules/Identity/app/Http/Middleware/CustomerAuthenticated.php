@@ -6,7 +6,7 @@ use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
-use Laravel\Sanctum\PersonalAccessToken;
+use Modules\Identity\Infrastructure\Persistence\Models\PersonalAccessToken;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,10 +23,8 @@ final class CustomerAuthenticated
         $user->refresh();
         abort_unless($user->status === 'active', 403);
         $request->setUserResolver(fn (?string $guard = null) => $user);
-
-        if ($token instanceof PersonalAccessToken) {
-            $this->slide($token);
-        }
+        // Sanctum is configured for bearer tokens only, so this is always a stored token.
+        $this->slide($token);
 
         return $next($request);
     }

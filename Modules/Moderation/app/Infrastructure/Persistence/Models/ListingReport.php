@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $resolution_note
  * @property string|null $resolved_by
  * @property CarbonImmutable|null $resolved_at
+ * @property string|null $claimed_by
+ * @property CarbonImmutable|null $claim_expires_at
  * @property CarbonImmutable $created_at
  */
 final class ListingReport extends Model
@@ -42,6 +44,14 @@ final class ListingReport extends Model
 
     protected function casts(): array
     {
-        return ['resolved_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+        return ['resolved_at' => 'immutable_datetime', 'claim_expires_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+    }
+
+    /** FR-ADM-01 AC-4: the report is open with a reviewer until the claim expires. */
+    public function hasLiveClaim(?CarbonImmutable $at = null): bool
+    {
+        $at ??= CarbonImmutable::now();
+
+        return $this->claimed_by !== null && $this->claim_expires_at !== null && $this->claim_expires_at->greaterThan($at);
     }
 }

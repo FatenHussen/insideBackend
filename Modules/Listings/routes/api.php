@@ -24,6 +24,8 @@ Route::prefix('mobile/listings')->name('mobile.listings.')->middleware(['auth:sa
         Route::post('{listing}/submit', 'submit')->whereUuid('listing')->name('submit');
         Route::post('{listing}/archive', 'archive')->whereUuid('listing')->name('archive');
         Route::post('{listing}/availability', 'respondToAvailability')->whereUuid('listing')->name('availability');
+        Route::post('{listing}/show', 'showWithinLimit')->whereUuid('listing')->name('show-within-limit');
+        Route::post('{listing}/hide', 'hideToMakeRoom')->whereUuid('listing')->name('hide-to-make-room');
         Route::post('{listing}/feature', 'feature')->whereUuid('listing')->name('feature');
         Route::delete('{listing}/feature', 'cancelFeature')->whereUuid('listing')->name('feature.cancel');
         Route::get('{listing}/price-history', 'priceHistory')->whereUuid('listing')->name('price-history');

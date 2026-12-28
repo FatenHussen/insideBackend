@@ -114,6 +114,8 @@ class ServiceScheduleTest extends TestCase
             ->assertJsonPath('data.items.0.type', 'service_request.status_changed')
             ->assertJsonPath('data.items.0.data.service_code', 'inspection')
             ->assertJsonPath('data.items.0.data.status', 'contacted')
-            ->assertJsonPath('data.items.0.data.scheduled_at', null);
+            ->assertJsonPath('data.items.0.data.scheduled_at', null)
+            ->assertJsonPath('data.items.0.title.ar', 'طلب كشف ومعاينة قيد التنسيق')
+            ->assertJsonPath('data.items.0.title.en', 'Your Inspection and viewing request is being arranged');
     }
 }
