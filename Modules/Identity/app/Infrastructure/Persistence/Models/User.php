@@ -18,6 +18,9 @@ use Modules\Identity\Database\Factories\UserFactory;
  * @property string|null $home_region_id
  * @property string $preferred_language
  * @property string $status
+ * @property CarbonImmutable|null $suspended_at
+ * @property string|null $suspension_user_message
+ * @property CarbonImmutable|null $phone_released_at
  * @property array<int, string> $requested_account_types
  * @property bool $marketing_opt_in
  * @property CarbonImmutable|null $phone_verified_at
@@ -41,7 +44,13 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['requested_account_types' => 'array', 'marketing_opt_in' => 'boolean', 'phone_verified_at' => 'immutable_datetime'];
+        return [
+            'requested_account_types' => 'array',
+            'marketing_opt_in' => 'boolean',
+            'phone_verified_at' => 'immutable_datetime',
+            'suspended_at' => 'immutable_datetime',
+            'phone_released_at' => 'immutable_datetime',
+        ];
     }
 
     protected static function newFactory(): UserFactory

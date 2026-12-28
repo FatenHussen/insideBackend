@@ -3,6 +3,8 @@
 namespace Modules\Identity\Domain\Exceptions;
 
 use App\Shared\Contracts\BusinessRuleViolation;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use RuntimeException;
 
 /**
@@ -97,9 +99,9 @@ final class CustomerAuthException extends RuntimeException implements BusinessRu
      */
     public static function accountSuspended(?string $userMessage, mixed $suspendedAt): self
     {
-        $at = $suspendedAt instanceof \DateTimeInterface
-            ? \Carbon\CarbonImmutable::parse($suspendedAt)->toISOString()
-            : (is_string($suspendedAt) && $suspendedAt !== '' ? \Carbon\CarbonImmutable::parse($suspendedAt)->toISOString() : null);
+        $at = $suspendedAt instanceof DateTimeInterface
+            ? CarbonImmutable::parse($suspendedAt)->toISOString()
+            : (is_string($suspendedAt) && $suspendedAt !== '' ? CarbonImmutable::parse($suspendedAt)->toISOString() : null);
 
         return new self('ACCOUNT_SUSPENDED', 'This account is suspended.', 403, [
             'suspended_at' => $at,
