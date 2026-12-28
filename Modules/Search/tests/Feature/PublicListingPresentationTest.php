@@ -188,7 +188,7 @@ class PublicListingPresentationTest extends TestCase
         $this->listing(['hidden_at' => now(), 'hidden_reason' => 'moderation']);
 
         $this->getJson('/api/v1/public/listings/'.$sold->id)->assertNotFound();
-        $response =         $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
+        $response = $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
             ->assertJsonPath('data.listing.reference', $sold->reference)
             ->assertJsonPath('data.listing.availability', 'archived')
             ->assertJsonPath('data.listing.archive_reason', 'sold')
@@ -198,7 +198,7 @@ class PublicListingPresentationTest extends TestCase
             ->assertJsonMissingPath('data.listing.last_price')
             ->assertJsonMissingPath('data.listing.price');
         $seeker = User::factory()->create();
-        \Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite::query()->create([
+        ListingFavorite::query()->create([
             'user_id' => $seeker->id, 'listing_id' => $sold->id, 'favorited_at' => now(),
         ]);
         $this->actingAsCustomer($seeker);

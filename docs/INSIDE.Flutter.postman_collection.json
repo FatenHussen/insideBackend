@@ -920,6 +920,41 @@
           }
         },
         {
+          "id": "c3a71e90-4b22-4f18-9d6a-51e8c0b7a914",
+          "name": "رقم الدعم وواتساب",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "pm.test('phone و whatsapp', () => {",
+                  "    pm.expect(payload.data).to.have.property('phone');",
+                  "    pm.expect(payload.data).to.have.property('whatsapp');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-ID", "value": "{{correlation_id}}", "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب." }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/support",
+              "host": ["{{base_url}}"],
+              "path": ["api", "{{api_version}}", "public", "support"]
+            },
+            "description": "§6.3.1 أزرار المساعدة وتواصل مع الدعم. يعيد phone و whatsapp أو null إن لم يُضبط INSIDE_CONTACT_PHONE / INSIDE_CONTACT_WHATSAPP.",
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
           "id": "e61e135c-4396-5879-a05e-8d61919c46ff",
           "name": "طلب رمز التسجيل",
           "event": [
@@ -4217,7 +4252,7 @@
                 "listing-reports"
               ]
             },
-            "description": "الشاشة: الإبلاغ عن الإعلان (Bearer). reason: unavailable|incorrect_price|images_not_matching|duplicate|suspected_fraud|other، و description إلزامي مع other (حتى 1000).\n\nالتكرار يُفحص على السبب نفسه: سبب سبق أن أبلغت به عن هذا العقار (حتى لو أغلق الفريق البلاغ) يعيد 200 و already_reported=true ولا يحفظ الوصف الجديد، وسبب لم تُبلّغ به عنه من قبل يُنشئ بلاغاً بـ 201. شغّله مرتين لرؤية 200. 404 LISTING_NOT_REPORTABLE لعقار غير منشور. 20 طلباً/دقيقة.",
+            "description": "الشاشة: الإبلاغ عن الإعلان (Bearer). reason: unavailable|incorrect_price|images_not_matching|duplicate|suspected_fraud|other، و description اختياري لكل الأسباب بما فيها other (حتى 1000).\n\nالتكرار يُفحص على السبب نفسه ما دام البلاغ open: يعيد 200 و already_reported=true. بعد إغلاق البلاغ يمكن الإبلاغ بالسبب نفسه مرة أخرى بـ 201. الاستجابة تحمل report.reference (RPT-…) و created_at. 404 LISTING_NOT_REPORTABLE لعقار غير منشور. 20 طلباً/دقيقة.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"listing_id\": \"{{listing_id}}\",\n  \"reason\": \"incorrect_price\",\n  \"description\": \"السعر المعروض لا يطابق السعر عند التواصل.\"\n}",
@@ -4299,10 +4334,54 @@
                 "similar"
               ]
             },
-            "description": "الشاشة: هذا الإعلان لم يعد متاحاً. يعيد listing {id, reference, availability} وحتى 10 بطاقات PublicListing بلا specifications: نفس الغرض والنوع، نفس المنطقة أولاً ثم نفس العملة ثم الأقرب سعراً ثم الأحدث. لا ترقيم.\n\nيعمل لأي عقار نُشر ولو مرة (حتى المؤرشف أو المخفي)، و404 لعقار غير موجود أو لم يُنشر أبداً. availability: available (افتح تفاصيل العقار بدلاً منها) أو archived أو unavailable. المسار عام؛ مع Bearer تحمل البطاقات is_favorited. لتجربة عقار محفوظ لم يعد متاحاً ضع قيمة archived_favorite_id (من «قائمتي المفضلة») مكان listing_id.",
+            "description": "الشاشة: هذا الإعلان لم يعد متاحاً. العقار المباع أو المؤجَّر يعيد title و archive_reason والوسوم. last_price يظهر فقط لصاحب المفضلة المسجّل. وحتى 10 بطاقات مشابهة. listing_id يمكن أن يكون archived_favorite_id.",
             "auth": {
               "type": "noauth"
             }
+          }
+        },
+        {
+          "id": "a91d4c20-7e55-4b8a-9c13-6f0e2d8b1744",
+          "name": "عقارات مشابهة برقم الإعلان",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"listing_reference\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = (pm.response.json() || {}).data || {};",
+                  "pm.test('listing.availability', () => pm.expect(data.listing.availability).to.be.oneOf(['available', 'archived', 'unavailable']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-ID", "value": "{{correlation_id}}", "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب." }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/listings/reference/{{listing_reference}}/similar",
+              "host": ["{{base_url}}"],
+              "path": ["api", "{{api_version}}", "public", "listings", "reference", "{{listing_reference}}", "similar"]
+            },
+            "description": "§10.7 من رابط المشاركة: نفس استجابة similar بالمعرّف، والبحث برقم الإعلان.",
+            "auth": { "type": "noauth" }
           }
         }
       ]
@@ -5910,6 +5989,52 @@
           }
         },
         {
+          "id": "b72e91c4-0a18-4d63-8f27-5c9a1e4d6088",
+          "name": "قائمة وثائق التوثيق",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"organization_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const data = (pm.response.json() || {}).data || {};",
+                  "pm.test('requirements و documents', () => {",
+                  "    pm.expect(data.requirements).to.be.an('array');",
+                  "    pm.expect(data.documents).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-ID", "value": "{{correlation_id}}", "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب." }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/organizations/{{organization_id}}/documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "{{api_version}}", "mobile", "organizations", "{{organization_id}}", "documents"]
+            },
+            "description": "§14.5 للمالك: requirements (code, name, is_required, document_id) و documents الحالية. للمكتب: commercial_registration و activity_proof و company_notice."
+          }
+        },
+        {
           "id": "9a0da3cd-d0a8-51a4-aeb6-d34c17164963",
           "name": "رفع وثيقة السجل التجاري",
           "event": [
@@ -6057,7 +6182,7 @@
                 "submit-verification"
               ]
             },
-            "description": "ينقل المكتب إلى pending. يتطلب رقم السجل (422 ORGANIZATION_REGISTRATION_NUMBER_REQUIRED) ووثيقة commercial_registration حالية (422 على documents).\n\n409 ORGANIZATION_NOT_EDITABLE إن كان قيد المراجعة أو موثقاً."
+            "description": "ينقل المكتب إلى pending. يشترط الوثائق المطلوبة كلها (422 ORGANIZATION_DOCUMENTS_MISSING مع details.missing). رقم السجل يسجّله المراجع عند الموافقة وليس هنا.\n\n409 ORGANIZATION_NOT_EDITABLE إن كان قيد المراجعة أو موثقاً."
           }
         },
         {

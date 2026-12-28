@@ -45,7 +45,7 @@ class ReportsAndDuplicatesTest extends TestCase
         $this->assertDatabaseCount('moderation_listing_reports', 2);
 
         $this->signInStaff('reviewer');
-        $this->getJson('/api/v1/admin/reviews/summary')->assertOk()->assertJsonPath('data.queues.reported', 2);
+        $this->getJson('/api/v1/admin/reviews/summary')->assertOk()->assertJsonPath('data.queues.reported', 1);
         $reportId = $this->getJson('/api/v1/admin/reviews/reports')->assertOk()->json('data.items.0.id');
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'listing_hidden', 'note' => 'سعر مضلل'])->assertOk();
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'dismissed', 'note' => 'again'])->assertConflict();

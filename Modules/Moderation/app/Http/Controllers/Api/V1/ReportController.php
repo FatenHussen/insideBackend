@@ -29,7 +29,12 @@ final class ReportController extends Controller
 {
     public function __construct(private ListingReviewOutcomes $outcomes, private AuditRecorder $audit, private QueueClaims $claims) {}
 
-    /** A signed-in user reports a published listing; repeating the same reason is idempotent (AC-3). */
+    /**
+     * A signed-in user reports a published listing. Repeating the same reason
+     * while that report is still open is idempotent (AC-3). After it is closed
+     * the same user may report again. The description is optional, including
+     * when the reason is "other".
+     */
     public function store(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -37,7 +42,7 @@ final class ReportController extends Controller
         $data = $request->validate([
             'listing_id' => ['required', 'uuid'],
             'reason' => ['required', Rule::in(ListingReport::REASONS)],
-            'description' => ['required_if:reason,other', 'nullable', 'string', 'max:1000'],
+            'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
         if (! Listing::query()->publiclyVisible()->whereKey($data['listing_id'])->exists()) {

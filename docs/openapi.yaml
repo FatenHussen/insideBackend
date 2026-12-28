@@ -197,8 +197,8 @@ paths:
             schema:
               type: object
               required: [document_type, document]
-              properties: {document_type: {type: string, description: "An active office requirement code: owner_identity | commercial_registration"}, document: {type: string, format: binary}}
-      responses: {'201': {description: Private versioned document metadata}, '403': {description: ORGANIZATION_SUSPENDED}, '409': {description: "ORGANIZATION_NOT_EDITABLE or ORGANIZATION_NOT_AN_OFFICE {capabilities, capability_review_open}"}, '422': {description: ORGANIZATION_DOCUMENT_TYPE_UNKNOWN or VALIDATION_ERROR}, default: {$ref: '#/components/responses/ApiError'}}
+              properties: {document_type: {type: string, description: "An active requirement code for the registered type: commercial_registration | activity_proof | company_notice for an office"}, document: {type: string, format: binary}}
+      responses: {'201': {description: Private versioned document metadata}, '403': {description: ORGANIZATION_SUSPENDED}, '409': {description: "ORGANIZATION_NOT_EDITABLE"}, '422': {description: ORGANIZATION_DOCUMENT_TYPE_UNKNOWN or VALIDATION_ERROR}, default: {$ref: '#/components/responses/ApiError'}}
     get:
       operationId: api.v1.mobile.organizations.documents.index
       summary: Owner's office document requirements and current documents
@@ -209,7 +209,7 @@ paths:
       x-required-permissions: []
       parameters:
         - {$ref: '#/components/parameters/OrganizationId'}
-      responses: {'200': {description: "{requirements: [{code, name {ar, en}, is_required, document_id}], documents: [{id, document_type, original_name, mime_type, size_bytes, version, is_current, uploaded_at}]}; requirements is empty for a developer or investment company"}, '404': {description: Not the owner}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: "{requirements: [{code, name {ar, en}, is_required, document_id}], documents: [{id, document_type, original_name, mime_type, size_bytes, version, is_current, uploaded_at}]} for the registered office, developer or investment company"}, '404': {description: Not the owner}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/organizations/{organization}/submit-verification:
     post:
       summary: Submit current profile/document snapshot
@@ -1581,7 +1581,7 @@ paths:
       x-requirements: [FR-ADM-01, FR-LST-04/10, FR-SRCH-09]
       x-delivery-phase: D1
       x-required-permissions: []
-      responses: {'201': {description: 'Report created; data.report.already_reported = false'}, '200': {description: 'Same reason already reported by this user; data.report.already_reported = true'}, '404': {description: LISTING_NOT_REPORTABLE}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'201': {description: 'Report created; data.report.already_reported = false, with reference RPT- and created_at. description is optional for every reason, including other'}, '200': {description: 'Same reason already has an open report from this user; data.report.already_reported = true'}, '404': {description: LISTING_NOT_REPORTABLE}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/listings:
     get:
       operationId: api.v1.mobile.listings.index
@@ -2134,6 +2134,8 @@ paths:
         Works for any listing that was published once. Returns its reference and availability
         (available, archived or unavailable) and up to 10 public listings of the same purpose and type,
         same region first, then the closest price in the same currency, then the newest.
+        A listing sold or rented also returns its title and catalog labels. last_price is
+        present only when the signed-in seeker saved that listing.
       tags: [Search]
       security: []
       x-requirements: [FR-SRCH-04, UC-07]
@@ -3127,7 +3129,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '404': {description: PHONE_NOT_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '404': {description: PHONE_NOT_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/login/otp/verify:
     post:
       operationId: api.v1.mobile.auth.login.otp.verify
@@ -3137,7 +3139,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '404': {description: PHONE_NOT_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/request:
     post:
       operationId: api.v1.mobile.auth.otp.request
@@ -3147,7 +3149,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/verify:
     post:
       operationId: api.v1.mobile.auth.otp.verify
@@ -3157,7 +3159,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/request:
     post:
       operationId: api.v1.mobile.auth.register.otp.request
@@ -3167,7 +3169,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '409': {description: PHONE_ALREADY_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '409': {description: PHONE_ALREADY_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/verify:
     post:
       operationId: api.v1.mobile.auth.register.otp.verify
@@ -3177,7 +3179,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '409': {description: PHONE_ALREADY_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/company/opportunities:
     get:
       operationId: api.v1.mobile.investments.company.opportunities.index
@@ -3873,6 +3875,32 @@ paths:
       parameters:
         - {name: reference, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9-]{1,32}$'}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/reference/{reference}/similar:
+    get:
+      operationId: api.v1.public.listings.reference.similar
+      summary: Similar listings opened from a share link that carries only the listing reference
+      description: >-
+        Same payload as GET /public/listings/{listing}/similar. A sold or rented listing
+        includes title and labels; last_price is present only for the seeker who saved it.
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-04, FR-SRCH-08, UC-07]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: reference, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9-]{1,32}$'}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/support:
+    get:
+      operationId: api.v1.public.support
+      summary: INSIDE support phone and WhatsApp for help buttons
+      description: Unset INSIDE_CONTACT_PHONE or INSIDE_CONTACT_WHATSAPP is returned as null so the app hides that button.
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: '{phone, whatsapp}, each a string or null'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/public/offices:
     get:
       operationId: api.v1.public.offices.index
@@ -4356,6 +4384,7 @@ components:
         commercial_name: {type: string, maxLength: 200}
         commercial_registration_number: {type: string, writeOnly: true, maxLength: 200}
         address: {type: string, maxLength: 1000}
+        region_id: {type: string, format: uuid, description: Required on create; an active catalog region.}
         contact_numbers: {type: array, minItems: 1, maxItems: 5, items: {type: string}}
         description: {type: [string, 'null'], maxLength: 5000}
         logo: {type: string, format: binary}

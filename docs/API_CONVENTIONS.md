@@ -92,8 +92,13 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `CUSTOMER_NOT_SUSPENDED` | 409 | Identity: reactivating an account that is not suspended, including one pending deletion |
 | `PHONE_ALREADY_REGISTERED` | 409 | Identity: register OTP requested or verified for a phone that already has an account; the app must switch to login |
 | `PHONE_NOT_REGISTERED` | 404 | Identity: login OTP requested or verified for a phone with no account; the app must register first |
+| `OTP_CODE_INCORRECT` | 422 | Identity: the OTP is wrong for a live challenge; `details.attempts_remaining`, `details.attempt_limit` |
+| `OTP_LOCKED` | 429 | Identity: too many wrong codes; `details.retry_after_seconds`, `locked_until`, `attempt_limit`; `Retry-After` |
+| `ACCOUNT_SUSPENDED` | 403 | Identity: suspended customer, refused before an SMS is sent; `details.suspended_at`, `user_message` (staff internal `reason` is never returned) |
+| `ACCOUNT_DELETION_PENDING` | 403 | Identity: the account is being deleted; the phone stays reserved until `identity:release-deleted-phones` |
 | `ORGANIZATION_ALREADY_REGISTERED` | 409 | Organizations: the customer already owns an office |
-| `ORGANIZATION_REGISTRATION_NUMBER_REQUIRED` | 422 | Organizations: submitting for verification without a commercial registration number; `details.field` |
+| `ORGANIZATION_DOCUMENTS_MISSING` | 422 | Organizations: submitting without every required document; `details.missing` lists the codes |
+| `ORGANIZATION_DOCUMENT_TYPE_UNKNOWN` | 422 | Organizations: the uploaded document type is not an active requirement for this account |
 | `ORGANIZATION_NOT_EDITABLE` | 409 | Organizations: changing the profile, evidence or submission while verification is pending or approved; `details.verification_status` |
 | `VERIFICATION_ALREADY_DECIDED` | 409 | Organizations: deciding a verification request that is not pending |
 | `VERIFICATION_PROFILE_CHANGED` | 409 | Organizations: the office profile changed after the request was submitted |

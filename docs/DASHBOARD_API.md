@@ -867,6 +867,8 @@ GET  /admin/dashboard/capabilities                              Authorization: B
   "phone_verified": true,
   "preferred_language": "ar",
   "status": "active",
+  "suspended_at": null,
+  "suspension_user_message": null,
   "requested_account_types": ["owner"],
   "marketing_opt_in": false,
   "has_profile_image": true,
@@ -898,10 +900,11 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 | الحقل | القواعد |
 | --- | --- |
-| `reason` | مطلوب، 3–1000 |
+| `reason` | مطلوب، 3–1000. ملاحظة داخلية للموظفين ولا تُعاد للتطبيق |
+| `user_message` | اختياري، 3–500. النص الذي يراه العميل في شاشة الحساب الموقوف |
 | `status` | ممنوع |
 
-- الإيقاف يُلغي كل توكنات العميل وأجهزته فوراً.
+- الإيقاف يُلغي كل توكنات العميل وأجهزته فوراً، ويُخفي عقاراته كمالك فرد بالسبب `account`. إعادة التفعيل تزيل هذا السبب وحده. عقارات مكتبه تتبع المكتب لا حسابه (§11.7). طلب رمز الدخول بعده يعيد `403 ACCOUNT_SUSPENDED` مع `suspended_at` و`user_message` دون إرسال SMS.
 - **409 `CUSTOMER_NOT_ACTIVE`** عند إيقاف حساب ليس `active`، و **409 `CUSTOMER_NOT_SUSPENDED`** عند إعادة تفعيل حساب ليس `suspended` (ومنه الحساب قيد الحذف، فالحذف لا يُتراجع عنه).
 
 ### 10.4 كشف رقم الهاتف
@@ -948,7 +951,7 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 - `logo_url` و `cover_url`: مسارا الموظفين في §11.8، أو `null` إن لم تُرفع الصورة. يعملان لأي مكتب مهما كانت حالة توثيقه أو حسابه.
 - `region`: `null` إن لم يحدد المكتب منطقته؛ `governorate` هي المنطقة الأم المباشرة أو `null`.
-- `has_commercial_registration_number = false`: المكتب لم يُدخل رقم السجل التجاري بعد، فلا يستطيع طلب التوثيق. الرقم نفسه لا يُرسل أبداً.
+- `has_commercial_registration_number = false`: لا يوجد رقم سجل تجاري للمكتب بعد. المكتب لا يُدخله من التطبيق؛ يسجّله المراجع عند الموافقة (§11.6). الرقم نفسه لا يُرسل أبداً.
 
 **كائن VerificationRequest:**
 
@@ -1010,6 +1013,8 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 `verifications` مرتّبة من الأحدث (`submission_version` تنازلياً).
 
+`capabilities[].type`: `real_estate_office` أو `property_developer` أو `investment_company`. المنظمة تُسجَّل من التطبيق بنوعها، فقد تكون قدرتها الأولى مطوّراً أو شركة استثمار بحالة `inactive` حتى تُراجع (§28).
+
 ### 11.3 طابور التوثيق
 
 `GET /admin/organizations/verifications` · **الصلاحية:** `organizations.review` · **ترقيم:** الشكل A · **الترتيب:** الأقدم تقديماً أولاً (FIFO)
@@ -1069,6 +1074,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | --- | --- |
 | `decision` | مطلوب: `approved` \| `rejected` \| `changes_requested` |
 | `reason` | مطلوب إن لم يكن `approved`؛ 3–2000 |
+| `commercial_registration_number` | نص 2–200. **مطلوب** مع `approved` إن كان `has_commercial_registration_number = false`؛ ويُتجاهل مع غير الموافقة. يُطبَّع ويُخزَّن مع بصمته، ويجب ألا يكون مسجلاً لمكتب آخر. يُقرأ من الوثيقة ولا يُطلب من شاشة وثائق التطبيق |
 
 **الأثر:**
 
@@ -1089,6 +1095,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | 403 | لا تملك approve/reject المناسبة |
 | 409 `VERIFICATION_ALREADY_DECIDED` | الطلب ليس `pending` |
 | 409 `REVIEW_TASK_LOCKED` | مراجع آخر يحجز الطلب (§11.4.1) |
+| 422 `VALIDATION_ERROR` على `commercial_registration_number` | الرقم ناقص عند موافقة تحتاجه، أو مستخدم لمكتب آخر |
 | 409 `VERIFICATION_PROFILE_CHANGED` | عدّل المكتب ملفه بعد التقديم (`profile_version` تغيّر)؛ أعد تحميل الطلب |
 
 ### 11.7 إيقاف / إعادة تفعيل مكتب
@@ -1103,6 +1110,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 **200** ← `{ "organization": StaffOrganization }` · **409 `ORGANIZATION_NOT_ACTIVE`** عند إيقاف مكتب غير نشط، و **409 `ORGANIZATION_NOT_SUSPENDED`** عند إعادة تفعيل مكتب غير موقوف.
 
 > المكتب الموقوف يختفي من الصفحات العامة والترويج ولا يستطيع تعديل ملفه، وحالة توثيقه تبقى كما هي.
+> الإيقاف يُخفي كل عقارات المكتب فوراً بالسبب `office_suspended`. إعادة التفعيل تزيل هذا السبب، فتعود العقارات وفق قواعد الباقة: إن لم تكن للمكتب باقة سارية تبقى مخفية بالسبب `subscription`.
 
 ### 11.8 شعار المكتب وغلافه
 
@@ -2145,6 +2153,8 @@ FR-ADM-01 م.ق-4: المعالجة تُغلق كل بلاغات الإعلان 
 | --- | --- |
 | `availability` | لم يُجب الناشر عن سؤال الإتاحة في المهلة (إعلانات المكاتب) |
 | `subscription` | باقة المكتب غير فعّالة |
+| `account` | حساب المالك الفرد موقوف (§10.3) |
+| `office_suspended` | المكتب موقوف (§11.7) |
 | `over_limit` | FR-OFC-05 م.ق-2: باقة المكتب الجديدة حدّها أصغر. مهمة `listings:run-lifecycle` تعيد المخفية الأحدث أولاً حتى الحد، والباقي يُخفى بهذا السبب. المكتب يبدّل بينها بنفسه من التطبيق (`POST /mobile/listings/{listing}/show` و `.../hide`) |
 | `moderation` | الفريق: إخفاء يدوي (§21.5)، أو تأكيد تكرار (§20.8)، أو معالجة بلاغ بـ `listing_hidden` (§20.10) |
 
@@ -4919,7 +4929,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | ListingReport `status` / `resolution` | `open`, `resolved` / `dismissed`, `listing_hidden` |
 | Listing `status` | `draft`, `pending_review`, `published`, `rejected`, `changes_requested` |
 | Listing `publisher_type` | `owner`, `office` |
-| Listing `hidden_reasons[]` | `availability`, `subscription`, `moderation`, `over_limit` |
+| Listing `hidden_reasons[]` | `availability`, `subscription`, `moderation`, `over_limit`, `account`, `office_suspended` |
 | Listing `archive_reason` | `sold`, `rented`, `account_deleted` |
 | فلتر `visibility` للعقارات | `public`, `hidden`, `archived` |
 | ListingRevision `status` | `draft`, `submitted`, `approved`, `rejected`, `changes_requested`, `superseded` |
