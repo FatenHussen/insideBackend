@@ -132,9 +132,9 @@
 | HTTP | `error.code` | التصرف المقترح في التطبيق |
 | --- | --- | --- |
 | 400 | `BAD_REQUEST` | خطأ برمجي في الطلب |
-| 401 | `UNAUTHENTICATED` | التوكن مفقود أو منتهٍ أو ملغى ← امسح التوكن وانتقل لشاشة الدخول |
+| 401 | `UNAUTHENTICATED` | التوكن مفقود أو منتهٍ أو ملغى ← امسح التوكن وانتقل إلى Welcome ثم شاشة رقم الهاتف (03، §6.4) |
 | 403 | `FORBIDDEN` أو `ACCOUNT_SUSPENDED` أو `ACCOUNT_DELETION_PENDING` | الحساب موقوف أو قيد الحذف، أو المكتب موقوف، أو عملية غير مسموحة لهذا المستخدم. `ACCOUNT_SUSPENDED` يحمل `details.suspended_at` و`user_message` |
-| 404 | `NOT_FOUND` أو كود عمل | غير موجود، أو ليس لك (الخادم لا يميّز عمداً)، أو ميزة مغلقة (انظر ملحق أ). `PHONE_NOT_REGISTERED` على مسار الدخول ← وجّه المستخدم للتسجيل |
+| 404 | `NOT_FOUND` أو كود عمل | غير موجود، أو ليس لك (الخادم لا يميّز عمداً)، أو ميزة مغلقة (انظر ملحق أ). `PHONE_NOT_REGISTERED` على مسار الدخول ← أرسل طلب رمز التسجيل تلقائياً بنفس الرقم (§6.4) |
 | 405 | `METHOD_NOT_ALLOWED` | خطأ برمجي |
 | 409 | كود عمل | تعارض مع حالة السجل الحالية (مثل عقار ليس في حالة تسمح بالعملية، أو مكتب قيد التوثيق). `PHONE_ALREADY_REGISTERED` على مسار التسجيل ← انتقل تلقائياً إلى مسار الدخول بنفس الرقم (§6.4) |
 | 422 | `VALIDATION_ERROR` أو `OTP_CODE_INCORRECT` أو كود عمل | اعرض أخطاء الحقول أو رسالة القاعدة. `OTP_CODE_INCORRECT` يحمل `details.attempts_remaining` لشاشة «باقي N محاولات» |
@@ -331,7 +331,7 @@ Welcome (02)
                         │     (أو ["developer"] أو ["investment_company"])
                         └─ مطوّر وشركة استثمار فقط: POST /mobile/organizations/{id}/capabilities (§22.12)
                               { type: "property_developer" أو "investment_company" }
-                              (يعيد 404 ما دامت بوابة الاستثمار مغلقة)
+                              (لا تقيّده بوابة الاستثمار، أما المشاريع والفرص فتعيد 404 ما دامت مغلقة)
 
 دخول — طلب الرمز (يُرسل تلقائياً بعد 409 من طلب التسجيل، بنفس الرقم)
   └─ POST /mobile/auth/login/otp/request
@@ -358,7 +358,7 @@ Welcome (02)
 | `phone_masked` | string | الرقم مقنّعاً، مثل `+963*******56`. الرقم الكامل لا يُعاد في أي استجابة |
 | `phone_verified` | bool | `true` دائماً لحساب أنشئ عبر OTP |
 | `preferred_language` | string | `ar` (الافتراضي عند الإنشاء) أو `en` |
-| `status` | string | `active` في أي استجابة ناجحة. الحالات الأخرى (`suspended`، `deletion_pending`) تمنع الوصول: تُلغى التوكنات فيعود `401`، ثم يعيد تحقق الدخول `403` (§2.1) |
+| `status` | string | `active` في أي استجابة ناجحة. الحالات الأخرى (`suspended`، `deletion_pending`) تمنع الوصول: تُلغى التوكنات فيعود `401`، ثم يعيد طلب رمز التسجيل أو الدخول `403` (§2.1) |
 | `requested_account_types` | string[] | أنواع الحساب التي اختارها المستخدم: `individual`، `office`، `developer`، `investment_company`. القيمة عند الإنشاء `["individual"]`. لا تمنح أي صلاحية؛ هي إشارة فقط (تُستخدم مثلاً في استهداف الحملات الإدارية) |
 | `individual_capabilities` | string[] | ثابتة حالياً: `["seeker", "owner"]` |
 | `organization_verified` | bool | `true` إذا كان المستخدم يملك منظمة حالتها `verified`. التفاصيل من `GET /mobile/organizations/me` |
@@ -511,7 +511,7 @@ Welcome (02)
 **ملاحظات للواجهة:**
 - اجلبها عند فتح شاشة 03 (أو قبلها) واحفظ `privacy_policy_version` و`terms_version` في الذاكرة حتى نهاية التحقق.
 - سطر "بدخولك، توافق على الشروط وسياسة الخصوصية" في شاشة 03: اجعل "الشروط" و"سياسة الخصوصية" روابط تفتح `terms_url` و`privacy_policy_url` في متصفح داخلي.
-- إن أعاد 503 فلن يستطيع أي رقم جديد التسجيل (تحقق التسجيل سيعيد 503 أيضاً). مسار الدخول لا يحتاج الوثيقتين، لذلك لا تمنع زر الدخول؛ اعرض الخطأ فقط إن ظهر عند التسجيل.
+- إن أعاد 503 فلن يستطيع أي رقم جديد إكمال التسجيل (تحقق التسجيل سيعيد 503 أيضاً). الرقم المسجّل يدخل دون الوثيقتين، لذلك لا تعطّل زر "أرسل رمز التحقق"؛ اعرض الخطأ فقط إن عاد 503 من تحقق التسجيل.
 
 ### 6.3.1 رقم الدعم وواتساب
 
@@ -583,11 +583,11 @@ Welcome (02)
 
 تحقق التسجيل ينشئ الحساب ويصدر التوكن. تحقق الدخول يصدر التوكن لحساب موجود فقط.
 
-`POST /api/v1/mobile/auth/register/otp/verify` · **المصادقة:** بدون · **الشاشة:** رمز التحقق بعد إنشاء الحساب
+`POST /api/v1/mobile/auth/register/otp/verify` · **المصادقة:** بدون · **الشاشة:** رمز التحقق (04) على مسار التسجيل
 
 يتحقق من رمز التسجيل. ينشئ الحساب بشرط الموافقة على النسخة الحالية من الوثيقتين، ثم يصدر توكن Bearer لهذا الجهاز حتى يُكمل الملف. بعدها، في الزيارات التالية، يستخدم المستخدم مسار الدخول.
 
-`POST /api/v1/mobile/auth/login/otp/verify` · **المصادقة:** بدون · **الشاشة:** رمز التحقق بعد تسجيل الدخول
+`POST /api/v1/mobile/auth/login/otp/verify` · **المصادقة:** بدون · **الشاشة:** رمز التحقق (04) على مسار الدخول
 
 يتحقق من رمز الدخول لحساب موجود ويصدر توكن Bearer. لا ينشئ حساباً.
 
@@ -652,7 +652,7 @@ Welcome (02)
 | `ACCOUNT_DELETION_PENDING` | 403 | الحساب قيد الحذف |
 | `OTP_LOCKED` | 429 | المحاولة الخاطئة التي تستنفد الحد تقفل الرقم. `details.retry_after_seconds` و`locked_until` و`attempt_limit`، مع `Retry-After` |
 | `RATE_LIMITED` | 429 | تجاوز 20 طلباً في الدقيقة من نفس عنوان IP، و`Retry-After` فيه 60 ثانية أو أقل. هذا العدّاد يجمع مسارات التسجيل والدخول مع مسارات عامة أخرى |
-| `SERVICE_UNAVAILABLE` | 503 | تسجيل والوثائق القانونية غير مضبوطة على الخادم |
+| `SERVICE_UNAVAILABLE` | 503 | تحقق التسجيل والوثائق القانونية غير مضبوطة على الخادم (§6.3). تحقق الدخول لا يتأثر |
 
 **ملاحظات للواجهة:**
 - لا تعتمد على `is_new_user` وحده لتقرير الشاشة التالية؛ اعتمد على `user.profile_completed`. المستخدم الذي تحقق سابقاً ولم يُدخل اسمه يعود بـ `is_new_user: false` و`profile_completed: false`، ويجب أن يرى شاشة 05/06 أيضاً.
@@ -710,7 +710,7 @@ Welcome (02)
 | `ACCOUNT_SUSPENDED` | 403 | الحساب موقوف (نادراً هنا، انظر الملاحظات). `details.suspended_at` و`user_message` |
 | `ACCOUNT_DELETION_PENDING` | 403 | الحساب قيد الحذف |
 
-**ملاحظات للواجهة:** عند 401 امسح التوكن وانتقل إلى Welcome ثم شاشة رقم الهاتف (03). إيقاف الحساب وطلب حذفه يلغيان كل التوكنات فوراً، لذلك يصل للتطبيق أولاً `401`. طلب رمز الدخول بعدها يعيد `ACCOUNT_SUSPENDED` أو `ACCOUNT_DELETION_PENDING` قبل إرسال SMS (§6.4). إن وصل `403` نادراً على مسار `mobile/*` فعامل `ACCOUNT_SUSPENDED` كشاشة الحساب الموقوف.
+**ملاحظات للواجهة:** عند 401 امسح التوكن وانتقل إلى Welcome ثم شاشة رقم الهاتف (03). إيقاف الحساب وطلب حذفه يلغيان كل التوكنات فوراً، لذلك يصل للتطبيق أولاً `401`. طلب الرمز بعدها في شاشة 03 (التسجيل أو الدخول) يعيد `ACCOUNT_SUSPENDED` أو `ACCOUNT_DELETION_PENDING` قبل إرسال SMS (§6.4). إن وصل `403` نادراً على مسار `mobile/*` فعامل `ACCOUNT_SUSPENDED` كشاشة الحساب الموقوف.
 
 ### 6.7 تسجيل الخروج
 
@@ -958,6 +958,7 @@ await dio.post('/mobile/profile', data: form);
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 422 | `details.phone`: الرقم غير صالح، أو مستخدم في حساب آخر، أو هو رقمك الحالي. الرسالة واحدة لا تكشف السبب |
+| `OTP_LOCKED` | 429 | الرقم الجديد مقفل بعد رموز خاطئة، كما في §6.4 |
 | `RATE_LIMITED` | 429 | نفس حدود §6.4، وتُحسب على الرقم الجديد. اقرأ `Retry-After` |
 | `SERVICE_UNAVAILABLE` | 503 | لا يوجد مزوّد SMS مهيّأ |
 
@@ -985,9 +986,10 @@ await dio.post('/mobile/profile', data: form);
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
-| `VALIDATION_ERROR` | 422 | `details.code`: كما في §6.5 (رمز خاطئ أو منتهٍ، جهاز مختلف، أو تحدٍّ لم يصدر لهذا المستخدم ولهذا الغرض) |
+| `OTP_CODE_INCORRECT` | 422 | الرمز خاطئ؛ `details.attempts_remaining` و`attempt_limit` كما في §6.5 |
+| `VALIDATION_ERROR` | 422 | `details.code`: كما في §6.5 (تحدٍّ منتهٍ أو مستخدم، جهاز مختلف، أو تحدٍّ لم يصدر لهذا المستخدم ولهذا الغرض) |
 | `VALIDATION_ERROR` | 422 | `details.phone`: سجّل حساب آخر بالرقم الجديد بين الطلب والتأكيد |
-| `RATE_LIMITED` | 429 | قفل بعد المحاولات الخاطئة كما في §6.5 |
+| `OTP_LOCKED` | 429 | قفل الرقم بعد المحاولات الخاطئة كما في §6.5، مع `Retry-After` |
 
 **ملاحظات للواجهة:** التوكن الحالي والأجهزة الأخرى تبقى مسجّلة بعد التغيير، ولا حاجة لتسجيل دخول جديد. الدخول التالي يكون بالرقم الجديد.
 
@@ -1011,6 +1013,7 @@ await dio.post('/mobile/profile', data: form);
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
 | `VALIDATION_ERROR` | 422 | `details.confirmation`: لم تُرسل الموافقة |
+| `OTP_LOCKED` | 429 | رقم الحساب مقفل بعد رموز خاطئة، كما في §6.4 |
 | `RATE_LIMITED` | 429 | نفس حدود §6.4 على رقم الحساب |
 | `SERVICE_UNAVAILABLE` | 503 | لا يوجد مزوّد SMS مهيّأ |
 
@@ -1966,7 +1969,7 @@ await dio.post('/mobile/profile', data: form);
 
 نفس استجابة §10.1 تماماً، لكن البحث برقم الإعلان.
 
-**المدخلات:** `{reference}` في المسار: رقم الإعلان، حروف وأرقام وشرطة فقط، حتى 32 حرفاً. المطابقة لا تميّز بين الأحرف الكبيرة والصغيرة (`lst-00024017` = `LST-00024017`).
+**المدخلات:** `{reference}` في المسار: رقم الإعلان، حروف وأرقام وشرطة فقط، حتى 32 حرفاً. المطابقة لا تميّز بين الأحرف الكبيرة والصغيرة (`in-24017` = `IN-24017`).
 
 **الاستجابة `200`:** `{ "listing": <PublicListing كامل> }` كما في §10.1.
 
@@ -2127,9 +2130,9 @@ await dio.post('/mobile/profile', data: form);
 - الزائر: عند الضغط على "الإبلاغ عن الإعلان" انقله لتسجيل الدخول أولاً.
 - عند `already_reported == true` (الاستجابة `200`) اعرض ورقة "سبق أن أبلغت عن هذا الإعلان" (`الإبلاغ/سبق الإبلاغ.png`) بدل ورقة "وصلنا بلاغك". هذه الورقة تظهر بعد الإرسال فقط؛ لا يوجد مسار يخبرك مسبقاً أن المستخدم أبلغ عن العقار.
 - السبب داخل «» هو `report.reason` (وهو نفس السبب الذي أرسلته الآن) مترجماً من جدول الأسباب أعلاه.
-- اكتب "وهو قيد المراجعة" فقط عندما `report.status == "open"`. عندما `report.status == "resolved"` فالفريق راجع البلاغ وأغلقه، فاكتب مثلاً "وقد راجعه فريق Inside".
+- مع `already_reported == true` تكون `report.status` دائماً `open`، لأن البلاغ المغلق لا يمنع بلاغاً جديداً بالسبب نفسه. لذلك جملة "وهو قيد المراجعة" صحيحة دائماً في هذه الورقة.
 - تاريخ البلاغ السابق («في 12 كانون الأول») من `report.created_at`.
-- زر "حسناً" يغلق الورقة. زر "إبلاغ بسبب آخر" يعيد فتح ورقة الأسباب؛ السبب الذي لم يُبلَّغ به عن هذا العقار من قبل يُنشئ بلاغاً جديداً (`201`). لا يوجد مسار يعرض بلاغاتي السابقة، فلا يمكن تعطيل الأسباب المستخدمة من قبل، وقد تظهر هذه الورقة مرة أخرى.
+- زر "حسناً" يغلق الورقة. زر "إبلاغ بسبب آخر" يعيد فتح ورقة الأسباب؛ أي سبب ليس له بلاغ مفتوح من المستخدم على هذا العقار يُنشئ بلاغاً جديداً (`201`). لا يوجد مسار يعرض بلاغاتي السابقة، فلا يمكن تعطيل الأسباب المستخدمة من قبل، وقد تظهر هذه الورقة مرة أخرى.
 
 ### 10.7 صفحة "لم يعد متاحاً" والعقارات المشابهة
 
@@ -2798,7 +2801,7 @@ await dio.post('/mobile/profile', data: form);
 | «حسابك قيد المراجعة» | `verification_status = pending` | زر «تحديث الحالة» يعيد جلب §14.2 و§14.7 |
 | «ما قدرنا نفعّل حسابك» | `verification_status` = `rejected` أو `changes_requested` | السبب من `decision_reason` في §14.7 |
 | «تفعّل حسابك» | `verification_status = verified` | المطالبة بالتجربة §18.3 ثم عرض §18.2 |
-| «حسابك موقوف» | `account_status = suspended` في §14.2 (إيقاف المكتب)، أو `ACCOUNT_SUSPENDED` عند طلب رمز الدخول (إيقاف الحساب الشخصي، §2.1) | المكتب: `suspended_at` و`suspension_reason`. الحساب الشخصي: `details.suspended_at` و`details.user_message` |
+| «حسابك موقوف» | `account_status = suspended` في §14.2 (إيقاف المكتب)، أو `ACCOUNT_SUSPENDED` عند طلب الرمز في شاشة 03 (إيقاف الحساب الشخصي، §2.1) | المكتب: `suspended_at` و`suspension_reason`. الحساب الشخصي: `details.suspended_at` و`details.user_message` |
 
 افحص `account_status` قبل `verification_status`: الإيقاف لا يغيّر `verification_status`، فالمكتب الموقوف قد يبقى `verified`.
 
@@ -2866,7 +2869,7 @@ await dio.post('/mobile/profile', data: form);
 
 `POST /api/v1/mobile/organizations` · **المصادقة:** Bearer مطلوب · **الشاشة:** 07 "أهلاً بمكتبك في Inside" ← زر "إنهاء التسجيل"
 
-ينشئ مكتب المستخدم بحالة `draft`. رقم السجل التجاري لم يعد مطلوباً هنا، ويُطلب فقط عند الإرسال للتوثيق.
+ينشئ مكتب المستخدم بحالة `draft`. رقم السجل التجاري اختياري هنا، ولا يُطلب عند الإرسال للتوثيق أيضاً (§14.6). إن لم يُرسل يسجّله المراجع عند الموافقة.
 
 **المدخلات** (multipart/form-data عند إرفاق صور، وإلا JSON):
 
@@ -3424,7 +3427,7 @@ await dio.post('/mobile/profile', data: form);
 {
   "listing": {
     "id": "3f2a9d10-…",
-    "reference": "LST-04823917",
+    "reference": "IN-48239",
     "publisher_type": "owner",
     "organization_id": null,
     "status": "draft",
@@ -3486,7 +3489,7 @@ await dio.post('/mobile/profile', data: form);
   "items": [
     {
       "id": "…",
-      "reference": "LST-04823917",
+      "reference": "IN-48239",
       "display_status": "published",
       "published": {
         "title": "شقة واسعة في المزة",
@@ -3956,7 +3959,7 @@ await dio.post('/mobile/profile', data: form);
   "active": [
     {
       "listing_id": "3f2a9d10-…",
-      "reference": "LST-04823917",
+      "reference": "IN-48239",
       "title": "فيلا مع حديقة ومسبح",
       "starts_at": "2026-12-02T18:00:00.000Z",
       "ends_at": "2026-12-09T18:00:00.000Z"
@@ -4202,20 +4205,23 @@ await dio.post('/mobile/profile', data: form);
 
 عند وجود تجديد مدفوع لم يبدأ بعد:
 ```json
-"next_subscription": {
-  "id": "s-92…",
-  "package_code": "basic",
-  "origin": "paid",
-  "status": "scheduled",
-  "grants_entitlement": false,
-  "starts_at": "2026-12-15T09:00:00.000Z",
-  "ends_at": "2027-01-14T09:00:00.000Z",
-  "activated_at": null,
-  "days_remaining": 37,
-  "period_progress": 0,
-  "package": { "name_ar": "أساسية", "name_en": "Basic", "version_number": 1 },
-  "scheduled_change": null,
-  "…": "بقية كائن subscription §18.0"
+{
+  "subscription": { "…": "كما في المثال أعلاه" },
+  "next_subscription": {
+    "id": "s-92…",
+    "package_code": "basic",
+    "origin": "paid",
+    "status": "scheduled",
+    "grants_entitlement": false,
+    "starts_at": "2026-12-15T09:00:00.000Z",
+    "ends_at": "2027-01-14T09:00:00.000Z",
+    "activated_at": null,
+    "days_remaining": 37,
+    "period_progress": 0,
+    "package": { "name_ar": "أساسية", "name_en": "Basic", "version_number": 1 },
+    "scheduled_change": null,
+    "…": "بقية كائن subscription §18.0"
+  }
 }
 ```
 
@@ -4922,7 +4928,7 @@ await dio.post('/mobile/profile', data: form);
       "is_new": true,
       "listing": {
         "id": "a1b2c3d4-0000-4a00-9000-000000000010",
-        "reference": "LST-04815162",
+        "reference": "IN-48151",
         "title": "شقة للبيع في المزة",
         "title_en": null,
         "price": { "amount": "92000.0000", "currency": "USD", "period": null },
@@ -5407,7 +5413,7 @@ new ──► contacted ──► scheduled ──► executed
 | `listing.availability_question` | ناشر العقار | `listing_availability` | `listing_id`, `reference`, `title` (عنوان الإعلان العربي، أو رقمه إن لم يكن له عنوان)، `check_id` | **أزرار `actions` على الإشعار نفسه** (انظر أعلاه)، أو شاشة الإتاحة §17. العنوان «هل ما زال «…» متاحًا؟» يضم `data.title`، حتى في النص الإنجليزي |
 | `organization.verification_approved` / `_rejected` / `_changes_requested` | صاحب المكتب | `my_office` | `target_id` (معرّف المكتب), `commercial_name`, `reason` | حساب المكتب §14 |
 | `payment.succeeded` / `payment.failed` / `payment.transfer_rejected` | الدافع | `payment` | `payment_id`, `reference`, `purpose` | تفاصيل الدفعة §23.5 |
-| `organization.capability_approved` / `_rejected` / `_changes_requested` | صاحب المكتب أو الشركة | `my_office` | `target_id`, `capability_type`, `commercial_name`, `reason` | حساب المكتب §14 |
+| `organization.capability_approved` / `_rejected` / `_changes_requested` | صاحب المكتب أو الشركة | `my_office` | `target_id`, `capability_type`, `commercial_name`, `reason` | حالة القدرة §22.11 (مشترك في `data.screen` مع توثيق المكتب، فميّزه بـ `type`) |
 | `subscription.activated` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at` (تاريخ `YYYY-MM-DD`) | الباقة §18 |
 | `subscription.expiring_seven_days` / `subscription.expiring_one_day` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at`, `is_trial` (bool)، `subject_ar`, `subject_en` («تجربة المكتب» أو «باقتك»)، `action_ar`, `action_en` (الخطوة التالية: اشترك أو جدّد) | الباقة §18. العنوان جاهز من الخادم: «تنتهي تجربة المكتب خلال 7 أيام» أو «… غدًا» للتجربة، و«تنتهي باقتك خلال 7 أيام» أو «… غدًا» للباقة المدفوعة أو اليدوية. لا يصل إذا دفع المكتب التجديد مسبقاً |
 | `subscription.expired` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at`, `is_trial`, `subject_ar`, `subject_en`, `action_ar`, `action_en` | الباقة §18. العنوان «انتهت تجربة المكتب» أو «انتهت باقتك»، والنص «أُخفيت عقاراتك ولم يُحذف شيء.» ثم الخطوة التالية من `action_ar`. لا يصل إذا كان للمكتب لحظتها اشتراك آخر ساري، مثل تجديد مدفوع بدأ مكانها |
@@ -5427,13 +5433,13 @@ new ──► contacted ──► scheduled ──► executed
   "category": "operational",
   "title": { "ar": "هل ما زال «شقة للبيع في المزة» متاحًا؟", "en": "Is “شقة للبيع في المزة” still available?" },
   "body": {
-    "ar": "أكّد إتاحة الإعلان LST-04815162 أو علّمه «بيع» أو «أُجّر».",
-    "en": "Confirm listing LST-04815162 is available, or mark it sold or rented."
+    "ar": "أكّد إتاحة الإعلان IN-48151 أو علّمه «بيع» أو «أُجّر».",
+    "en": "Confirm listing IN-48151 is available, or mark it sold or rented."
   },
   "data": {
     "screen": "listing_availability",
     "listing_id": "a1b2c3d4-0000-4a00-9000-000000000010",
-    "reference": "LST-04815162",
+    "reference": "IN-48151",
     "title": "شقة للبيع في المزة",
     "check_id": "d4c3b2a1-0000-4e00-9000-000000000401"
   },
@@ -5693,7 +5699,7 @@ new ──► contacted ──► scheduled ──► executed
   5. انتظار قرار الفريق.
   6. بعد التفعيل: مسارات المطوّر (§22.15 إلى §22.24) أو مسارات الشركة (§22.25 إلى §22.32).
 
-  ⚠️ ما دامت البوابة مغلقة يرد طلب القدرة (الخطوة 2) بـ `404`، بينما الخطوة 1 تنجح لأنها غير مقيّدة بالبوابة، فتُنشأ منظمة بحالة `draft` يعاملها الخادم كمكتب عقاري. لذلك افحص البوابة قبل عرض شاشة 05 باستدعاء `GET /api/v1/public/investments/disclaimer`. إن كان الرد `404` فأخفِ خياري «مطوّر عقاري» و«شركة استثمار»، أو اعرضهما معطّلين مع نص «قريباً».
+  ⚠️ الخطوات من 1 إلى 5 لا تقيّدها البوابة، فتنجح وهي مغلقة. أما الخطوة 6 فترد `404` ما دامت البوابة مغلقة، فلا يجد المطوّر أو الشركة بعد التفعيل أي شاشة لإدارة المشاريع أو الفرص. لذلك افحص البوابة قبل عرض شاشة 05 باستدعاء `GET /api/v1/public/investments/disclaimer`. إن كان الرد `404` فأخفِ خياري «مطوّر عقاري» و«شركة استثمار»، أو اعرضهما معطّلين مع نص «قريباً».
 
 ### 22.0 الكائنات المستخدمة
 
@@ -6535,7 +6541,7 @@ new ──► contacted ──► scheduled ──► executed
 
 ### 22.13 رفع وثيقة لقدرة
 
-`POST /api/v1/mobile/organizations/{organization}/capabilities/{type}/documents` · **المصادقة:** Bearer مطلوب (مالك المنظمة) · **الشاشة:** «وثائق التفعيل» (مجلد تفعيل الحساب) للمطوّر وشركة الاستثمار. اعرض البنود من `requirements` في §22.11 بدل البنود الثابتة في التصميم، واسم الملف وحجمه من `documents[].original_name` و`size_bytes`. ⚠️ خلف بوابة الاستثمار المغلقة افتراضياً (`404`)
+`POST /api/v1/mobile/organizations/{organization}/capabilities/{type}/documents` · **المصادقة:** Bearer مطلوب (مالك المنظمة) · **الشاشة:** «وثائق التفعيل» (مجلد تفعيل الحساب) للمطوّر وشركة الاستثمار. اعرض البنود من `requirements` في §22.11 بدل البنود الثابتة في التصميم، واسم الملف وحجمه من `documents[].original_name` و`size_bytes`. لا تقيّده بوابة الاستثمار، مثل §22.11 و§22.12 و§22.14
 
 يرفع وثيقة واحدة في كل استدعاء. إذا رُفعت وثيقة بنفس `document_type` مرة أخرى تُنشأ نسخة جديدة (`version + 1`) تحل محل السابقة.
 
@@ -7151,7 +7157,7 @@ new ──► contacted ──► scheduled ──► executed
 
 ### 22.33 ملخّص سريع
 
-> ⚠️ **جميع المسارات التالية من مرحلة D3، وخلف البوابة `INSIDE_FEATURE_INVESTMENTS`، وقيمتها الافتراضية `false`.** حين تكون البوابة مغلقة يرد كل منها بـ `404`.
+> ⚠️ **المسارات التالية من مرحلة D3، وخلف البوابة `INSIDE_FEATURE_INVESTMENTS`، وقيمتها الافتراضية `false`.** حين تكون البوابة مغلقة يرد كل منها بـ `404`، ما عدا مسارات القدرات الأربعة (`mobile/organizations/{organization}/capabilities…`) فهي تعمل والبوابة مغلقة.
 
 | الطريقة | المسار | المصادقة | الغرض |
 | --- | --- | --- | --- |
@@ -7514,7 +7520,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | النشر على حسابات INSIDE الاجتماعية | D2 | `INSIDE_FEATURE_SOCIAL_PUBLICATION=true` | §18 |
 | الدفع والإيصالات | D2 | `INSIDE_FEATURE_PAYMENTS=true` | §23 |
 | الظهور المروّج المدفوع (يحتاج بوابة الدفع معه) | D3 | `INSIDE_FEATURE_PAID_PROMOTIONS=true` | §23.4 |
-| الاستثمار العقاري: المشاريع، الفرص، تسجيل الاهتمام، قدرات المطوّر وشركة الاستثمار | D3 | `INSIDE_FEATURE_INVESTMENTS=true` | §22 |
+| الاستثمار العقاري: المشاريع، الفرص، تسجيل الاهتمام، ومسارات المطوّر وشركة الاستثمار. طلب القدرة ووثائقها (§22.11 إلى §22.14) خارج البوابة | D3 | `INSIDE_FEATURE_INVESTMENTS=true` | §22 |
 
 **نصيحة للتطبيق:** لا تبنِ منطق إظهار الشاشات على نجاح أو فشل هذه المسارات وحدها. اجعل ظهور أقسام الاستثمار وأزرار تغيير الباقة قابلاً للتحكم من إعدادات التطبيق، وعامل `404` من هذه المسارات كـ "الميزة غير متاحة بعد".
 
@@ -7539,7 +7545,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 لكل نوع مستخدم حساب تجريبي يدخل برقم هاتف ورمز ثابت، من دون SMS. مسؤول الخادم يحدد الأرقام والرمز ويرسلها لفريق التطبيق، فهي غير مكتوبة هنا.
 
 **الدخول:**
-- الخطوات نفسها على مسار الدخول: طلب رمز الدخول بالرقم التجريبي، ثم تحقق الدخول بالرمز الثابت. الاستجابات بالشكل نفسه، و`is_new_user = false` لأن الحساب موجود. طلب التسجيل لنفس الرقم يعيد `PHONE_ALREADY_REGISTERED`.
+- الخطوات نفسها في شاشة 03 (§6.4): طلب رمز التسجيل بالرقم التجريبي يعيد `409 PHONE_ALREADY_REGISTERED` لأن الحساب موجود، فيرسل التطبيق طلب رمز الدخول تلقائياً، ثم تحقق الدخول (§6.5) بالرمز الثابت. الاستجابات بالشكل نفسه، و`is_new_user = false`.
 - كل الحدود باقية: مهلة إعادة الإرسال، وحد الطلبات بالساعة، والقفل بعد 5 رموز خاطئة. عند `429` انتظر ما يقوله `Retry-After`.
 - أي رقم غير تجريبي يبقى على مسار SMS العادي.
 - الميزة مغلقة افتراضياً، ويفتحها مسؤول الخادم من `.env`.
@@ -7554,9 +7560,9 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | المطوّر (D3) | قدرة «مطوّر عقاري» مفعّلة، ومشروع منشور فيه ثلاث وحدات (متاحة ومحجوزة) |
 | شركة الاستثمار (D3) | قدرة «شركة استثمار» مفعّلة، وفرصة استثمار منشورة بصورة |
 
-- محتوى المطوّر وشركة الاستثمار لا يظهر ما دامت بوابة الاستثمار مغلقة (أ.1).
+- المشروع والفرصة لا يظهران ما دامت بوابة الاستثمار مغلقة (أ.1). حالة القدرة نفسها تظهر في §22.11.
 - أسماء الحسابات فيها كلمة «تجريبي»، ووصف كل عقار يقول إنه إعلان تجريبي، والصور مرسومة وعليها `INSIDE DEMO`.
-- هذا المحتوى لا يُزرع على خادم الإنتاج. على الإنتاج (وعلى أي خادم لم تُزرع فيه الحسابات التجريبية) لا يوجد حساب للرقم التجريبي، فطلب رمز الدخول يعيد `404 PHONE_NOT_REGISTERED`. سجّل الرقم أولاً على مسار التسجيل (§6.4 و§6.5) بالرمز الثابت (إن فُتحت الميزة) مع نسختي الوثيقتين، فيُنشأ حساب فارغ، ثم استخدم مسار الدخول في المرات التالية. ملاحظة `PHONE_ALREADY_REGISTERED` في خطوات الدخول أعلاه تصح فقط على خادم زُرعت فيه الحسابات التجريبية. شاشة 03 الواحدة (§6.4) تختار المسار الصحيح تلقائياً في الحالتين.
+- هذا المحتوى لا يُزرع على خادم الإنتاج. على الإنتاج (وعلى أي خادم لم تُزرع فيه الحسابات التجريبية) لا يوجد حساب للرقم التجريبي، فيقبل طلب رمز التسجيل الرقم مباشرة (`202`). أكمل تحقق التسجيل (§6.5) بالرمز الثابت (إن فُتحت الميزة) مع نسختي الوثيقتين، فيُنشأ حساب فارغ. في المرات التالية يمر الرقم بخطوات الدخول أعلاه. شاشة 03 الواحدة (§6.4) تختار المسار الصحيح تلقائياً في الحالتين.
 
 ---
 
@@ -7700,10 +7706,10 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §22 | `GET` | `/mobile/investments/interests` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/opportunities/{opportunity}/interest` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/opportunities/{opportunity}/interest` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
-| §22 | `GET` | `/mobile/organizations/{organization}/capabilities` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
-| §22 | `POST` | `/mobile/organizations/{organization}/capabilities` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
-| §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/documents` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
-| §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/submit` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `GET` | `/mobile/organizations/{organization}/capabilities` | Bearer | — |
+| §22 | `POST` | `/mobile/organizations/{organization}/capabilities` | Bearer | — |
+| §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/documents` | Bearer | — |
+| §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/submit` | Bearer | — |
 | §22 | `GET` | `/public/investments/disclaimer` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/public/investments/opportunities` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/public/investments/opportunities/{opportunity}` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |

@@ -40,13 +40,13 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
 });
 
 /**
- * FR-INV-01 / UC-30: developer and investment-company capabilities,
- * verified separately from the office. Onboarding is on the approved
- * account screens, so these routes stay open while investment content
- * itself remains behind `feature:investments`.
+ * FR-INV-01 / UC-30 (D3): developer and investment-company capabilities,
+ * verified separately from the office. Closed until the investments gate
+ * opens (GAP-019); until then a developer or company registration gets
+ * ORGANIZATION_NOT_AN_OFFICE from the office document routes.
  */
 Route::prefix('mobile/organizations/{organization}/capabilities')->name('mobile.organizations.capabilities.')
-    ->whereUuid('organization')->middleware(['auth:sanctum', 'customer.auth'])
+    ->whereUuid('organization')->middleware(['feature:investments', 'auth:sanctum', 'customer.auth'])
     ->controller(CapabilityController::class)->group(function (): void {
         Route::get('', 'index')->name('index');
         Route::post('', 'store')->name('store');
@@ -54,7 +54,7 @@ Route::prefix('mobile/organizations/{organization}/capabilities')->name('mobile.
         Route::post('{type}/submit', 'submit')->whereIn('type', OrganizationCapability::VERIFIABLE_TYPES)->name('submit');
     });
 
-Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['staff.auth'])
+Route::prefix('admin/organizations')->name('admin.organizations.')->middleware(['feature:investments', 'staff.auth'])
     ->controller(StaffCapabilityController::class)->group(function (): void {
         Route::get('capability-requests', 'index')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.index');
         Route::get('capability-requests/{capabilityRequest}', 'show')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.show');

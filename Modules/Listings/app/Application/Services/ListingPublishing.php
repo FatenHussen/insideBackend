@@ -6,7 +6,6 @@ use App\Shared\Contracts\AuditRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Modules\Brokerage\Application\Services\BrokerageTermsService;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageTermsVersion;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
@@ -100,7 +99,7 @@ final class ListingPublishing
 
             $listing = new Listing;
             $listing->forceFill([
-                'reference' => $this->newReference(),
+                ...$this->nextReference(),
                 'owner_user_id' => $user->id,
                 'organization_id' => $organization?->id,
                 'publisher_type' => $publisherType,
@@ -584,15 +583,18 @@ final class ListingPublishing
         };
     }
 
-    private function newReference(): string
+    /**
+     * The next listing number, «IN-» and a sequence (IN-10001, IN-10002, …).
+     * Locking the highest number makes concurrent drafts wait for each other;
+     * the unique index on `reference_number` is the safety net.
+     *
+     * @return array{reference: string, reference_number: int}
+     */
+    private function nextReference(): array
     {
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $reference = 'IN-'.str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
-            if (! Listing::query()->where('reference', $reference)->exists()) {
-                return $reference;
-            }
-        }
+        $highest = (int) Listing::query()->lockForUpdate()->max('reference_number');
+        $number = max($highest, Listing::FIRST_REFERENCE_NUMBER - 1) + 1;
 
-        return 'IN-'.strtoupper(Str::random(10));
+        return ['reference' => 'IN-'.$number, 'reference_number' => $number];
     }
 }

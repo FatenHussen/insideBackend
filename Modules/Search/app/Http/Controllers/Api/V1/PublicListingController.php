@@ -57,12 +57,13 @@ final class PublicListingController extends Controller
     /**
      * FR-SRCH-08: the listing number printed on a card or in a shared message
      * opens the same detail page. References are issued in upper case, so the
-     * lookup is case-insensitive without defeating the unique index.
+     * lookup is case-insensitive without defeating the unique index. A
+     * reference from before numbering (LST-…) still opens its listing.
      */
     public function showByReference(Request $request, string $reference): JsonResponse
     {
         return $this->detail($request, Listing::query()->publiclyVisible()->with(ListingSearch::DETAIL_RELATIONS)
-            ->where('reference', mb_strtoupper($reference))->first());
+            ->withReference($reference)->first());
     }
 
     /**
@@ -145,7 +146,7 @@ final class PublicListingController extends Controller
     public function similarByReference(Request $request, string $reference): JsonResponse
     {
         return $this->similarTo($request, Listing::query()->whereNotNull('published_at')->with(ListingSearch::CARD_RELATIONS)
-            ->where('reference', mb_strtoupper($reference))->first());
+            ->withReference($reference)->first());
     }
 
     private function similarTo(Request $request, ?Listing $record): JsonResponse

@@ -47,8 +47,7 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $documentId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated()->json('data.document.id');
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('activity.pdf', 60, 'application/pdf')])->assertCreated();
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'company_notice', 'document' => UploadedFile::fake()->create('notice.pdf', 60, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
 
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('stolen.pdf', 10, 'application/pdf')])->assertNotFound();
@@ -188,7 +187,7 @@ class OrganizationVerificationTest extends TestCase
 
     private function uploadOfficeDocuments(string $organizationId): void
     {
-        foreach (['commercial_registration', 'activity_proof', 'company_notice'] as $type) {
+        foreach (['owner_identity', 'commercial_registration'] as $type) {
             $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
                 'document_type' => $type,
                 'document' => UploadedFile::fake()->create($type.'.pdf', 60, 'application/pdf'),

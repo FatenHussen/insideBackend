@@ -27,6 +27,8 @@ use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
  *
  * @property string $id
  * @property string $reference
+ * @property int|null $reference_number
+ * @property string|null $legacy_reference
  * @property string $owner_user_id
  * @property string|null $organization_id
  * @property string $publisher_type
@@ -129,6 +131,9 @@ final class Listing extends Model
         self::FURNISHING_UNFURNISHED,
     ];
 
+    /** The first listing number: references read IN-10001, IN-10002, … */
+    public const FIRST_REFERENCE_NUMBER = 10001;
+
     protected $guarded = ['id'];
 
     /**
@@ -215,6 +220,21 @@ final class Listing extends Model
             });
     }
 
+    /**
+     * A listing number as printed or shared: the current «IN-» reference, or
+     * the reference the listing had before numbering (e.g. LST-00123456), so
+     * old links keep opening. Case-insensitive; references are upper case.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeWithReference(Builder $query, string $reference): Builder
+    {
+        $reference = mb_strtoupper(trim($reference));
+
+        return $query->where(fn (Builder $match) => $match->where('reference', $reference)->orWhere('legacy_reference', $reference));
+    }
+
     public function isPubliclyVisible(?CarbonImmutable $at = null): bool
     {
         $at ??= CarbonImmutable::now();
@@ -239,6 +259,7 @@ final class Listing extends Model
     protected function casts(): array
     {
         return [
+            'reference_number' => 'integer',
             'price_amount' => 'decimal:4',
             'rooms' => 'integer',
             'floor' => 'integer',

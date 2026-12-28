@@ -176,6 +176,19 @@ class PublicListingPresentationTest extends TestCase
         }
     }
 
+    public function test_a_renumbered_listing_opens_by_its_in_number_and_by_its_old_reference(): void
+    {
+        $listing = $this->listing(['reference' => 'IN-10007', 'reference_number' => 10007, 'legacy_reference' => 'LST-00054321']);
+
+        $this->getJson('/api/v1/public/listings/reference/in-10007')->assertOk()
+            ->assertJsonPath('data.listing.id', $listing->id)
+            ->assertJsonPath('data.listing.reference', 'IN-10007');
+        $this->getJson('/api/v1/public/listings/reference/LST-00054321')->assertOk()
+            ->assertJsonPath('data.listing.id', $listing->id)
+            ->assertJsonPath('data.listing.reference', 'IN-10007');
+        $this->getJson('/api/v1/public/listings/reference/lst-00054321/similar')->assertOk();
+    }
+
     public function test_an_unavailable_listing_suggests_similar_ones_same_region_and_closest_price_first(): void
     {
         $sold = $this->listing(['archived_at' => now(), 'archive_reason' => Listing::ARCHIVE_SOLD]);

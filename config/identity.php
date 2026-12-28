@@ -60,15 +60,6 @@ return [
     ],
 
     /**
-     * Demo customer accounts for the app team and store review. Off by default.
-     *
-     * While enabled, the phones below get no SMS: their login code is the
-     * fixed six-digit `code`, and every other phone keeps the normal SMS path.
-     * Rate limits and lockouts still apply. The accounts and their sample
-     * content come from database/seeders/DemoAccountSeeder.php, which never
-     * runs in production.
-     */
-    /**
      * Temporary bootstrap OTP while the SMS gateway is not connected.
      * A six-digit value (for example 000000) is used for every phone and no
      * SMS is sent. Ignored in production even if the env var is set.
@@ -82,6 +73,15 @@ return [
      */
     'deleted_phone_reuse_days' => (int) env('INSIDE_DELETED_PHONE_REUSE_DAYS', 30),
 
+    /**
+     * Demo customer accounts for the app team and store review. Off by default.
+     *
+     * While enabled, the phones below get no SMS: their login code is the
+     * fixed six-digit `code`, and every other phone keeps the normal SMS path.
+     * Rate limits and lockouts still apply. The accounts and their sample
+     * content come from database/seeders/DemoAccountSeeder.php, which never
+     * runs in production.
+     */
     'demo_accounts' => [
         'enabled' => (bool) env('INSIDE_DEMO_ACCOUNTS_ENABLED', false),
         'code' => env('INSIDE_DEMO_OTP_CODE'),

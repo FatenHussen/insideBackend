@@ -6,6 +6,7 @@ use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -31,9 +32,10 @@ final class ReportController extends Controller
 
     /**
      * A signed-in user reports a published listing. Repeating the same reason
-     * while that report is still open is idempotent (AC-3). After it is closed
-     * the same user may report again. The description is optional, including
-     * when the reason is "other".
+     * while that report is still open is idempotent (AC-3): it returns the
+     * open report and only fills in a description the first one lacked.
+     * After it is closed the same user may report again. The description is
+     * optional, including when the reason is "other".
      */
     public function store(Request $request): JsonResponse
     {
@@ -49,34 +51,46 @@ final class ReportController extends Controller
             throw ModerationException::listingNotReportable();
         }
 
-        $report = DB::transaction(function () use ($user, $data): ListingReport {
-            $open = ListingReport::query()
-                ->where('listing_id', $data['listing_id'])
-                ->where('reporter_user_id', $user->id)
-                ->where('reason', $data['reason'])
-                ->where('status', ListingReport::STATUS_OPEN)
-                ->lockForUpdate()
-                ->first();
+        $description = isset($data['description']) && trim($data['description']) !== '' ? trim($data['description']) : null;
+        $openKey = ListingReport::openKey($data['listing_id'], $user->id, $data['reason']);
+        try {
+            $report = $this->fileReport($user, $data['listing_id'], $data['reason'], $description, $openKey);
+        } catch (UniqueConstraintViolationException) {
+            // A concurrent identical report won the open slot; answer with it.
+            $report = $this->fileReport($user, $data['listing_id'], $data['reason'], $description, $openKey);
+        }
+
+        return ApiResponse::success($request, ['report' => $this->customerReport($report)], $report->wasRecentlyCreated ? 201 : 200);
+    }
+
+    private function fileReport(User $user, string $listingId, string $reason, ?string $description, string $openKey): ListingReport
+    {
+        return DB::transaction(function () use ($user, $listingId, $reason, $description, $openKey): ListingReport {
+            $open = ListingReport::query()->where('open_key', $openKey)->lockForUpdate()->first();
             if ($open instanceof ListingReport) {
+                if ($open->description === null && $description !== null) {
+                    $open->forceFill(['description' => $description])->save();
+                }
                 $open->wasRecentlyCreated = false;
 
                 return $open;
             }
 
+            $number = ((int) ListingReport::query()->lockForUpdate()->max('reference_number')) + 1;
             $report = new ListingReport;
             $report->forceFill([
-                'reference' => $this->newReference(),
-                'listing_id' => $data['listing_id'],
+                'reference_number' => $number,
+                'reference' => ListingReport::referenceFor($number),
+                'listing_id' => $listingId,
                 'reporter_user_id' => $user->id,
-                'reason' => $data['reason'],
-                'description' => $data['description'] ?? null,
+                'reason' => $reason,
+                'open_key' => $openKey,
+                'description' => $description,
                 'status' => ListingReport::STATUS_OPEN,
             ])->save();
 
             return $report;
         });
-
-        return ApiResponse::success($request, ['report' => $this->customerReport($report)], $report->wasRecentlyCreated ? 201 : 200);
     }
 
     public function index(Request $request): JsonResponse
@@ -84,8 +98,13 @@ final class ReportController extends Controller
         $filters = $request->validate([
             'status' => ['sometimes', Rule::in([ListingReport::STATUS_OPEN, ListingReport::STATUS_RESOLVED])],
             'listing_id' => ['sometimes', 'uuid'],
+            'reference' => ['sometimes', 'string', 'max:20'],
         ]);
-        $page = ListingReport::query()->where('status', $filters['status'] ?? ListingReport::STATUS_OPEN)
+        $page = ListingReport::query()
+            // A report number names one report, whatever its state.
+            ->when(isset($filters['reference']),
+                fn ($query) => $query->where('reference', mb_strtoupper(trim($filters['reference']))),
+                fn ($query) => $query->where('status', $filters['status'] ?? ListingReport::STATUS_OPEN))
             ->when(isset($filters['listing_id']), fn ($query) => $query->where('listing_id', $filters['listing_id']))
             ->orderBy('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
@@ -135,6 +154,8 @@ final class ReportController extends Controller
             return ListingReport::query()->whereKey($open->modelKeys())->update([
                 'status' => ListingReport::STATUS_RESOLVED, 'resolution' => $data['action'], 'resolution_note' => $data['note'],
                 'resolved_by' => $staff->id, 'resolved_at' => $now, 'claimed_by' => null, 'claim_expires_at' => null, 'updated_at' => $now,
+                // The reporter may file the same reason again from now on.
+                'open_key' => null,
             ]);
         });
         $this->audit->record('listing.reports_resolved', $staff, 'listing', $report->listing_id, ['action' => $data['action'], 'reports' => $resolved, 'report_id' => $report->id],
@@ -242,7 +263,7 @@ final class ReportController extends Controller
         ];
     }
 
-    /** @return array{id: string, reference: string, reason: string, status: string, created_at: string|null, already_reported: bool} */
+    /** @return array<string, mixed> */
     private function customerReport(ListingReport $report): array
     {
         $listingReference = Listing::query()->whereKey($report->listing_id)->value('reference');
@@ -252,21 +273,13 @@ final class ReportController extends Controller
             'reference' => $report->reference,
             'reason' => $report->reason,
             'reason_label' => ListingReport::reasonLabels($report->reason),
+            'description' => $report->description,
             'status' => $report->status,
             'status_label' => ListingReport::statusLabels($report->status),
             'listing_reference' => is_string($listingReference) ? $listingReference : null,
             'created_at' => $report->created_at->toISOString(),
             'already_reported' => ! $report->wasRecentlyCreated,
         ];
-    }
-
-    private function newReference(): string
-    {
-        do {
-            $reference = 'RPT-'.str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT);
-        } while (ListingReport::query()->where('reference', $reference)->exists());
-
-        return $reference;
     }
 
     private function staff(Request $request): StaffUser

@@ -38,7 +38,9 @@ final class SubscriptionLifecycle
     /**
      * Claim the one-time trial for an office. Eligibility is keyed by the
      * canonical commercial-registration hash, so a second organization created
-     * for the same registration cannot claim it again (FR-OFC-02 AC-1).
+     * for the same registration cannot claim it again (FR-OFC-02 AC-1). The
+     * number is optional at approval (an office may work under a licence or a
+     * contract), so the owner's account is a key too: one trial per owner.
      *
      * A trial claimed before the launch date is scheduled to start on launch
      * day; otherwise it starts now (BR-14).
@@ -62,12 +64,8 @@ final class SubscriptionLifecycle
             throw SubscriptionException::organizationNotVerified();
         }
 
-        // The registration number is optional until verification, so an office
-        // may reach this point without one on record.
         $registrationHash = $organization->commercial_registration_hash;
-        if ($registrationHash === null || $registrationHash === '') {
-            throw SubscriptionException::missingCommercialRegistration();
-        }
+        $registrationHash = $registrationHash === '' ? null : $registrationHash;
 
         try {
             return DB::transaction(function () use ($organization, $version, $now, $registrationHash): Subscription {
@@ -75,7 +73,11 @@ final class SubscriptionLifecycle
                 // same office serialize instead of both counting zero trials.
                 $locked = Organization::query()->whereKey($organization->getKey())->lockForUpdate()->firstOrFail();
 
-                if (SubscriptionTrialEligibility::query()->where('commercial_registration_hash', $registrationHash)->exists()) {
+                $claimed = SubscriptionTrialEligibility::query()
+                    ->where(fn ($claims) => $claims->where('owner_user_id', $locked->owner_user_id)
+                        ->when($registrationHash !== null, fn ($byRegistration) => $byRegistration->orWhere('commercial_registration_hash', $registrationHash)))
+                    ->exists();
+                if ($claimed) {
                     throw SubscriptionException::trialAlreadyClaimed();
                 }
                 if ($this->hasLiveSubscription($locked->id)) {
@@ -100,6 +102,7 @@ final class SubscriptionLifecycle
 
                 SubscriptionTrialEligibility::query()->create([
                     'commercial_registration_hash' => $registrationHash,
+                    'owner_user_id' => $locked->owner_user_id,
                     'organization_id' => $locked->id,
                     'claimed_subscription_id' => $subscription->id,
                     'claimed_at' => $now,
@@ -113,7 +116,7 @@ final class SubscriptionLifecycle
                 return $subscription;
             });
         } catch (UniqueConstraintViolationException) {
-            // The unique registration hash index caught a concurrent claim.
+            // The unique registration or owner index caught a concurrent claim.
             throw SubscriptionException::trialAlreadyClaimed();
         }
     }

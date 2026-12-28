@@ -43,6 +43,29 @@ class StaffListingIndexTest extends TestCase
         $this->getJson('/api/v1/admin/listings?search=x')->assertUnprocessable();
     }
 
+    public function test_new_listings_are_numbered_in_sequence_and_old_references_still_match(): void
+    {
+        $renumbered = $this->listingRow('IN-10001', 'شقة قديمة', null);
+        $renumbered->forceFill(['reference_number' => 10001, 'legacy_reference' => 'LST-00012345'])->save();
+        $owner = User::factory()->create();
+        $this->actingAsCustomer($owner);
+        $create = fn (): string => (string) $this->postJson('/api/v1/mobile/listings', [
+            'publisher_type' => Listing::PUBLISHER_OWNER,
+            'property_type_id' => PropertyType::query()->where('code', 'apartment')->valueOrFail('id'),
+            'purpose_id' => PropertyPurpose::query()->where('code', 'sale')->valueOrFail('id'),
+        ])->assertCreated()->json('data.listing.reference');
+
+        $this->assertSame('IN-10002', $create());
+        $this->assertSame('IN-10003', $create());
+        $this->assertSame(10003, Listing::query()->where('reference', 'IN-10003')->value('reference_number'));
+
+        $this->signInStaff('admin');
+        $this->getJson('/api/v1/admin/listings?reference=lst-00012345')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.reference', 'IN-10001');
+        $this->getJson('/api/v1/admin/listings?search=00012345')->assertOk()->assertJsonPath('data.pagination.total', 1);
+    }
+
     public function test_the_dashboard_chooses_the_page_size_within_bounds(): void
     {
         foreach (range(1, 3) as $number) {

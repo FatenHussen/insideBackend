@@ -318,16 +318,28 @@ class SubscriptionChangeTest extends TestCase
         $this->assertStringContainsString('اشترك في باقة', $notice->body_ar);
     }
 
-    public function test_an_office_without_a_registration_number_cannot_claim_the_trial(): void
+    public function test_an_office_without_a_registration_number_gets_one_trial_per_owner_account(): void
     {
         $this->signInAdmin();
         $trialVersion = $this->publishedVersion(['trial_available' => true]);
         [$owner, $organization] = $this->verifiedOffice();
         $organization->forceFill(['commercial_registration_number' => null, 'commercial_registration_hash' => null])->save();
-        $this->actingAsCustomer($owner);
+        [$otherOwner, $otherOrganization] = $this->verifiedOffice('CR 200');
+        $otherOrganization->forceFill(['commercial_registration_number' => null, 'commercial_registration_hash' => null])->save();
 
+        $this->actingAsCustomer($owner);
+        $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $trialVersion])->assertCreated();
+        $this->assertDatabaseHas('subscription_trial_eligibilities', [
+            'owner_user_id' => $owner->id, 'organization_id' => $organization->id, 'commercial_registration_hash' => null,
+        ]);
+        Subscription::query()->where('organization_id', $organization->id)->update(['status' => Subscription::STATUS_EXPIRED]);
         $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $trialVersion])
-            ->assertUnprocessable()->assertJsonPath('error.code', 'MISSING_COMMERCIAL_REGISTRATION');
+            ->assertStatus(409)->assertJsonPath('error.code', 'TRIAL_ALREADY_CLAIMED');
+
+        // Another owner without a number is a different account, so a different trial.
+        $this->actingAsCustomer($otherOwner);
+        $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $trialVersion])->assertCreated();
+        $this->assertDatabaseCount('subscription_trial_eligibilities', 2);
     }
 
     /** @return array{0: User, 1: Organization} */

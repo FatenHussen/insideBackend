@@ -54,14 +54,17 @@ final class StaffListingController extends Controller
         ]);
 
         $query = Listing::query()->latest('updated_at')->orderBy('id');
-        foreach (['status', 'publisher_type', 'owner_user_id', 'organization_id', 'reference'] as $column) {
+        foreach (['status', 'publisher_type', 'owner_user_id', 'organization_id'] as $column) {
             if (isset($filters[$column])) {
                 $query->where($column, $filters[$column]);
             }
         }
+        if (isset($filters['reference'])) {
+            $query->withReference($filters['reference']);
+        }
         if (isset($filters['search'])) {
             $term = '%'.addcslashes($filters['search'], '%_\\').'%';
-            $query->where(fn ($match) => $match->where('reference', 'like', $term)
+            $query->where(fn ($match) => $match->where('reference', 'like', $term)->orWhere('legacy_reference', 'like', $term)
                 ->orWhere('title_ar', 'like', $term)->orWhere('title_en', 'like', $term));
         }
         match ($filters['visibility'] ?? null) {

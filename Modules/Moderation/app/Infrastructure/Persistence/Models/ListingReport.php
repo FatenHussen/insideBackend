@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property string $id
  * @property string $reference
+ * @property int|null $reference_number
  * @property string $listing_id
  * @property string $reporter_user_id
  * @property string $reason
+ * @property string|null $open_key
  * @property string|null $description
  * @property string $status
  * @property string|null $resolution
@@ -45,7 +47,22 @@ final class ListingReport extends Model
 
     protected function casts(): array
     {
-        return ['resolved_at' => 'immutable_datetime', 'claim_expires_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+        return ['resolved_at' => 'immutable_datetime', 'claim_expires_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime', 'reference_number' => 'integer'];
+    }
+
+    /**
+     * Reporter, listing and reason, held only while the report is open; its
+     * unique index allows one open report per triple.
+     */
+    public static function openKey(string $listingId, string $reporterUserId, string $reason): string
+    {
+        return hash('sha256', $listingId.'|'.$reporterUserId.'|'.$reason);
+    }
+
+    /** The number on the confirmation screen, e.g. RPT-0217. */
+    public static function referenceFor(int $number): string
+    {
+        return 'RPT-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
     }
 
     /** @return array{ar: string, en: string} */

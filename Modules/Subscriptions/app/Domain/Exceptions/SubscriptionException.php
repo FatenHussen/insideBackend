@@ -57,11 +57,6 @@ final class SubscriptionException extends RuntimeException implements BusinessRu
         return new self('ORGANIZATION_NOT_VERIFIED', 'The organization must be verified before a subscription can start.', 409);
     }
 
-    public static function missingCommercialRegistration(): self
-    {
-        return new self('MISSING_COMMERCIAL_REGISTRATION', 'The organization has no canonical commercial registration on record.', 422);
-    }
-
     /** Prices in different currencies are never compared or converted (GAP-011). */
     public static function packageCurrencyMismatch(): self
     {
