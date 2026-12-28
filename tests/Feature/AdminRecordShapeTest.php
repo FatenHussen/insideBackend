@@ -79,6 +79,9 @@ class AdminRecordShapeTest extends TestCase
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
             'document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf'),
         ])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
+            'document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf'),
+        ])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
 
         $reviewer = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);

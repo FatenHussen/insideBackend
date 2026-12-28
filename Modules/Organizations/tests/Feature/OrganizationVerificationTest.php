@@ -44,6 +44,7 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $documentId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated()->json('data.document.id');
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
 
         Sanctum::actingAs(User::factory()->create(), ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('stolen.pdf', 10, 'application/pdf')])->assertNotFound();
@@ -58,6 +59,7 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
 
         $this->signInReviewer();
@@ -83,6 +85,7 @@ class OrganizationVerificationTest extends TestCase
             ->assertJsonPath('error.code', 'ORGANIZATION_ALREADY_REGISTERED');
 
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()->json('data.verification.id');
 
         $this->patchJson('/api/v1/mobile/organizations/'.$organizationId, ['description' => 'Changed while pending'])->assertConflict()
@@ -106,6 +109,7 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertAccepted()
             ->assertJsonPath('data.verification.status', 'pending')
             ->assertJsonPath('data.verification.decision_reason', null)
@@ -144,6 +148,7 @@ class OrganizationVerificationTest extends TestCase
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')]);
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->json('data.verification.id');
         $this->signInReviewer();
         $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'approved'])->assertOk();

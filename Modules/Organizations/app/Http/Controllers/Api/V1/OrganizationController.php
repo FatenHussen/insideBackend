@@ -198,9 +198,7 @@ final class OrganizationController extends Controller
 
         $documents = OrganizationDocument::query()->where('organization_id', $organization->id)->whereNull('replaced_at')
             ->orderBy('document_type')->get();
-        $requirements = in_array(OrganizationCapability::TYPE_OFFICE, $this->capabilityTypes($organization), true)
-            ? $this->officeRequirements()
-            : collect();
+        $requirements = $this->isOffice($this->capabilityTypes($organization)) ? $this->officeRequirements() : collect();
 
         return ApiResponse::success($request, [
             'requirements' => $requirements->map(fn (DocumentRequirement $requirement): array => [
@@ -328,9 +326,20 @@ final class OrganizationController extends Controller
     private function assertOfficeReview(Organization $organization): void
     {
         $types = $this->capabilityTypes($organization);
-        if (! in_array(OrganizationCapability::TYPE_OFFICE, $types, true)) {
+        if (! $this->isOffice($types)) {
             throw OrganizationException::notAnOffice($types, (bool) config('inside.features.investments', false));
         }
+    }
+
+    /**
+     * An organization recorded before registration types existed has no
+     * capability row at all; it was registered as an office.
+     *
+     * @param  list<string>  $types
+     */
+    private function isOffice(array $types): bool
+    {
+        return $types === [] || in_array(OrganizationCapability::TYPE_OFFICE, $types, true);
     }
 
     /** @return list<string> */

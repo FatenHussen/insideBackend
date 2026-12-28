@@ -941,17 +941,25 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const expected = [202];",
-                  "pm.test('الحالة المتوقعة: 202', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "const expected = [202,409];",
+                  "pm.test('الحالة المتوقعة: 202 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
                   "if (expected.includes(pm.response.code)) {",
                   "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
                   "    const payload = pick(() => pm.response.json()) || {};",
                   "    const data = payload.data || {};",
-                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
-                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
-                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
-                  "    save('customer_challenge_id', data.challenge_id);",
-                  "    scope.set('customer_otp', '');",
+                  "    if (pm.response.code === 409) {",
+                  "        pm.test('error.code = PHONE_ALREADY_REGISTERED', () => pm.expect(pick(() => payload.error.code)).to.eql('PHONE_ALREADY_REGISTERED'));",
+                  "        console.warn('الرقم مسجّل مسبقاً: شغّل «طلب رمز الدخول» بنفس الرقم بدل التسجيل.');",
+                  "    } else {",
+                  "        pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "        const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "        const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "        save('customer_challenge_id', data.challenge_id);",
+                  "        scope.set('customer_otp', '');",
+                  "    }",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "    console.warn('429: انتظر ' + pm.response.headers.get('Retry-After') + ' ثانية ثم أعد الطلب. بين أي طلبَي رمز لنفس الرقم (تسجيل أو دخول) مهلة resend_after.');",
                   "}"
                 ]
               }
@@ -989,7 +997,7 @@
                 "request"
               ]
             },
-            "description": "الشاشة: رقم الهاتف لإنشاء الحساب. يرسل رمزاً من 6 أرقام لرقم جديد ويعيد challenge_id و expires_in و resend_after. إن كان الرقم مسجّلاً يعيد 409 PHONE_ALREADY_REGISTERED.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
+            "description": "الشاشة: رقم الهاتف لإنشاء الحساب. يرسل رمزاً من 6 أرقام لرقم جديد ويعيد challenge_id و expires_in و resend_after.\n\n409 PHONE_ALREADY_REGISTERED: الرقم مسجّل، فاستدعِ «طلب رمز الدخول» بنفس الرقم. الـ 409 لا يرسل رمزاً ولا يبدأ مهلة إعادة الإرسال، فطلب رمز الدخول يعمل فوراً. الاختبار يقبل 409 ويكتب التنبيه في Console.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
             "auth": {
               "type": "noauth"
             },
@@ -1119,17 +1127,25 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const expected = [202];",
-                  "pm.test('الحالة المتوقعة: 202', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "const expected = [202,404];",
+                  "pm.test('الحالة المتوقعة: 202 أو 404', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
                   "if (expected.includes(pm.response.code)) {",
                   "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
                   "    const payload = pick(() => pm.response.json()) || {};",
                   "    const data = payload.data || {};",
-                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
-                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
-                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
-                  "    save('customer_challenge_id', data.challenge_id);",
-                  "    scope.set('customer_otp', '');",
+                  "    if (pm.response.code === 404) {",
+                  "        pm.test('error.code = PHONE_NOT_REGISTERED', () => pm.expect(pick(() => payload.error.code)).to.eql('PHONE_NOT_REGISTERED'));",
+                  "        console.warn('الرقم غير مسجّل: اذهب للتسجيل («طلب رمز التسجيل» ثم «التحقق من رمز التسجيل»).');",
+                  "    } else {",
+                  "        pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "        const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "        const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "        save('customer_challenge_id', data.challenge_id);",
+                  "        scope.set('customer_otp', '');",
+                  "    }",
+                  "}",
+                  "if (pm.response.code === 429) {",
+                  "    console.warn('429: انتظر ' + pm.response.headers.get('Retry-After') + ' ثانية ثم أعد الطلب. بين أي طلبَي رمز لنفس الرقم (تسجيل أو دخول) مهلة resend_after.');",
                   "}"
                 ]
               }
@@ -1167,7 +1183,7 @@
                 "request"
               ]
             },
-            "description": "الشاشة: رقم الهاتف لتسجيل الدخول. يرسل رمزاً من 6 أرقام لرقم مسجّل ويعيد challenge_id. إن لم يكن الرقم مسجّلاً يعيد 404 PHONE_NOT_REGISTERED. انتظر resend_after بعد طلب التسجيل.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
+            "description": "الشاشة: رقم الهاتف لتسجيل الدخول. يرسل رمزاً من 6 أرقام لرقم مسجّل ويعيد challenge_id.\n\n404 PHONE_NOT_REGISTERED: الرقم غير مسجّل، فاذهب للتسجيل («طلب رمز التسجيل»). الاختبار يقبل 404 ويكتب التنبيه في Console. بعد طلب رمز التسجيل لنفس الرقم انتظر resend_after، وإلا يعيد 429 مع Retry-After.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
             "auth": {
               "type": "noauth"
             },
@@ -1260,7 +1276,7 @@
                 "verify"
               ]
             },
-            "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code. اطلب الرمز أولاً من طلب رمز الدخول.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.",
+            "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code. اطلب الرمز أولاً من طلب رمز الدخول.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.\n\nرمز خاطئ لتحدٍّ صالح: 422 OTP_CODE_INCORRECT مع details.attempts_remaining و attempt_limit. المحاولة الخاطئة الخامسة (افتراضياً) تقفل الرقم: 429 OTP_LOCKED مع Retry-After و details.retry_after_seconds (900 افتراضياً) و locked_until. تحدٍّ منتهٍ أو مستهلك أو من جهاز آخر: 422 VALIDATION_ERROR على code. انظر المثالين المحفوظين؛ لا تجرّب القفل على رقم الاختبار لأنه يوقفه 15 دقيقة.",
             "auth": {
               "type": "noauth"
             },
@@ -1273,7 +1289,133 @@
                 }
               }
             }
-          }
+          },
+          "response": [
+            {
+              "name": "422 — رمز خاطئ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/login/otp/verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "auth",
+                    "login",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code. اطلب الرمز أولاً من طلب رمز الدخول.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.\n\nرمز خاطئ لتحدٍّ صالح: 422 OTP_CODE_INCORRECT مع details.attempts_remaining و attempt_limit. المحاولة الخاطئة الخامسة (افتراضياً) تقفل الرقم: 429 OTP_LOCKED مع Retry-After و details.retry_after_seconds (900 افتراضياً) و locked_until. تحدٍّ منتهٍ أو مستهلك أو من جهاز آخر: 422 VALIDATION_ERROR على code. انظر المثالين المحفوظين؛ لا تجرّب القفل على رقم الاختبار لأنه يوقفه 15 دقيقة.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"challenge_id\": \"{{customer_challenge_id}}\",\n  \"device_id\": \"{{device_id}}\",\n  \"code\": \"111111\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"OTP_CODE_INCORRECT\",\n    \"message\": \"The verification code is incorrect.\",\n    \"details\": {\n      \"code\": [\n        \"The verification code is incorrect.\"\n      ],\n      \"attempts_remaining\": 4,\n      \"attempt_limit\": 5\n    },\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            },
+            {
+              "name": "429 — الرقم مقفول بعد 5 محاولات خاطئة",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/login/otp/verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "auth",
+                    "login",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code. اطلب الرمز أولاً من طلب رمز الدخول.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.\n\nرمز خاطئ لتحدٍّ صالح: 422 OTP_CODE_INCORRECT مع details.attempts_remaining و attempt_limit. المحاولة الخاطئة الخامسة (افتراضياً) تقفل الرقم: 429 OTP_LOCKED مع Retry-After و details.retry_after_seconds (900 افتراضياً) و locked_until. تحدٍّ منتهٍ أو مستهلك أو من جهاز آخر: 422 VALIDATION_ERROR على code. انظر المثالين المحفوظين؛ لا تجرّب القفل على رقم الاختبار لأنه يوقفه 15 دقيقة.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"challenge_id\": \"{{customer_challenge_id}}\",\n  \"device_id\": \"{{device_id}}\",\n  \"code\": \"111111\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Retry-After",
+                  "value": "900"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"OTP_LOCKED\",\n    \"message\": \"Too many incorrect codes. Try again later.\",\n    \"details\": {\n      \"retry_after_seconds\": 900,\n      \"locked_until\": \"2026-12-28T10:15:00.000000Z\",\n      \"attempt_limit\": 5\n    },\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
         },
         {
           "id": "72c00f1a-55aa-5606-b140-712c9f0474b0",
@@ -1338,7 +1480,7 @@
                 "me"
               ]
             },
-            "description": "عند فتح التطبيق: يتحقق من صلاحية التوكن ويعيد المستخدم مع profile_completed و home_region. 401 يعني إعادة الدخول، و403 يعني حساباً موقوفاً."
+            "description": "عند فتح التطبيق: يتحقق من صلاحية التوكن ويعيد المستخدم مع profile_completed و home_region. كل طلب موثّق يمدّد صلاحية التوكن إلى 90 يوماً (مرة في اليوم على الأكثر)، والاستجابة لا تعيد expires_at. الجهاز الذي لا يُستخدم نحو 90 يوماً يعيد 401. 401 يعني إعادة الدخول، و403 يعني حساباً موقوفاً."
           }
         },
         {
@@ -1868,10 +2010,10 @@
                 "profile"
               ]
             },
-            "description": "الشاشات: إكمال الملف/تحديد المنطقة/نوع الحساب. كل الحقول اختيارية؛ preferred_language: ar أو en، و requested_account_types من individual|office|developer|investment_company.\n\nhome_region_id منطقة نشطة أو null. phone و status و roles ممنوعة (422).",
+            "description": "الشاشات: إكمال الملف/تحديد المنطقة/نوع الحساب. الجسم المعبّأ هو «إنهاء التسجيل» للفرد (شاشة 06): display_name و home_region_id و requested_account_types = [\"individual\"]. صاحب المكتب أو المطوّر أو شركة الاستثمار يرسل نوعه بعد إنشاء الجهة (المجلد 14).\n\nكل الحقول اختيارية: preferred_language (ar أو en) و marketing_opt_in و email أيضاً. requested_account_types من individual|office|developer|investment_company وتستبدل القائمة كلها. home_region_id منطقة نشطة أو null. phone و status و roles ممنوعة (422).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"display_name\": \"{{customer_display_name}}\",\n  \"preferred_language\": \"ar\",\n  \"marketing_opt_in\": false,\n  \"requested_account_types\": [\n    \"individual\",\n    \"office\"\n  ],\n  \"home_region_id\": \"{{region_id}}\"\n}",
+              "raw": "{\n  \"display_name\": \"{{customer_display_name}}\",\n  \"home_region_id\": \"{{region_id}}\",\n  \"requested_account_types\": [\n    \"individual\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2297,6 +2439,7 @@
                   "    save('deletion_request_id', data.deletion_request_id);",
                   "    scope.set('deletion_otp', '');",
                   "    scope.set('customer_token', '');",
+                  "    pm.test('pending_integrations تشمل خطوتي المكتب', () => pm.expect(data.pending_integrations).to.include.members(['subscriptions.end_owned', 'organizations.close_owned']));",
                   "}"
                 ]
               }
@@ -2333,7 +2476,7 @@
                 "confirm"
               ]
             },
-            "description": "⚠️ يضع الحساب في deletion_pending ويلغي كل التوكنات فوراً (يمسح customer_token). شغّله آخر شيء.",
+            "description": "⚠️ يضع الحساب في deletion_pending ويلغي كل التوكنات فوراً (يمسح customer_token). شغّله آخر شيء. يعيد pending_integrations بسبع خطوات ثابتة: property_requests.close، listings.archive، subscriptions.end_owned، organizations.close_owned، notifications.deregister، financial_records.anonymize، privacy_policy.retention. ينفّذها الخادم لاحقاً كل 5 دقائق، وآخر خطوتين غير منفّذتين بعد.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"challenge_id\": \"{{deletion_challenge_id}}\",\n  \"device_id\": \"{{device_id}}\",\n  \"code\": \"{{deletion_otp}}\",\n  \"confirmation\": true\n}",
@@ -3642,7 +3785,7 @@
     {
       "id": "27c437f1-6bf1-575e-a814-92a3cc3be451",
       "name": "10 تفاصيل العقار",
-      "description": "صفحة العقار العامة: التفاصيل، الفتح بالرقم المرجعي، الصور، التواصل المباشر مع المكتب، والإبلاغ عن الإعلان.\n\nالعقار المخفي أو المؤرشف أو غير المنشور يعيد 404 كأنه غير موجود.",
+      "description": "صفحة العقار العامة: التفاصيل، الفتح بالرقم المرجعي، الصور، التواصل المباشر مع المكتب، والإبلاغ عن الإعلان، والعقارات المشابهة.\n\nالعقار المخفي أو المؤرشف أو غير المنشور يعيد 404 كأنه غير موجود، ما عدا «عقارات مشابهة» الذي يعمل لأي عقار نُشر ولو مرة.",
       "item": [
         {
           "id": "956572df-fbd9-5d9e-b2bb-a4df18d43134",
@@ -4038,6 +4181,7 @@
                   "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
                   "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
                   "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    pm.test('already_reported = true فقط مع 200', () => pm.expect(pick(() => data.report.already_reported)).to.eql(pm.response.code === 200));",
                   "    save('report_id', pick(() => data.report.id));",
                   "}"
                 ]
@@ -4073,7 +4217,7 @@
                 "listing-reports"
               ]
             },
-            "description": "الشاشة: الإبلاغ عن الإعلان (Bearer). reason: unavailable|incorrect_price|images_not_matching|duplicate|suspected_fraud|other، و description إلزامي مع other (حتى 1000).\n\nتكرار نفس السبب يعيد 200 و already_reported=true. 404 LISTING_NOT_REPORTABLE لعقار غير منشور. 20 طلباً/دقيقة.",
+            "description": "الشاشة: الإبلاغ عن الإعلان (Bearer). reason: unavailable|incorrect_price|images_not_matching|duplicate|suspected_fraud|other، و description إلزامي مع other (حتى 1000).\n\nالتكرار يُفحص على السبب نفسه: سبب سبق أن أبلغت به عن هذا العقار (حتى لو أغلق الفريق البلاغ) يعيد 200 و already_reported=true ولا يحفظ الوصف الجديد، وسبب لم تُبلّغ به عنه من قبل يُنشئ بلاغاً بـ 201. شغّله مرتين لرؤية 200. 404 LISTING_NOT_REPORTABLE لعقار غير منشور. 20 طلباً/دقيقة.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"listing_id\": \"{{listing_id}}\",\n  \"reason\": \"incorrect_price\",\n  \"description\": \"السعر المعروض لا يطابق السعر عند التواصل.\"\n}",
@@ -4084,13 +4228,89 @@
               }
             }
           }
+        },
+        {
+          "id": "59470ae8-4e6f-5d61-bb60-d79e4033eb1f",
+          "name": "عقارات مشابهة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"listing_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    pm.test('listing.availability', () => pm.expect(pick(() => data.listing.availability)).to.be.oneOf(['available', 'archived', 'unavailable']));",
+                  "    pm.test('items: حتى 10 بطاقات بدون العقار نفسه', () => {",
+                  "        pm.expect(data.items).to.be.an('array');",
+                  "        pm.expect(data.items.length).to.be.at.most(10);",
+                  "        const current = String(pm.variables.get('listing_id') || '');",
+                  "        data.items.forEach((item) => pm.expect(item.id).not.to.eql(current));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/listings/{{listing_id}}/similar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "public",
+                "listings",
+                "{{listing_id}}",
+                "similar"
+              ]
+            },
+            "description": "الشاشة: هذا الإعلان لم يعد متاحاً. يعيد listing {id, reference, availability} وحتى 10 بطاقات PublicListing بلا specifications: نفس الغرض والنوع، نفس المنطقة أولاً ثم نفس العملة ثم الأقرب سعراً ثم الأحدث. لا ترقيم.\n\nيعمل لأي عقار نُشر ولو مرة (حتى المؤرشف أو المخفي)، و404 لعقار غير موجود أو لم يُنشر أبداً. availability: available (افتح تفاصيل العقار بدلاً منها) أو archived أو unavailable. المسار عام؛ مع Bearer تحمل البطاقات is_favorited. لتجربة عقار محفوظ لم يعد متاحاً ضع قيمة archived_favorite_id (من «قائمتي المفضلة») مكان listing_id.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
         }
       ]
     },
     {
       "id": "7522cda9-0a72-51b9-8f75-914bc1d6cb11",
       "name": "11 المفضلة",
-      "description": "مفضلة الباحث (Bearer). الإضافة والإزالة متكررتان بأمان. العقار الذي أُخفي أو أُرشف يبقى في القائمة مع availability وبلا سعر. العقار الذي بيع أو أُجّر يحتفظ بصورة غلافه.",
+      "description": "مفضلة الباحث (Bearer). الإضافة والإزالة متكررتان بأمان. العقار الذي أُخفي أو أُرشف يبقى في القائمة مع availability وبلا سعر. العقار الذي بيع أو أُجّر يحتفظ بصورة غلافه. الضغط على عنصر غير متاح يفتح «عقارات مشابهة» (المجلد 10) بمعرّفه: public/listings/{id}/similar.",
       "item": [
         {
           "id": "30d23a69-5ef9-5811-82cb-505bc3fa89f3",
@@ -5262,6 +5482,84 @@
           }
         },
         {
+          "id": "c35a768b-867d-5dd1-9880-63aad608d6ae",
+          "name": "حفظ نوع الحساب بعد إنشاء الجهة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"organization_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    pm.test('requested_account_types تشمل office', () => pm.expect(pick(() => data.user.requested_account_types) || []).to.include('office'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "profile"
+              ]
+            },
+            "description": "الشاشة: نوع الحساب (05) بعد نجاح إنشاء الجهة. إنشاء المكتب لا يغيّر requested_account_types (تبقى [\"individual\"])، فأرسل النوع الذي اختاره المستخدم: [\"office\"] أو [\"developer\"] أو [\"investment_company\"]. القيمة إشارة فقط ولا تمنح صلاحية، ويراها الأدمن وتستهدف بها الحملات المطوّر وشركة الاستثمار.\n\nالقيمة هنا developer بينما نوع القدرة property_developer. يُتخطّى إن لم يكن organization_id محفوظاً.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requested_account_types\": [\n    \"office\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "id": "c19e9b55-d542-5521-9964-3000b1da339b",
           "name": "مكتبي",
           "event": [
@@ -6037,7 +6335,7 @@
     {
       "id": "e9dc8532-8cdf-5ff5-ab22-080e8c90ac6e",
       "name": "16 نشر عقار وإدارة عقاراتي",
-      "description": "معالج النشر بأربع خطوات ثم إدارة \"عقاراتي\" (Bearer). يحفظ my_listing_id للعقار الذي أنشأته، منفصلاً عن listing_id العام.\n\nالإرسال يحتاج 3–20 صورة. القبول يتم من فريق المراجعة في لوحة التحكم؛ الأرشفة تعمل على العقار المنشور فقط.",
+      "description": "معالج النشر بأربع خطوات ثم إدارة \"عقاراتي\" (Bearer). يحفظ my_listing_id للعقار الذي أنشأته، منفصلاً عن listing_id العام.\n\nالإرسال يحتاج 3–20 صورة. القبول يتم من فريق المراجعة في لوحة التحكم؛ الأرشفة تعمل على العقار المنشور فقط. الإخفاء والإظهار ضمن حد الباقة لعقار مكتب فقط: أنشئ my_listing_id بـ publisher_type=office لتجربتهما، وإلا يعيدان 409.",
       "item": [
         {
           "id": "f01d993f-7327-556e-af13-cc50a91233c2",
@@ -6691,6 +6989,13 @@
                   "        pm.expect(data.items).to.be.an('array');",
                   "        pm.expect(data.pagination).to.be.an('object');",
                   "    });",
+                  "    pm.test('summary: counts + active + awaiting_availability + over_limit', () => {",
+                  "        pm.expect(data.summary).to.be.an('object');",
+                  "        pm.expect(data.summary).to.include.all.keys('counts', 'active', 'awaiting_availability', 'over_limit');",
+                  "        pm.expect(data.summary.counts).to.include.all.keys('draft', 'pending_review', 'published', 'rejected', 'hidden', 'archived');",
+                  "        pm.expect(data.summary.awaiting_availability).to.be.a('number');",
+                  "        pm.expect(data.summary.over_limit).to.be.a('number');",
+                  "    });",
                   "}"
                 ]
               }
@@ -6747,7 +7052,7 @@
                 }
               ]
             },
-            "description": "الشاشة: عقاراتي. كل عنصر فيه display_status و cover_image_url و last_review و availability_question.days_left. summary.counts لكل تبويب و summary.active {used, limit}."
+            "description": "الشاشة: عقاراتي. كل عنصر فيه display_status و cover_image_url و last_review و availability_question.days_left و hidden.reasons. summary.counts لكل تبويب، و summary.active {used, limit}، و summary.awaiting_availability (شارة «الإتاحة والتمييز»: إعلانات غير مؤرشفة عليها سؤال «هل ما زال متاحاً؟» لم يُجب عنه)، و summary.over_limit (عقارات مكتب مخفية بالسبب over_limit تنتظر مكاناً ضمن الباقة). كلها تتأثر بـ publisher_type؛ أرسل publisher_type=office لحساب المكتب."
           }
         },
         {
@@ -6885,6 +7190,151 @@
           }
         },
         {
+          "id": "e23369bc-c7a6-51f1-b2c5-72a3fc404933",
+          "name": "إخفاء عقار مكتب لإفساح مكان",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"my_listing_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200,409];",
+                  "pm.test('الحالة المتوقعة: 200 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    if (pm.response.code === 409) {",
+                  "        pm.test('error.code = INVALID_LISTING_TRANSITION', () => pm.expect(pick(() => payload.error.code)).to.eql('INVALID_LISTING_TRANSITION'));",
+                  "        console.warn('409 ' + pick(() => payload.error.code) + ': ' + pick(() => payload.error.message));",
+                  "    } else {",
+                  "        pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "        const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "        const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "        pm.test('hidden.reasons تشمل over_limit', () => pm.expect(pick(() => data.listing.hidden.reasons) || []).to.include('over_limit'));",
+                  "        pm.test('is_public = false', () => pm.expect(pick(() => data.listing.is_public)).to.eql(false));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/listings/{{my_listing_id}}/hide",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "listings",
+                "{{my_listing_id}}",
+                "hide"
+              ]
+            },
+            "description": "الشاشة: عقاراتي (حساب المكتب)، تجاوز حد الباقة. يخفي عقار مكتب منشوراً أو قيد المراجعة ليحرّر مكاناً ضمن حد الباقة، ويضيف over_limit إلى hidden.reasons. لا يُحذف شيء، والتمييز الجاري لا يتوقف. بلا body.\n\n409 INVALID_LISTING_TRANSITION إن كان مخفياً بهذا السبب من قبل، أو مؤرشفاً، أو عقار مالك، أو مسودة أو مرفوضاً. 404 إن لم يكن عقارك. يحتاج my_listing_id لعقار مكتب (publisher_type=office)."
+          }
+        },
+        {
+          "id": "2e02087f-daf3-58f7-bdb3-f80c344a49c9",
+          "name": "إظهار عقار أخفاه حد الباقة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"my_listing_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200,409];",
+                  "pm.test('الحالة المتوقعة: 200 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    if (pm.response.code === 409) {",
+                  "        pm.test('error.code معروف', () => pm.expect(pick(() => payload.error.code)).to.be.oneOf(['LISTING_LIMIT_REACHED', 'INVALID_LISTING_TRANSITION', 'OFFICE_NOT_ENTITLED']));",
+                  "        console.warn('409 ' + pick(() => payload.error.code) + ': ' + pick(() => payload.error.message));",
+                  "    } else {",
+                  "        pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "        const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "        const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "        pm.test('over_limit أُزيل من hidden.reasons', () => pm.expect(pick(() => data.listing.hidden.reasons) || []).not.to.include('over_limit'));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/listings/{{my_listing_id}}/show",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "listings",
+                "{{my_listing_id}}",
+                "show"
+              ]
+            },
+            "description": "الشاشة: عقاراتي (حساب المكتب). يزيل over_limit إن كان في الباقة مكان. شغّله بعد «إخفاء عقار مكتب لإفساح مكان» على العقار نفسه. قد يبقى مخفياً إن كان له سبب آخر: راجع is_public. بلا body.\n\n409 LISTING_LIMIT_REACHED (details.limit) عند امتلاء الباقة، 409 INVALID_LISTING_TRANSITION إن لم يكن over_limit ضمن الأسباب أو كان مؤرشفاً، 409 OFFICE_NOT_ENTITLED بلا اشتراك ساري. 404 إن لم يكن عقارك."
+          }
+        },
+        {
           "id": "aea42deb-0d0b-588f-a6a3-7a79de5a4b41",
           "name": "أرشفة العقار (بيع/تأجير)",
           "event": [
@@ -6966,7 +7416,7 @@
     {
       "id": "77bcca6d-3714-5a0d-9c52-e21d73b03521",
       "name": "17 الإتاحة والتمييز",
-      "description": "تأكيد إتاحة العقار المنشور، وتمييز عقارات المكتب من رصيد الباقة (Bearer). التمييز لعقار مكتب منشور فقط؛ أنشئ العقار في 16 بـ publisher_type=office لتجربته. التمييز المدفوع في المجلد 23.",
+      "description": "تأكيد إتاحة العقار المنشور، وتمييز عقارات المكتب من رصيد الباقة (Bearer). رقم شارة هذه الشاشة هو summary.awaiting_availability من «عقاراتي» (المجلد 16) مع publisher_type=office. التمييز لعقار مكتب منشور فقط؛ أنشئ العقار في 16 بـ publisher_type=office لتجربته. التمييز المدفوع في المجلد 23.",
       "item": [
         {
           "id": "d96f52b3-8d2c-5893-b8d5-33a1a37addae",
@@ -7033,7 +7483,7 @@
                 "availability"
               ]
             },
-            "description": "الشاشة: الإتاحة والتمييز/إشعار السؤال. response: available (يجدد دورة الإتاحة، حتى بدون سؤال مفتوح لعقار منشور) أو sold أو rented (يؤرشف).\n\n409 NO_AVAILABILITY_QUESTION إن لم يكن هناك ما يُجاب.",
+            "description": "الشاشة: الإتاحة والتمييز/إشعار السؤال. response: available (يجدد دورة الإتاحة، حتى بدون سؤال مفتوح لعقار منشور) أو sold أو rented (يؤرشف).\n\n409 INVALID_LISTING_TRANSITION لعقار غير منشور أو مؤرشف.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"response\": \"available\"\n}",
@@ -7295,6 +7745,7 @@
                   "    if (chosen) {",
                   "        save('package_version_id', chosen.id);",
                   "    }",
+                  "    pm.test('package_code في كل باقة', () => items.forEach((item) => pm.expect(item).to.have.property('package_code')));",
                   "}"
                 ]
               }
@@ -7326,7 +7777,7 @@
                 "packages"
               ]
             },
-            "description": "الشاشة: الباقات. النسخ المنشورة مرتبة بالسعر مع tagline و price_per_listing و trial_available و is_current (باقة مكتبك الحالية)."
+            "description": "الشاشة: الباقات. النسخ المنشورة مرتبة بالسعر مع package_code (رمز الباقة الثابت مثل basic أو professional أو elite، لتنسيق البطاقة فقط) و tagline و price_per_listing و trial_available و is_current (باقة مكتبك الحالية)."
           }
         },
         {
@@ -7361,6 +7812,10 @@
                   "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
                   "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
                   "    save('subscription_id', pick(() => data.subscription.id));",
+                  "    pm.test('data.next_subscription', () => pm.expect(data).to.have.property('next_subscription'));",
+                  "    if (data.subscription) {",
+                  "        pm.test('subscription.package_code', () => pm.expect(data.subscription).to.have.property('package_code'));",
+                  "    }",
                   "}"
                 ]
               }
@@ -7392,7 +7847,7 @@
                 "me"
               ]
             },
-            "description": "subscription قد تكون null. فيها package_id و price و duration_days و days_remaining و period_progress و scheduled_change والعدادات."
+            "description": "subscription = الاشتراك الساري الآن حتى لو دُفع تجديد لم يبدأ، وإلا المجدول (تجربة قبل الإطلاق)، وإلا الأحدث، أو null. next_subscription = اشتراك مجدول يبدأ بعد الحالي (التجديد المدفوع)، أو null، ويكون null دائماً إن لم يوجد اشتراك ساري؛ days_remaining فيه محسوب حتى نهاية الفترة التالية. كلاهما فيه package_id و package_code (رمز الباقة الثابت لتنسيق البطاقة) و price و duration_days و days_remaining و period_progress و scheduled_change والعدادات."
           }
         },
         {
@@ -7503,6 +7958,7 @@
                   "    const payload = pick(() => pm.response.json()) || {};",
                   "    const data = payload.data || {};",
                   "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('items', () => pm.expect(data.items).to.be.an('array'));",
                   "}"
                 ]
               }
@@ -7534,7 +7990,7 @@
                 "discounts"
               ]
             },
-            "description": "الخصومات السارية وغير المستنفدة الموجهة لمكتبك، الأقرب انتهاءً أولاً."
+            "description": "الخصومات الخاصة الموجّهة لمكتبك (لصاحب المكتب فقط، وغيره يحصل على 404)، والأقرب انتهاءً أولاً. تشمل عرضاً لم يبدأ بعد بقيمة is_redeemable = false. هذا مصدر تفاصيل إشعار subscription.special_discount_offered: ابحث عن id = data.special_discount_id. لا يوجد مسار لاستخدام الخصم، فهو يُطبَّق تلقائياً في تسعير تغيير الباقة (new و renewal فقط) وفي دفع الاشتراك على نسخة الباقة نفسها."
           }
         },
         {
@@ -7571,6 +8027,7 @@
                       "    const payload = pick(() => pm.response.json()) || {};",
                       "    const data = payload.data || {};",
                       "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('quote.discount', () => pm.expect(data.quote).to.have.property('discount'));",
                       "}"
                     ]
                   }
@@ -7609,7 +8066,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquote.kind: new|renewal|upgrade|downgrade مع remaining_days و amount و gateway_amount (SYP للعرض) و payment_required. 422 PACKAGE_CURRENCY_MISMATCH أو PACKAGE_VERSION_NOT_PUBLISHED."
+                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquote.kind: new|renewal|upgrade|downgrade مع remaining_days و amount و discount و gateway_amount (SYP للعرض) و payment_required. discount = الخصم الخاص للمكتب على نفس نسخة الباقة {special_discount_id, discount_type, percentage, amount: {amount, currency}, valid_until}، يُطرح من amount في new و renewal فقط؛ وهو null في upgrade و downgrade أو عند عدم وجود عرض صالح. amount و gateway_amount بعد الخصم، وهما ما يطلبه دفع الاشتراك (§23.2). باقة النزول المعلّق تعطي renewal قابلاً للدفع يسري عند نهاية الفترة. 422 PACKAGE_CURRENCY_MISMATCH أو PACKAGE_VERSION_NOT_PUBLISHED."
               }
             },
             {
@@ -8648,7 +9105,7 @@
                 "continuation"
               ]
             },
-            "description": "still_searching: true يبقي الطلب مفتوحاً. 409 NO_PENDING_CONTINUATION_QUESTION إن لم يوجد سؤال معلّق.",
+            "description": "الرد على سؤال «ما زلت تبحث؟» من البانر أو من زرّي الإشعار request.continuation_question: الزر yes يرسل still_searching: true فيبقى الطلب مفتوحاً، والزر no يرسل still_searching: false فيُغلق الطلب بسبب no_longer_searching (لذلك يرسل هذا الطلب true حتى لا يُغلق طلب الاختبار). الرد لا يعلّم الإشعار كمقروء. 409 NO_PENDING_CONTINUATION_QUESTION إن لم يوجد سؤال معلّق.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"still_searching\": true\n}",
@@ -9189,7 +9646,7 @@
     {
       "id": "9fc507c3-fa6f-5ce9-bcf1-c0de82b6426a",
       "name": "21 الإشعارات",
-      "description": "صندوق الإشعارات والتفضيلات وتسجيل توكن Push (Bearer). data.screen يحدد شاشة الانتقال و actions[] أزرار الإشعار (مثل سؤال الإتاحة).\n\nالإرسال الفعلي لـ Push يعتمد على إعداد مزوّد FCM على الخادم؛ التسجيل يعمل دونه.",
+      "description": "صندوق الإشعارات والتفضيلات وتسجيل توكن Push (Bearer). data.screen يحدد شاشة الانتقال، و actions[] أزرار الإشعار: سؤال الإتاحة (available / sold / rented) وسؤال «ما زلت تبحث؟» (yes / no). العنوان والنص يأتيان جاهزين من الخادم بصياغة شاشة الإشعارات.\n\nالإرسال الفعلي لـ Push يعتمد على إعداد مزوّد FCM على الخادم؛ التسجيل يعمل دونه. رسالة Push تحمل في data: notification_id و type و category، و actions فقط عندما يكون للإشعار أزرار.",
       "item": [
         {
           "id": "e52c42e9-377c-5af0-83e4-96006ba15923",
@@ -9277,7 +9734,7 @@
                 }
               ]
             },
-            "description": "الشاشة: الإشعارات. items مع unread_count و pagination."
+            "description": "الشاشة: الإشعارات. items مع unread_count و pagination. title و body جاهزان بصياغة التصميم (مثل «وصلك عرضان جديدان على طلبك»). actions غير فارغة فقط في listing.availability_question و request.continuation_question، وفارغة [] لباقي الأنواع."
           }
         },
         {
@@ -12604,7 +13061,7 @@
                 "subscription-checkout"
               ]
             },
-            "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+            "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية بنفس حساب «تسعير تغيير الباقة» (§18.5). الخصم الخاص يُطبَّق تلقائياً على الجديد والتجديد فقط. باقة النزول المعلّق تُدفع كتجديد (subscription_renewal). لا يحتاج بوابة INSIDE_FEATURE_SUBSCRIPTION_CHANGES. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE (نزول غير معلّق)، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"method\": \"{{payment_method}}\"\n}",
@@ -12648,7 +13105,7 @@
                     "subscription-checkout"
                   ]
                 },
-                "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+                "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية بنفس حساب «تسعير تغيير الباقة» (§18.5). الخصم الخاص يُطبَّق تلقائياً على الجديد والتجديد فقط. باقة النزول المعلّق تُدفع كتجديد (subscription_renewal). لا يحتاج بوابة INSIDE_FEATURE_SUBSCRIPTION_CHANGES. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE (نزول غير معلّق)، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"method\": \"{{payment_method}}\"\n}",

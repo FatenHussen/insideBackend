@@ -254,6 +254,10 @@ class StaffOrganizationAdministrationTest extends TestCase
             'document_type' => 'commercial_registration',
             'document' => UploadedFile::fake()->create('registration.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertCreated();
+        $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [
+            'document_type' => 'owner_identity',
+            'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated();
         $this->postJson('/api/v1/mobile/organizations/'.$organization->id.'/submit-verification')->assertAccepted();
 
         return [$owner, $organization->id];
