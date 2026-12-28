@@ -161,6 +161,11 @@ class TrialAndEntitlementTest extends TestCase
         $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $trialVersionId])
             ->assertStatus(409)->assertJsonPath('error.code', 'ORGANIZATION_NOT_VERIFIED');
 
+        // A suspended office hears about its suspension, not its verification.
+        $organization->forceFill(['verification_status' => 'verified', 'account_status' => 'suspended'])->save();
+        $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $trialVersionId])
+            ->assertForbidden()->assertJsonPath('error.code', 'ORGANIZATION_SUSPENDED');
+
         $this->assertDatabaseCount('subscriptions', 0);
     }
 

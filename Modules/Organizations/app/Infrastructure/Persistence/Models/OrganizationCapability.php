@@ -28,6 +28,19 @@ final class OrganizationCapability extends Model
     /** Capability types verified through the D3 capability flow (FR-INV-01). */
     public const VERIFIABLE_TYPES = [self::TYPE_DEVELOPER, self::TYPE_INVESTMENT_COMPANY];
 
+    /** Every type an organization may be registered as. */
+    public const TYPES = [self::TYPE_OFFICE, self::TYPE_DEVELOPER, self::TYPE_INVESTMENT_COMPANY];
+
+    /**
+     * The customer profile's account type for each capability, in the
+     * vocabulary of `requested_account_types`.
+     */
+    public const ACCOUNT_TYPES = [
+        self::TYPE_OFFICE => 'office',
+        self::TYPE_DEVELOPER => 'developer',
+        self::TYPE_INVESTMENT_COMPANY => 'investment_company',
+    ];
+
     /** Requested; evidence is being collected. */
     public const STATUS_INACTIVE = 'inactive';
 

@@ -36,7 +36,28 @@ final class AppScreenController extends Controller
                 $screen->key => (new PublicAppScreenResource($screen))->resolve($request),
             ]);
 
-        return ApiResponse::success($request, ['screens' => $screens]);
+        return ApiResponse::success($request, ['screens' => $screens, 'support' => $this->support()]);
+    }
+
+    /**
+     * The INSIDE support numbers for the help entry shown before sign-in.
+     * Unset or blank numbers stay null and are never invented.
+     *
+     * @return array{phone: string|null, whatsapp: string|null, whatsapp_url: string|null}
+     */
+    private function support(): array
+    {
+        $phone = config('inside.contact.phone');
+        $whatsapp = config('inside.contact.whatsapp');
+        $phone = is_string($phone) && trim($phone) !== '' ? trim($phone) : null;
+        $whatsapp = is_string($whatsapp) && trim($whatsapp) !== '' ? trim($whatsapp) : null;
+        $digits = $whatsapp === null ? '' : (string) preg_replace('/\D+/', '', $whatsapp);
+
+        return [
+            'phone' => $phone,
+            'whatsapp' => $whatsapp,
+            'whatsapp_url' => $digits === '' ? null : 'https://wa.me/'.$digits,
+        ];
     }
 
     public function publicImage(string $screen): StreamedResponse

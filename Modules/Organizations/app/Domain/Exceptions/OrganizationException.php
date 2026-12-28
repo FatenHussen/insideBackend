@@ -35,13 +35,30 @@ final class OrganizationException extends RuntimeException implements BusinessRu
         return $this->details;
     }
 
-    /**
-     * Onboarding may skip the commercial registration number, but reviewers
-     * verify an office against it, so it must be on the profile first.
-     */
-    public static function registrationNumberRequired(): self
+    public static function documentTypeUnknown(): self
     {
-        return new self('ORGANIZATION_REGISTRATION_NUMBER_REQUIRED', 'Add the commercial registration number before submitting the office for verification.', 422, ['field' => 'commercial_registration_number']);
+        return new self('ORGANIZATION_DOCUMENT_TYPE_UNKNOWN', 'This document is not on the office document list.', 422);
+    }
+
+    /** @param list<string> $missing */
+    public static function documentsMissing(array $missing): self
+    {
+        return new self('ORGANIZATION_DOCUMENTS_MISSING', 'Upload every required document before submitting.', 422, ['missing' => $missing]);
+    }
+
+    /**
+     * A developer or investment company is reviewed through its capability,
+     * not through office verification. While the investments gate is closed
+     * that review is not open yet.
+     *
+     * @param  list<string>  $capabilities
+     */
+    public static function notAnOffice(array $capabilities, bool $capabilityReviewOpen): self
+    {
+        return new self('ORGANIZATION_NOT_AN_OFFICE', 'This organization is not registered as a real estate office.', 409, [
+            'capabilities' => $capabilities,
+            'capability_review_open' => $capabilityReviewOpen,
+        ]);
     }
 
     /** A customer owns at most one office. */

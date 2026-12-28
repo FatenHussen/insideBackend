@@ -145,7 +145,8 @@ class StaffOrganizationAdministrationTest extends TestCase
         $draft = Organization::query()->where('owner_user_id', $suspendedDraft->id)->firstOrFail();
         $draft->forceFill(['account_status' => 'suspended'])->save();
         Sanctum::actingAs($suspendedDraft, ['customer']);
-        $this->patchJson('/api/v1/mobile/organizations/'.$draft->id, ['description' => 'Changed'])->assertForbidden();
+        $this->patchJson('/api/v1/mobile/organizations/'.$draft->id, ['description' => 'Changed'])->assertForbidden()
+            ->assertJsonPath('error.code', 'ORGANIZATION_SUSPENDED');
 
         $this->signInAs('admin');
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Issue resolved'])
