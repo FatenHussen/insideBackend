@@ -6,8 +6,11 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
+use Modules\Investments\Application\Services\InvestmentViewCounter;
+use Modules\Investments\Infrastructure\Persistence\Models\InvestmentView;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
@@ -23,7 +26,8 @@ use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapabili
  *   timeline, the disclaimer in force, and the developer organization's public
  *   contact and WhatsApp numbers; never a personal phone or identity
  *   (FR-INV-02 AC-5).
- * - `publisher` and `staff`: also the review state and every progress update.
+ * - `publisher` and `staff`: also the review state, every progress update
+ *   and the number of public detail views («860 مشاهدة»).
  *
  * Every audience also gets the card and header figures the app shows without
  * deriving them itself: the cover image, the starting price, unit counts, the
@@ -66,12 +70,30 @@ final class ProjectResource extends JsonResource
             ->where('status', OrganizationCapability::STATUS_ACTIVE)->exists();
     }
 
+    /**
+     * A stored region with its governorate, for the «المزة، دمشق» line: the
+     * governorate is the region's parent, or the region itself when the item
+     * was filed under a governorate directly.
+     *
+     * @return array{region: array{id: string, name: array{ar: string, en: string}}|null, governorate: array{id: string, name: array{ar: string, en: string}}|null}
+     */
+    public static function regionWithGovernorate(?string $regionId): array
+    {
+        $region = $regionId === null ? null : Region::query()->find($regionId);
+        if (! $region instanceof Region) {
+            return ['region' => null, 'governorate' => null];
+        }
+        $governorate = $region->parent_id !== null ? Region::query()->find($region->parent_id) : ($region->kind === 'governorate' ? $region : null);
+
+        return ['region' => self::regionName($region), 'governorate' => $governorate instanceof Region ? self::regionName($governorate) : null];
+    }
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Project $project */
         $project = $this->resource;
-        $region = Region::query()->find($project->region_id);
+        $location = self::regionWithGovernorate($project->region_id);
         $neighborhood = $project->neighborhood_id === null ? null : Neighborhood::query()->find($project->neighborhood_id);
         $media = $project->media()->get();
         $units = $project->units()->get();
@@ -82,12 +104,16 @@ final class ProjectResource extends JsonResource
             ->where('status', ProgressUpdate::STATUS_APPROVED)->orderBy('decided_at')->orderBy('id')->get()->all();
         $latestApproval = $approvedUpdates === [] ? null : $approvedUpdates[count($approvedUpdates) - 1]->decided_at;
 
+        $propertyTypes = $this->propertyTypes($units);
+
         $payload = [
             'id' => $project->id,
+            'reference' => $project->reference,
             'name' => $project->name,
             'description' => $project->description,
             'location' => [
-                'region' => $region === null ? null : ['id' => $region->id, 'name' => ['ar' => $region->name_ar, 'en' => $region->name_en]],
+                'region' => $location['region'],
+                'governorate' => $location['governorate'],
                 'neighborhood' => $neighborhood === null ? null : ['id' => $neighborhood->id, 'name' => ['ar' => $neighborhood->getAttribute('name_ar'), 'en' => $neighborhood->getAttribute('name_en')]],
                 'address_line' => $project->address_line,
             ],
@@ -101,12 +127,15 @@ final class ProjectResource extends JsonResource
             'units' => $units->map(fn (ProjectUnit $unit): array => [
                 'id' => $unit->id,
                 'unit_code' => $unit->unit_code,
+                'property_type' => $unit->property_type_id === null ? null : ($propertyTypes[$unit->property_type_id] ?? null),
                 'details' => $unit->details,
                 'rooms' => $unit->rooms,
                 'area_sqm' => $unit->area_sqm,
                 'price' => ['amount' => $unit->price_amount, 'currency' => $unit->price_currency],
                 'availability' => $unit->availability ?? ProjectUnit::AVAILABILITY_AVAILABLE,
             ])->values()->all(),
+            /** «شقق ومكاتب»: the distinct property types of the units, in unit order. */
+            'unit_property_types' => array_values($propertyTypes),
             'units_count' => $units->count(),
             'available_units_count' => $units->filter(fn (ProjectUnit $unit): bool => ($unit->availability ?? ProjectUnit::AVAILABILITY_AVAILABLE) === ProjectUnit::AVAILABILITY_AVAILABLE)->count(),
             'price_ranges' => $priceRanges->map(fn (ProjectPriceRange $range): array => [
@@ -139,6 +168,7 @@ final class ProjectResource extends JsonResource
             'submission_version' => $project->submission_version,
             'last_decision_reason' => $project->last_decision_reason,
             'submitted_at' => $project->submitted_at?->toISOString(),
+            'views_count' => app(InvestmentViewCounter::class)->countFor(InvestmentView::SUBJECT_PROJECT, $project->id),
             /**
              * Newest first. submitted_at has one-second precision, so two
              * updates in the same second tie; ids are time-ordered UUIDv7, so
@@ -147,6 +177,34 @@ final class ProjectResource extends JsonResource
             'progress_updates' => $this->updates($project, ProgressUpdate::query()->where('project_id', $project->id)
                 ->orderByDesc('submitted_at')->orderByDesc('id')->get()->all()),
         ];
+    }
+
+    /** @return array{id: string, name: array{ar: string, en: string}} */
+    private static function regionName(Region $region): array
+    {
+        return ['id' => $region->id, 'name' => ['ar' => $region->name_ar, 'en' => $region->name_en]];
+    }
+
+    /**
+     * @param  Collection<int, ProjectUnit>  $units
+     * @return array<string, array{id: string, code: string, name: array{ar: string, en: string}}>
+     */
+    private function propertyTypes(Collection $units): array
+    {
+        $ids = $units->pluck('property_type_id')->filter()->unique()->values()->all();
+        if ($ids === []) {
+            return [];
+        }
+        $types = PropertyType::query()->whereIn('id', $ids)->get()->keyBy('id');
+        $ordered = [];
+        foreach ($ids as $id) {
+            $type = $types->get($id);
+            if ($type instanceof PropertyType) {
+                $ordered[$type->id] = ['id' => $type->id, 'code' => $type->code, 'name' => ['ar' => $type->name_ar, 'en' => $type->name_en]];
+            }
+        }
+
+        return $ordered;
     }
 
     /**

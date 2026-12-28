@@ -23,6 +23,8 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingRevision;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
+use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
 
 /**
  * Publisher-side listing workflow (FR-LST-01/03/05/07/08, UC-17/18/23).
@@ -300,11 +302,11 @@ final class ListingPublishing
      * missing title is generated from the catalog choices first
      * ({@see ListingTitleGenerator}).
      */
-    public function submit(Listing $listing, User $user, ?string $acceptedTermsVersionId, ?string $ip, ?string $userAgent): ListingRevision
+    public function submit(Listing $listing, User $user, ?string $acceptedTermsVersionId, ?string $ip, ?string $userAgent, bool $featureOnApproval = false): ListingRevision
     {
         $now = CarbonImmutable::now();
 
-        $revision = DB::transaction(function () use ($listing, $user, $acceptedTermsVersionId, $ip, $userAgent, $now): ListingRevision {
+        $revision = DB::transaction(function () use ($listing, $user, $acceptedTermsVersionId, $ip, $userAgent, $featureOnApproval, $now): ListingRevision {
             if ($listing->publisher_type === Listing::PUBLISHER_OFFICE) {
                 $organization = $this->lockOffice($user);
                 if ($organization->id !== $listing->organization_id) {
@@ -339,6 +341,10 @@ final class ListingPublishing
                 }
             }
 
+            if ($featureOnApproval) {
+                $this->assertFeaturingCredit($locked, $now);
+            }
+
             $consentId = null;
             if ($locked->publisher_type === Listing::PUBLISHER_OWNER) {
                 $current = $this->terms->currentPublished();
@@ -351,7 +357,10 @@ final class ListingPublishing
                 $consentId = $this->terms->recordConsent($current, $user->id, $ip, $userAgent, $now)->id;
             }
 
-            $draft->forceFill(['status' => ListingRevision::STATUS_SUBMITTED, 'submitted_at' => $now, 'brokerage_consent_id' => $consentId])->save();
+            $draft->forceFill([
+                'status' => ListingRevision::STATUS_SUBMITTED, 'submitted_at' => $now, 'brokerage_consent_id' => $consentId,
+                'feature_on_approval' => $featureOnApproval,
+            ])->save();
 
             $updates = ['pending_revision_id' => $draft->id];
             if ($locked->status !== Listing::STATUS_PUBLISHED) {
@@ -524,6 +533,27 @@ final class ListingPublishing
      * the generated one written into its payload, exactly as if typed. A
      * title the publisher supplied is always kept.
      */
+    /**
+     * «ميّز الإعلان بعد القبول» (Figma 1:14072) is offered only to an office
+     * listing that is not featured yet, while the package still has credit.
+     * The credit is spent at approval, not at submit.
+     *
+     * @throws ListingException|SubscriptionException
+     */
+    private function assertFeaturingCredit(Listing $listing, CarbonImmutable $now): void
+    {
+        if (! $listing->isOfficeListing()) {
+            throw ListingException::notFeaturable();
+        }
+        if ($listing->featured_until !== null && $listing->featured_until->greaterThan($now)) {
+            throw ListingException::alreadyFeatured();
+        }
+        $subscription = $this->subscriptions->entitledSubscriptionFor((string) $listing->organization_id, $now);
+        if (! $subscription instanceof Subscription || $subscription->remainingUnits(Subscription::FEATURE_FEATURED_LISTING) < 1) {
+            throw SubscriptionException::allowanceExhausted();
+        }
+    }
+
     private function fillMissingTitle(ListingRevision $draft): void
     {
         /** @var Payload $payload */

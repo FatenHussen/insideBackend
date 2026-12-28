@@ -96,8 +96,9 @@ class ProjectPresentationTest extends TestCase
             ->assertJsonPath('data.project.publisher.verified', true)
             ->assertJsonPath('data.project.publisher.whatsapp', null);
 
+        // A suspended developer's project is hidden altogether (see PublisherSuspensionTest).
         $organization->forceFill(['account_status' => 'suspended'])->save();
-        $this->getJson('/api/v1/public/investments/projects/'.$id)->assertOk()->assertJsonPath('data.project.publisher.verified', false);
+        $this->getJson('/api/v1/public/investments/projects/'.$id)->assertNotFound();
         $organization->forceFill(['account_status' => 'active'])->save();
 
         OrganizationCapability::query()->where('organization_id', $organization->id)->update(['status' => OrganizationCapability::STATUS_INACTIVE]);

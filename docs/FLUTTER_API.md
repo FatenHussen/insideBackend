@@ -2489,6 +2489,7 @@ await dio.post('/mobile/profile', data: form);
 | `verification_status` | string | دائماً `verified` في المسارات العامة |
 | `account_status` | string | دائماً `active` في المسارات العامة |
 | `verified_badge_eligible` | bool | شارة التوثيق. **نفس معنى `verified_badge`** لكن باسم مختلف في هذا الكائن |
+| `active_capabilities` | string[] | أنواع القدرات المفعّلة للجهة، مثل `["property_developer"]` أو `[]` لمكتب عادي (§14.0) |
 | `region` | object\|null | `{id, name_ar, name_en, governorate}` كما في البطاقة |
 | `share_url` | string | **في §12.2 فقط**: `{INSIDE_SHARE_BASE_URL}/offices/{slug}` |
 
@@ -2597,6 +2598,8 @@ await dio.post('/mobile/profile', data: form);
 `GET /api/v1/public/organizations/{organization}` · **المصادقة:** بدون · **الشاشة:** فتح مكتب من بانر (`link.screen == "organization"`)
 
 يعيد ملف المكتب العام بدون عقاراته وبدون `share_url`. استخدمه للحصول على `slug` ثم افتح §12.2.
+
+يخدم هذا المسار (ومعه `/logo` و`/cover`) أيضاً **المطوّر العقاري وشركة الاستثمار**: حين يكون الحساب نشطاً، وبوابة الاستثمار مفتوحة، وللجهة قدرة `property_developer` أو `investment_company` مفعّلة. استخدمه لرأس «صفحة المطوّر العامة» و«صفحة شركة الاستثمار العامة» (الاسم والشعار والتواصل). يعيد 404 في غير ذلك (جهة موقوفة، أو البوابة مغلقة، أو مكتب غير موثّق).
 
 **المدخلات:** `{organization}` في المسار: UUID المكتب.
 
@@ -2913,6 +2916,7 @@ await dio.post('/mobile/profile', data: form);
 | `verified_at` | string ISO-8601\|null | في عرض المالك |
 | `suspended_at` | string ISO-8601\|null | في عرض المالك، لتاريخ الإيقاف |
 | `suspension_reason` | string\|null | في عرض المالك، لسبب الإيقاف |
+| `active_capabilities` | string[] | في العرض العام وعرض المالك: أنواع القدرات المفعّلة فقط، مثل `["property_developer"]`. منها تعرف إن كانت الجهة مطوّراً أو شركة استثمار. المطوّر والشركة يبقى `verification_status` لهما `draft` دائماً (توثيق المكتب منفصل)، و`verified_badge_eligible = false` |
 | `capabilities` | object[] | في عرض المالك فقط: `[{type, status}]` لكل نوع مسجّل. `type` = `real_estate_office` \| `property_developer` \| `investment_company` (ما سُجّلت به الجهة عند الإنشاء §14.1)، و`status` = `inactive` حتى التفعيل ثم `active` |
 
 نوع الحساب في `capabilities[]`. صف «نوع الحساب» في شاشة «تفعّل حسابك» يُقرأ من `capabilities[].type` التي `status = active` (`real_estate_office` ← «مكتب عقاري»). شارة «مطوّر عقاري» وقسم «أدوات المطوّر» وبطاقة «مشاريعك» في الرئيسية تظهر عند `{type:"property_developer", status:"active"}` مع `account_status = active`، وشارة «شركة استثمار» عند `{type:"investment_company", status:"active"}`. لا تعتمد هنا على `requested_account_types`، فهي اختيار المستخدم وليست نوعاً مفعّلاً.
@@ -3404,6 +3408,7 @@ await dio.post('/mobile/profile', data: form);
 | `last_review` | object\|null | آخر قرار سلبي: `{reason_code, reason_label: {ar, en}\|null, note\|null}`. يُمسح عند الموافقة |
 | `published` | object\|null | المحتوى المعتمد العام كما تعرضه البطاقة: `{title, title_en, price: {amount, currency, period}, property_type: {id, code, name_ar, name_en}, purpose: {id, code, name_ar, name_en}, region: {id, name_ar, name_en}, neighborhood: {id, name_ar, name_en}\|null, area_sqm, rooms, bathrooms, published_at}`. `amount` نص عشري مثل `"85000.0000"`. `period = "monthly"` للإيجار وإلا `null`. يُقرأ من النسخة المعتمدة، لا من تعديل قيد المراجعة |
 | `working_revision` | object\|null | النسخة الجاري العمل عليها، وتكون مسودة (`draft`) أو مرسلة (`submitted`). null إن لم توجد |
+| `rejected_revision` | object\|null | للإرسال الأول المرفوض فقط (لا نسخة معتمدة ولا `working_revision`): `{id, revision_number, status, payload, images: [{id, display_order, url}]}` بنفس شكل `working_revision`، للقراءة فقط. منه تُعرض بطاقة «عقاراتي/مرفوض» (العنوان `payload.title_ar` والسعر `payload.price_amount`). null في كل الحالات الأخرى |
 | `featuring` | object\|null | نافذة التمييز `{starts_at, ends_at, is_active}` (§17). يبقى بعد انتهاء التمييز مع `is_active = false`، والتمييز المجدول له `is_active = false` و`starts_at` في المستقبل |
 | `availability_question` | object\|null | سؤال "هل ما زال متاحاً؟" المفتوح: `{id, asked_at, respond_by, days_left}` (§17) |
 | `availability_due_at` | ISO-8601\|null | موعد السؤال القادم |
@@ -3417,7 +3422,7 @@ await dio.post('/mobile/profile', data: form);
 | `revision_number` | int | رقمها التسلسلي |
 | `status` | string | `draft` (قابلة للتعديل) \| `submitted` (مجمّدة قيد المراجعة) |
 | `wizard_step` | int\|null | آخر خطوة سجّلها التطبيق (1–4). تُستخدم لـ"مسودة · الخطوة 3 من 4" ولإعادة فتح المعالج. null إن لم تُرسل أبداً |
-| `suggested_title` | string\|null | العنوان الذي سيُكتب تلقائياً عند الإرسال إن لم يوجد `title_ar`، مثل `"شقة للبيع في المزة"`. null إن وُجد عنوان أو لم يُختر النوع/الغرض بعد |
+| `suggested_title` | string\|null | العنوان الذي سيُكتب تلقائياً عند الإرسال إن لم يوجد `title_ar`، مثل `"شقة للبيع في المزة"`. null إن وُجد عنوان أو لم يُختر النوع/الغرض بعد. العنوان المولّد تلقائياً يُعاد توليده عند الإرسال إذا تغيّر النوع أو الغرض أو المكان ولم ترسل `title_ar`؛ العنوان الذي يكتبه المستخدم يبقى كما هو |
 | `payload` | object | محتوى المسودة (الجدول التالي). `{}` إن كانت فارغة |
 | `submitted_at` | ISO-8601\|null | وقت الإرسال |
 | `images` | array | `[{id, display_order, url}]` مرتبة، والأولى هي الغلاف. `url` يتطلب Bearer |
@@ -3494,7 +3499,7 @@ await dio.post('/mobile/profile', data: form);
    - **موافقة** ← `status = published` و`published_at` ويبدأ عدّاد الإتاحة (`availability_due_at` = الآن + 30 يوماً افتراضياً)، ويُسجَّل السعر في سجل الأسعار، ويصل إشعار `listing.approved`. إعلان مكتب بلا باقة سارية يُنشر مخفياً بالسبب `subscription`. وإعلان قيد المراجعة مخفي بالسبب `over_limit` يبقى مخفياً بعد الموافقة حتى يُظهره المكتب (§16.15).
    - **رفض** ← `status = rejected`، أو **طلب تعديل** ← `status = changes_requested`. يُملأ `last_review` (الرمز والتسمية العربية/الإنجليزية من قائمة أسباب الإدارة وملاحظة المراجع)، ويصبح `working_revision = null`، ويصل إشعار `listing.rejected` أو `listing.changes_requested`.
 3. **التصحيح بعد الرفض:** أول `PATCH …/draft` أو عملية صور ينشئ مسودة جديدة منسوخة من النسخة المرفوضة مع صورها، ثم `submit` من جديد ← `pending_review`. يبقى `last_review` ظاهراً حتى الموافقة. قبل أول `PATCH` يكون `working_revision = null` فلا شيء تملأ منه المعالج، لذلك عند الضغط على "تعديل وإعادة إرسال" أرسل أولاً `PATCH …/draft` بالجسم `{"wizard_step": 1}`، ثم املأ المعالج من `working_revision` في الاستجابة (المحتوى والصور بمعرّفات جديدة) وافتحه. المسودة المنسوخة يكون `wizard_step` فيها null إن لم ترسله. يبقى الإعلان في تبويب "مرفوض" حتى الإرسال. وينطبق الشيء نفسه على تعديل إعلان منشور (§16.6).
-4. **التعديل بعد النشر:** أول `PATCH …/draft` أو عملية صور على إعلان منشور ينشئ مسودة من آخر نسخة، والمحتوى العام لا يتغير. بعد `submit` يبقى `display_status = published` ويصبح `has_pending_revision = true`. عند الموافقة يُستبدل المحتوى العام (ويُسجَّل تغيّر السعر)، وعند الرفض يبقى المحتوى القديم ظاهراً و`status = published` مع تعبئة `last_review`.
+4. **التعديل بعد النشر:** أول `PATCH …/draft` أو عملية صور على إعلان منشور ينشئ مسودة من **النسخة المعتمدة** (حتى لو رُفض تعديل سابق)، والمحتوى العام لا يتغير. بعد `submit` يبقى `display_status = published` ويصبح `has_pending_revision = true`. عند الموافقة يُستبدل المحتوى العام (ويُسجَّل تغيّر السعر)، وعند الرفض يبقى المحتوى القديم ظاهراً و`status = published` مع تعبئة `last_review`.
 
 ⚠️ عند إنشاء مسودة من نسخة سابقة تُنسخ الصور **بمعرّفات جديدة**. بعد أول تعديل على إعلان منشور أو مرفوض، أعد قراءة `working_revision.images` ولا تستخدم معرّفات الصور القديمة في الحذف أو الترتيب.
 
@@ -3752,9 +3757,24 @@ await dio.post('/mobile/profile', data: form);
 - "الحي" في 08-2 يظهر كحقل نصي، لكن الخادم يقبل معرّف حي من الكتالوج فقط. اعرضه كقائمة اختيار (أحياء المنطقة، §8). أي نص حر يذهب إلى `address_line`.
 - أرسل الطلب كـ JSON (لا form-data) حتى تبقى الأنواع صحيحة، خاصة القيم المنطقية في `attributes`.
 - التصميم 08-2 يعرض خاصيتي `specification` فقط (الإكساء والوضع القانوني)، لكن نموذج الخصائص (§8.6) يعيد 11 خاصية للأنواع السكنية و8 للتجارية. اعرض خصائص `specification` كقوائم في شبكة التفاصيل، واجمع خصائص `feature` و`facility` في قسم "المزايا والمرافق" تحت الوصف (شرائح للقيم المنطقية وحقل رقمي لـ`ac_units`). لا تُسقطها، فهي تظهر في صفحة العقار (03). وإن أرادت الإدارة إخفاءها من المعالج فبإلغاء ربطها بالنوع من الكتالوج.
-- شاشة «تعديل إعلان منشور»: `published` لا يحمل الوصف ولا الفرش ولا الخصائص ولا الصور. عند فتح الشاشة، إن كان `working_revision = null`، أرسل `PATCH …/draft` بجسم `{}` فينشئ الخادم مسودة منسوخة من آخر نسخة (المعتمدة، أو آخر تعديل رُفض إن كان `last_review` غير null)، ثم املأ الحقول من `working_revision.payload` والصور من `working_revision.images`. إن كان `working_revision.status = draft` مسبقاً فهي مسودة سابقة لم تُرسل وتعود كما تُركت. لا تفتح الشاشة إن كان `has_pending_revision = true` (يعود `409 REVISION_ALREADY_PENDING`).
+- شاشة «تعديل إعلان منشور»: `published` لا يحمل الوصف ولا الفرش ولا الخصائص ولا الصور. عند فتح الشاشة، إن كان `working_revision = null`، أرسل `PATCH …/draft` بجسم `{}` فينشئ الخادم مسودة منسوخة من النسخة المعتمدة دائماً (حتى بعد رفض تعديل سابق)، ثم املأ الحقول من `working_revision.payload` والصور من `working_revision.images`. إن كان `working_revision.status = draft` مسبقاً فهي مسودة سابقة لم تُرسل وتعود كما تُركت. لا تفتح الشاشة إن كان `has_pending_revision = true` (يعود `409 REVISION_ALREADY_PENDING`).
 - «السعر السابق» في شاشة التعديل = `published.price` (المعتمد الآن). شارة «معدّل» تظهر إن اختلف `working_revision.payload.price_amount` أو `price_currency` عنه. حوّل المبلغين إلى رقم قبل المقارنة، فـ`published.price.amount` نص مثل `"120000.0000"`.
-- «إلغاء» في شاشة التعديل لا يحذف المسودة من الخادم (لا يوجد مسار لذلك). بعد طلب الفتح `PATCH {}` (لا يغيّر المحتوى) لا ترسل أي تغيير حقول ولا عمليات صور (رفع/حذف/ترتيب) قبل «إرسال التعديل للمراجعة»: احفظها محلياً ثم أرسلها بالتتابع (`PATCH` ثم الصور ثم `submit`)، فيكفي «إلغاء» أن يرمي الحالة المحلية. ما أُرسل قبل ذلك يبقى في المسودة ويعود عند فتح التعديل مرة أخرى.
+- «إلغاء» في شاشة التعديل: استدعِ `DELETE /api/v1/mobile/listings/{listing}/draft` (§16.6.1) فتُحذف مسودة التعديل وصورها الجديدة ويبقى المحتوى المعتمد كما هو.
+
+### 16.6.1 إلغاء مسودة تعديل
+
+`DELETE /api/v1/mobile/listings/{listing}/draft` · **المصادقة:** Bearer مطلوب · **الشاشة:** «تعديل إعلان منشور» ← «إلغاء»
+
+يحذف المسودة غير المرسلة (حقولها وصورها المضافة) ويعيد الإعلان كما هو. لا مدخلات.
+
+**الاستجابة `200`:** `{ "listing": { … } }` مع `working_revision = null`.
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | لا توجد مسودة غير مرسلة لهذا الإعلان |
+| `INVALID_LISTING_TRANSITION` | 409 | المسودة هي النسخة الوحيدة للإعلان (إعلان جديد لم يُعتمد بعد): لا تُحذف بهذا المسار |
 
 ### 16.7 رفع صورة (الخطوة 3)
 
@@ -3888,7 +3908,7 @@ await dio.post('/mobile/profile', data: form);
 
 `POST /api/v1/mobile/listings/{listing}/archive` · **المصادقة:** Bearer مطلوب · **الشاشة:** عقاراتي ← "بيع" / "أُجّر"
 
-يعلّم الإعلان مباعاً أو مؤجراً وينقله للأرشيف، فيخرج من البحث والمطابقة ويبقى ظاهراً لصاحبه. ينهي التمييز الجاري دون إعادة الرصيد، ويغلق أي سؤال إتاحة مفتوح. لا توجد واجهة لإلغاء الأرشفة. نفس النتيجة تحصل من `availability` بالقيمة `sold`/`rented` (§17.1).
+يعلّم الإعلان مباعاً أو مؤجراً وينقله للأرشيف، فيخرج من البحث والمطابقة ويبقى ظاهراً لصاحبه. ينهي التمييز الجاري دون إعادة الرصيد، ويغلق أي سؤال إتاحة مفتوح، ويُسقط أي تعديل قيد المراجعة أو مسودة تعديل (يصبح `has_pending_revision = false` و`working_revision = null`، والبطاقة تعرض المحتوى المعتمد). لا توجد واجهة لإلغاء الأرشفة. نفس النتيجة تحصل من `availability` بالقيمة `sold`/`rented` (§17.1).
 
 **المدخلات** (JSON):
 
@@ -4021,6 +4041,7 @@ await dio.post('/mobile/profile', data: form);
 | POST | `/api/v1/mobile/listings/{listing}/images` | Bearer | رفع صورة (multipart) |
 | GET | `/api/v1/mobile/listings/{listing}/images/{image}` | Bearer | ملف صورة الإعلان |
 | DELETE | `/api/v1/mobile/listings/{listing}/images/{image}` | Bearer | حذف صورة |
+| DELETE | `/api/v1/mobile/listings/{listing}/draft` | Bearer | إلغاء مسودة تعديل غير مرسلة |
 | PUT | `/api/v1/mobile/listings/{listing}/images/order` | Bearer | ترتيب الصور والغلاف |
 | POST | `/api/v1/mobile/listings/{listing}/submit` | Bearer | الإرسال للمراجعة |
 | POST | `/api/v1/mobile/listings/{listing}/archive` | Bearer | بيع/أُجّر ← أرشيف |

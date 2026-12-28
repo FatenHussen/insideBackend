@@ -36,7 +36,7 @@ class SeekerRequestTest extends TestCase
             ->assertJsonPath('data.request.criteria.finishing', 'deluxe')
             ->assertJsonPath('data.request.criteria.rent_duration_months', null);
 
-        $this->assertMatchesRegularExpression('/^REQ-\d{6}-[2-9A-Z]{6}$/', (string) $response->json('data.request.reference'));
+        $this->assertMatchesRegularExpression('/^REQ-\d{4,}$/', (string) $response->json('data.request.reference'));
         $id = (string) $response->json('data.request.id');
         $this->assertDatabaseHas('property_requests', ['id' => $id, 'seeker_user_id' => $seeker->id, 'status' => 'pending_review']);
         $this->assertDatabaseHas('property_request_events', ['request_id' => $id, 'event_type' => 'request.submitted']);

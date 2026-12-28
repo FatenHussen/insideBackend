@@ -7,16 +7,16 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
+use Modules\Investments\Application\Services\InvestmentViewCounter;
 use Modules\Investments\Application\Services\ProgressUpdates;
 use Modules\Investments\Application\Services\ProjectPublishing;
-use Modules\Investments\Domain\Exceptions\InvestmentException;
 use Modules\Investments\Http\Requests\ProgressUpdateRequest;
 use Modules\Investments\Http\Requests\ProjectRequest;
 use Modules\Investments\Http\Resources\ProjectResource;
+use Modules\Investments\Infrastructure\Persistence\Models\InvestmentView;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
-use Modules\Organizations\Application\Services\CapabilityVerification;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -34,9 +34,15 @@ final class DeveloperProjectController extends Controller
     public function __construct(
         private ProjectPublishing $projects,
         private ProgressUpdates $progress,
-        private CapabilityVerification $capabilities,
+        private InvestmentViewCounter $views,
     ) {}
 
+    /**
+     * «مشاريعي» with its status tabs, plus the account-screen figures in
+     * `summary`: the project count per status («2 منشور», «1 قيد المراجعة»)
+     * and the public detail views of all the developer's projects («860
+     * مشاهدة»).
+     */
     public function index(Request $request): JsonResponse
     {
         $organization = $this->developer($request);
@@ -48,6 +54,7 @@ final class DeveloperProjectController extends Controller
         return ApiResponse::success($request, [
             'items' => $page->getCollection()->map(fn (Project $project): array => ProjectResource::for($project, ProjectResource::AUDIENCE_PUBLISHER)->resolve($request))->values()->all(),
             'pagination' => $this->pagination($page),
+            'summary' => $this->summary($organization),
         ]);
     }
 
@@ -107,6 +114,15 @@ final class DeveloperProjectController extends Controller
         return ApiResponse::success($request, ['removed' => true]);
     }
 
+    /** Screen «مشروع مرفوض» → «حذف»: only a project that is not public (draft, rejected, changes requested). */
+    public function destroy(Request $request, string $project): JsonResponse
+    {
+        $record = $this->owned($request, $project);
+        $this->projects->delete($record, $this->customer($request));
+
+        return ApiResponse::success($request, ['deleted' => true]);
+    }
+
     /** UC-31 steps 6-7. */
     public function submit(Request $request, string $project): JsonResponse
     {
@@ -156,7 +172,24 @@ final class DeveloperProjectController extends Controller
     /** UC-31 precondition: an activated developer account. */
     private function developer(Request $request): Organization
     {
-        return $this->capabilities->activeOrganizationFor($this->customer($request)->id, OrganizationCapability::TYPE_DEVELOPER)
-            ?? throw InvestmentException::capabilityNotActive(OrganizationCapability::TYPE_DEVELOPER);
+        return $this->organizationActingAs($request, OrganizationCapability::TYPE_DEVELOPER);
+    }
+
+    /** @return array{total: int, by_status: array<string, int>, views_count: int} */
+    private function summary(Organization $organization): array
+    {
+        $counts = Project::query()->where('developer_organization_id', $organization->id)
+            ->selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
+        $byStatus = [];
+        foreach ([Project::STATUS_DRAFT, Project::STATUS_PENDING_REVIEW, Project::STATUS_PUBLISHED, Project::STATUS_REJECTED, Project::STATUS_CHANGES_REQUESTED] as $status) {
+            $byStatus[$status] = (int) ($counts[$status] ?? 0);
+        }
+        $ids = Project::query()->where('developer_organization_id', $organization->id)->pluck('id')->map(fn (mixed $id): string => (string) $id)->all();
+
+        return [
+            'total' => array_sum($byStatus),
+            'by_status' => $byStatus,
+            'views_count' => $this->views->totalFor(InvestmentView::SUBJECT_PROJECT, $ids),
+        ];
     }
 }

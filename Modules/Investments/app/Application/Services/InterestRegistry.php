@@ -58,13 +58,13 @@ final class InterestRegistry
         if ($existing instanceof Interest) {
             return ['interest' => $this->refresh($existing, $seeker, $expectedAmount, $hasExpectedAmount, $current->id), 'created' => false];
         }
-        if ($opportunity->collection_closes_on->endOfDay()->isPast()) {
+        if (! $opportunity->isOpen()) {
             throw InvestmentException::opportunityClosed();
         }
 
         try {
             $interest = DB::transaction(function () use ($opportunity, $seeker, $expectedAmount, $current): Interest {
-                $interest = Interest::query()->create([
+                $interest = Interest::query()->create(Interest::nextReference() + [
                     'opportunity_id' => $opportunity->id,
                     'user_id' => $seeker->id,
                     'expected_amount' => $expectedAmount,
@@ -73,7 +73,7 @@ final class InterestRegistry
                     'acknowledged_at' => CarbonImmutable::now(),
                 ]);
                 $this->audit->record('investment.interest_registered', $seeker, 'investment_interest', $interest->id, [
-                    'opportunity_id' => $opportunity->id, 'disclaimer_version' => $current->version_number,
+                    'opportunity_id' => $opportunity->id, 'disclaimer_version' => $current->version_number, 'reference' => $interest->reference,
                 ]);
 
                 return $interest;

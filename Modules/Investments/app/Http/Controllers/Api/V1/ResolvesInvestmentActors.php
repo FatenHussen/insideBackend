@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Investments\Domain\Exceptions\InvestmentException;
+use Modules\Organizations\Application\Services\CapabilityVerification;
+use Modules\Organizations\Domain\Exceptions\OrganizationException;
+use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,6 +24,27 @@ trait ResolvesInvestmentActors
         abort_unless($user instanceof User && $user->status === 'active', 401);
 
         return $user;
+    }
+
+    /**
+     * The organization through which the caller acts as a developer or an
+     * investment company. A suspended organization is told so (403
+     * ORGANIZATION_SUSPENDED, the code the Organizations module uses) before
+     * any capability check; otherwise a missing or inactive capability is 403
+     * CAPABILITY_NOT_ACTIVE.
+     */
+    protected function organizationActingAs(Request $request, string $capability): Organization
+    {
+        $userId = $this->customer($request)->id;
+        $organization = app(CapabilityVerification::class)->activeOrganizationFor($userId, $capability);
+        if ($organization instanceof Organization) {
+            return $organization;
+        }
+        if (Organization::query()->where('owner_user_id', $userId)->where('account_status', 'suspended')->exists()) {
+            throw OrganizationException::suspended();
+        }
+
+        throw InvestmentException::capabilityNotActive($capability);
     }
 
     protected function staff(Request $request): StaffUser

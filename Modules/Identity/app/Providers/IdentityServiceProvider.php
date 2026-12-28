@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Modules\Identity\Console\ProcessAccountDeletions;
 use Modules\Identity\Console\ReleaseDeletedCustomerPhones;
+use Modules\Identity\Infrastructure\Integrations\PurgeProfileOnDeletion;
 use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 
 class IdentityServiceProvider extends ServiceProvider
@@ -18,6 +19,7 @@ class IdentityServiceProvider extends ServiceProvider
         $this->app->register(RouteServiceProvider::class);
         /** Region names looked up for profiles are reused until the request ends. */
         $this->app->scoped(RegionDirectory::class);
+        $this->app->tag([PurgeProfileOnDeletion::class], 'inside.customer_deletion_participants');
     }
 
     public function boot(): void

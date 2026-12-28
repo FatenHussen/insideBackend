@@ -11,7 +11,8 @@ use RuntimeException;
  */
 final class PropertyRequestException extends RuntimeException implements BusinessRuleViolation
 {
-    private function __construct(private string $errorCode, private string $safeMessage, private int $httpStatus)
+    /** @param array<string, mixed> $details */
+    private function __construct(private string $errorCode, private string $safeMessage, private int $httpStatus, private array $details = [])
     {
         parent::__construct($safeMessage);
     }
@@ -31,10 +32,31 @@ final class PropertyRequestException extends RuntimeException implements Busines
         return $this->httpStatus;
     }
 
-    /** FR-REQ-02 AC-2 / UC-12 E1. */
-    public static function openRequestLimitReached(): self
+    /** @return array<string, mixed> */
+    public function details(): array
     {
-        return new self('OPEN_REQUEST_LIMIT_REACHED', 'You already have 3 open requests. Close one of them from "My requests" to send a new one.', 409);
+        return $this->details;
+    }
+
+    /**
+     * FR-REQ-02 AC-2 / UC-12 E1. The «عندك 3 طلبات مفتوحة» sheet (screen
+     * 1:8361) lists the open requests with their title and stage.
+     *
+     * @param  list<array{id: string, reference: string, title: array{ar: string, en: string}, status: string, stage: string}>  $openRequests
+     */
+    public static function openRequestLimitReached(int $limit, array $openRequests = []): self
+    {
+        return new self('OPEN_REQUEST_LIMIT_REACHED', 'You already have 3 open requests. Close one of them from "My requests" to send a new one.', 409, [
+            'open_count' => count($openRequests),
+            'open_limit' => $limit,
+            'open_requests' => $openRequests,
+        ]);
+    }
+
+    /** Screen 1:10385 «حذف»: only a rejected or closed request can be removed from «طلباتي». */
+    public static function notDeletable(): self
+    {
+        return new self('REQUEST_NOT_DELETABLE', 'Only a rejected or closed request can be deleted. Close the request first.', 409);
     }
 
     public static function invalidTransition(): self

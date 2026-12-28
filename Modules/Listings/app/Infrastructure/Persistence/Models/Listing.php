@@ -51,6 +51,7 @@ use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
  * @property string|null $approved_revision_id
  * @property string|null $pending_revision_id
  * @property int $revision_counter
+ * @property int $views_count
  * @property string|null $hidden_reason
  * @property string|null $archive_reason
  * @property string|null $last_decision_reason_code
@@ -266,6 +267,7 @@ final class Listing extends Model
             'area_sqm' => 'integer',
             'bathrooms' => 'integer',
             'revision_counter' => 'integer',
+            'views_count' => 'integer',
             'first_submitted_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
             'hidden_at' => 'immutable_datetime',

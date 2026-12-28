@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Investments\Http\Controllers\Api\V1\CompanyOpportunityController;
 use Modules\Investments\Http\Controllers\Api\V1\DeveloperProjectController;
 use Modules\Investments\Http\Controllers\Api\V1\PublicInvestmentController;
+use Modules\Investments\Http\Controllers\Api\V1\PublicPublisherController;
 use Modules\Investments\Http\Controllers\Api\V1\SeekerInterestController;
 use Modules\Investments\Http\Controllers\Api\V1\StaffDisclaimerController;
 use Modules\Investments\Http\Controllers\Api\V1\StaffInterestController;
@@ -29,12 +30,19 @@ Route::prefix('public/investments')->name('public.investments.')->middleware(['f
         Route::get('opportunities/{opportunity}/files/{file}', 'opportunityFile')->whereUuid('opportunity')->whereUuid('file')->name('opportunities.files.show');
     });
 
+Route::prefix('public/investments')->name('public.investments.')->middleware(['feature:investments'])
+    ->controller(PublicPublisherController::class)->group(function (): void {
+        Route::get('developers/{organization}', 'developer')->whereUuid('organization')->name('developers.show');
+        Route::get('companies/{organization}', 'company')->whereUuid('organization')->name('companies.show');
+    });
+
 Route::prefix('mobile/investments')->name('mobile.investments.')->middleware(['feature:investments', 'auth:sanctum', 'customer.auth'])->group(function (): void {
     Route::prefix('developer/projects')->name('developer.projects.')->controller(DeveloperProjectController::class)->group(function (): void {
         Route::get('', 'index')->name('index');
         Route::post('', 'store')->name('store');
         Route::get('{project}', 'show')->whereUuid('project')->name('show');
         Route::patch('{project}', 'update')->whereUuid('project')->name('update');
+        Route::delete('{project}', 'destroy')->whereUuid('project')->name('destroy');
         Route::post('{project}/media', 'addMedia')->whereUuid('project')->name('media.store');
         Route::get('{project}/media/{media}', 'media')->whereUuid('project')->whereUuid('media')->name('media.show');
         Route::delete('{project}/media/{media}', 'removeMedia')->whereUuid('project')->whereUuid('media')->name('media.destroy');
@@ -48,10 +56,13 @@ Route::prefix('mobile/investments')->name('mobile.investments.')->middleware(['f
         Route::post('', 'store')->name('store');
         Route::get('{opportunity}', 'show')->whereUuid('opportunity')->name('show');
         Route::patch('{opportunity}', 'update')->whereUuid('opportunity')->name('update');
+        Route::delete('{opportunity}', 'destroy')->whereUuid('opportunity')->name('destroy');
         Route::post('{opportunity}/files', 'addFile')->whereUuid('opportunity')->name('files.store');
         Route::get('{opportunity}/files/{file}', 'file')->whereUuid('opportunity')->whereUuid('file')->name('files.show');
         Route::delete('{opportunity}/files/{file}', 'removeFile')->whereUuid('opportunity')->whereUuid('file')->name('files.destroy');
         Route::post('{opportunity}/submit', 'submit')->whereUuid('opportunity')->name('submit');
+        Route::post('{opportunity}/close', 'close')->whereUuid('opportunity')->name('close');
+        Route::post('{opportunity}/completion-updates', 'storeCompletionUpdate')->whereUuid('opportunity')->name('completion-updates.store');
     });
 
     Route::controller(SeekerInterestController::class)->group(function (): void {

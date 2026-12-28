@@ -122,6 +122,23 @@ final class InvestmentException extends RuntimeException implements BusinessRule
         return new self('DISCLAIMER_VERSION_MISMATCH', 'Read and acknowledge the current disclaimer to register interest.', 422, ['current_disclaimer_version_id' => $currentVersionId]);
     }
 
+    /** Closing and completion updates apply only to a published opportunity. */
+    public static function opportunityNotPublished(): self
+    {
+        return new self('OPPORTUNITY_NOT_PUBLISHED', 'This action is available only on a published opportunity.', 409);
+    }
+
+    public static function completionUpdatePending(): self
+    {
+        return new self('COMPLETION_UPDATE_PENDING', 'A completion update for this opportunity is already waiting for review.', 409);
+    }
+
+    /** The upper end of the expected return range («12–16%») is below its lower end. */
+    public static function expectedReturnRangeInvalid(): self
+    {
+        return new self('EXPECTED_RETURN_RANGE_INVALID', 'The maximum expected return must be at least the minimum.', 422);
+    }
+
     public static function opportunityClosed(): self
     {
         return new self('OPPORTUNITY_CLOSED', 'Registration of interest for this opportunity has closed.', 409);
@@ -144,7 +161,7 @@ final class InvestmentException extends RuntimeException implements BusinessRule
 
     public static function decisionNotAllowed(): self
     {
-        return new self('REVIEW_DECISION_NOT_ALLOWED', 'A progress update can only be approved or rejected.', 422);
+        return new self('REVIEW_DECISION_NOT_ALLOWED', 'A progress or completion update can only be approved or rejected.', 422);
     }
 
     public static function notPublishableAsInside(): self

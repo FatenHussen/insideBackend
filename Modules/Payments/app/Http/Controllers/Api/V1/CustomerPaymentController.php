@@ -5,6 +5,7 @@ namespace Modules\Payments\Http\Controllers\Api\V1;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -42,6 +43,9 @@ final class CustomerPaymentController extends Controller
     /** Largest transfer receipt image accepted, in kilobytes. */
     private const PROOF_MAX_KILOBYTES = 5120;
 
+    /** The calendar the yearly paid total follows. */
+    private const SUMMARY_TIMEZONE = 'Asia/Damascus';
+
     public function __construct(
         private PaymentCheckout $checkout,
         private PaymentSettlement $settlement,
@@ -51,26 +55,34 @@ final class CustomerPaymentController extends Controller
     ) {}
 
     /**
-     * The enabled methods. A manual transfer method (Sham Cash) is available
-     * once the administration uploaded its QR code, and links that image.
+     * Every configured method, so the payment screen can grey out one that
+     * is not switched on («Paymera · غير مفعّلة حالياً»): `enabled` is the
+     * administration's switch and `available` is true only when the method
+     * is enabled and can take a payment now. Checkout still refuses a method
+     * that is not enabled (PAYMENT_METHOD_NOT_ENABLED). A manual transfer
+     * method (Sham Cash) is available once the administration uploaded its
+     * QR code, and links that image.
      */
     public function methods(Request $request): JsonResponse
     {
-        $methods = collect($this->gateways->methods())->filter(fn (string $method): bool => $this->gateways->isEnabled($method))
+        $methods = collect($this->gateways->methods())
             ->map(function (string $method): array {
                 $gateway = $this->gateways->for($method);
                 $manual = $gateway instanceof ManualPaymentGateway;
+                $enabled = $this->gateways->isEnabled($method);
+                $available = $enabled && $gateway->isAvailable();
 
                 return [
                     'method' => $method,
                     'name_ar' => (string) config('payments.methods.'.$method.'.name_ar', $method),
                     'name_en' => (string) config('payments.methods.'.$method.'.name_en', $method),
-                    'available' => $gateway->isAvailable(),
+                    'enabled' => $enabled,
+                    'available' => $available,
                     'collection' => $manual ? Payment::COLLECTION_MANUAL_TRANSFER : Payment::COLLECTION_GATEWAY,
-                    'qr_image_url' => $manual && $gateway->isAvailable() ? PaymentResource::qrImageUrl($method, $this->accounts->for($method)) : null,
-                    'proof_window_minutes' => $manual ? $gateway->proofWindowMinutes() : null,
+                    'qr_image_url' => $manual && $available ? PaymentResource::qrImageUrl($method, $this->accounts->for($method)) : null,
+                    'proof_window_minutes' => $manual && $enabled ? $gateway->proofWindowMinutes() : null,
                 ];
-            })->values()->all();
+            })->sortByDesc('enabled')->values()->all();
 
         return ApiResponse::success($request, ['items' => $methods]);
     }
@@ -162,17 +174,67 @@ final class CustomerPaymentController extends Controller
         return ApiResponse::success($request, ['payment' => (new PaymentResource($payment))->resolve($request)], 201);
     }
 
+    /**
+     * The payer's payments, newest first. `status` takes one status or a
+     * comma-separated list (`failed,expired`) for the history filter chips.
+     * `summary` is what the payer paid this calendar year (Asia/Damascus),
+     * whatever the filter or page.
+     */
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->validate(['status' => ['sometimes', Rule::in(Payment::STATUSES)], 'page' => ['sometimes', 'integer', 'min:1']]);
-        $page = Payment::query()->with('receipt')->where('payer_user_id', $this->customer($request)->id)
-            ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
+        $filters = $request->validate([
+            'status' => ['sometimes', 'string', 'max:120', function (string $attribute, mixed $value, Closure $fail): void {
+                $statuses = is_string($value) ? self::statusList($value) : [];
+                if ($statuses === [] || array_diff($statuses, Payment::STATUSES) !== []) {
+                    $fail('The '.$attribute.' must be one or more of: '.implode(', ', Payment::STATUSES).'.');
+                }
+            }],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $payer = $this->customer($request);
+        $statuses = isset($filters['status']) ? self::statusList($filters['status']) : [];
+        $page = Payment::query()->with('receipt')->where('payer_user_id', $payer->id)
+            ->when($statuses !== [], fn ($query) => $query->whereIn('status', $statuses))
             ->latest('created_at')->orderByDesc('id')->paginate(PageSize::from($request, 20));
 
         return ApiResponse::success($request, [
             'items' => PaymentResource::collection($page->items())->resolve($request),
+            'summary' => $this->yearSummary($payer),
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
+    }
+
+    /**
+     * «مجموع المدفوع هذه السنة»: the payer's succeeded payments paid in the
+     * current Asia/Damascus calendar year, summed per price currency.
+     *
+     * @return array{year: int, paid: list<array{amount: string, currency: string}>}
+     */
+    private function yearSummary(User $payer): array
+    {
+        $local = CarbonImmutable::now(self::SUMMARY_TIMEZONE);
+        $from = $local->startOfYear();
+        $amounts = Payment::query()->where('payer_user_id', $payer->id)->where('status', Payment::STATUS_SUCCEEDED)
+            ->where('paid_at', '>=', $from->utc())->where('paid_at', '<', $from->addYear()->utc())
+            ->get(['amount_usd', 'price_currency']);
+
+        $totals = [];
+        foreach ($amounts as $payment) {
+            $currency = $payment->price_currency;
+            $totals[$currency] = bcadd($totals[$currency] ?? '0', (string) $payment->amount_usd, 4);
+        }
+        ksort($totals);
+
+        return [
+            'year' => $local->year,
+            'paid' => array_map(fn (string $currency, string $total): array => ['amount' => bcadd($total, '0.005', 2), 'currency' => $currency], array_keys($totals), array_values($totals)),
+        ];
+    }
+
+    /** @return list<string> */
+    private static function statusList(string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', $value)), fn (string $status): bool => $status !== '')));
     }
 
     /** Polled after returning from the gateway: pending until the gateway confirms (UC-20 ر2). */

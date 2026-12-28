@@ -3,9 +3,12 @@
 namespace Modules\Investments\Infrastructure\Persistence\Models;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Investments\Infrastructure\Persistence\Models\Concerns\HasSequentialReference;
 
 /**
  * FR-INV-02 / UC-31: a real-estate development project. Public only once
@@ -14,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * updates, so `completion_percentage` is always the approved value.
  *
  * @property string $id
+ * @property string|null $reference
+ * @property int|null $reference_number
  * @property string $publisher_type
  * @property string|null $developer_organization_id
  * @property string|null $created_by_user_id
@@ -36,10 +41,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
+ * @property CarbonImmutable|null $deleted_at
  */
 final class Project extends Model
 {
+    use HasSequentialReference;
     use HasUuids;
+    use SoftDeletes;
+
+    public const REFERENCE_PREFIX = 'PRJ-';
 
     public const PUBLISHER_DEVELOPER = 'developer';
 
@@ -121,6 +131,28 @@ final class Project extends Model
         return in_array($this->status, self::EDITABLE_STATUSES, true);
     }
 
+    /**
+     * The only projects a public caller may read: published, and either
+     * published by INSIDE or by a developer whose organization is active. A
+     * suspended developer's projects disappear until the account returns, as
+     * a suspended office's listings do.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        return $query->where('investment_projects.status', self::STATUS_PUBLISHED)
+            ->where(function (Builder $publisher): void {
+                $publisher->where('investment_projects.publisher_type', self::PUBLISHER_INSIDE)
+                    ->orWhereExists(function ($organizations): void {
+                        $organizations->selectRaw('1')->from('organizations')
+                            ->whereColumn('organizations.id', 'investment_projects.developer_organization_id')
+                            ->where('organizations.account_status', 'active');
+                    });
+            });
+    }
+
     protected function casts(): array
     {
         return [
@@ -131,6 +163,8 @@ final class Project extends Model
             'published_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
+            'deleted_at' => 'immutable_datetime',
+            'reference_number' => 'integer',
         ];
     }
 }

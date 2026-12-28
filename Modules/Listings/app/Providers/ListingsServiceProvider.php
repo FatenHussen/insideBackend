@@ -53,6 +53,12 @@ class ListingsServiceProvider extends ServiceProvider
                 'title_ar' => 'تم قبول إعلانك', 'title_en' => 'Your listing was approved',
                 'body_ar' => 'الإعلان :reference منشور الآن.', 'body_en' => 'Listing :reference is now published.',
             ],
+            'listing.featuring_not_applied' => [
+                'category' => 'operational', 'screen' => 'my_listing',
+                'title_ar' => 'انقبل إعلانك بدون تمييز', 'title_en' => 'Listing approved without featuring',
+                'body_ar' => 'الإعلان :reference منشور، بس ما قدرنا نميّزه لأن رصيد التمييز بباقتك خلص أو الإعلان مو ظاهر. فيك تميّزه من «الإتاحة والتمييز».',
+                'body_en' => 'Listing :reference is published, but it could not be featured: the package has no featuring credit left or the listing is not visible. You can feature it from Availability and featuring.',
+            ],
             'listing.rejected' => [
                 'category' => 'operational', 'screen' => 'my_listing',
                 'title_ar' => 'لم يُقبل إعلانك', 'title_en' => 'Your listing was not approved',

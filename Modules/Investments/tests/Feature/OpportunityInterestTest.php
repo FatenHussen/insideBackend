@@ -119,6 +119,7 @@ class OpportunityInterestTest extends TestCase
         }
     }
 
+    /** The company sees how many registered («9 مهتم»), never who. */
     public function test_the_company_can_never_see_who_registered_interest(): void
     {
         [$company] = $this->company();
@@ -129,7 +130,7 @@ class OpportunityInterestTest extends TestCase
 
         $this->actingAsCustomer($company);
         $own = $this->getJson('/api/v1/mobile/investments/company/opportunities/'.$id)->assertOk()
-            ->assertJsonMissingPath('data.opportunity.interest_count')
+            ->assertJsonPath('data.opportunity.interest_count', 1)
             ->assertJsonMissingPath('data.opportunity.interests');
         $list = $this->getJson('/api/v1/mobile/investments/company/opportunities')->assertOk();
         foreach ([$own, $list] as $response) {

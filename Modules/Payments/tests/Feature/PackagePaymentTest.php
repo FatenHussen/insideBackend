@@ -54,8 +54,13 @@ class PackagePaymentTest extends TestCase
 
         $this->getJson('/api/v1/mobile/payments/methods')->assertOk()
             ->assertJsonPath('data.items.0.method', 'sham_cash')
+            ->assertJsonPath('data.items.0.enabled', true)
             ->assertJsonPath('data.items.0.available', false)
-            ->assertJsonCount(1, 'data.items');
+            // A method that is switched off is listed greyed out («غير مفعّلة حالياً»).
+            ->assertJsonPath('data.items.1.method', 'paymera')
+            ->assertJsonPath('data.items.1.enabled', false)
+            ->assertJsonPath('data.items.1.available', false)
+            ->assertJsonCount(2, 'data.items');
         $this->postJson('/api/v1/mobile/payments/subscription-checkout', ['package_version_id' => $versionId, 'method' => 'sham_cash'])
             ->assertStatus(503)->assertJsonPath('error.code', 'PAYMENT_GATEWAY_UNAVAILABLE');
         $this->postJson('/api/v1/mobile/payments/subscription-checkout', ['package_version_id' => $versionId, 'method' => 'paymera'])

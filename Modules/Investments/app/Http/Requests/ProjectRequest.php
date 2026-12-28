@@ -12,8 +12,8 @@ use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 /**
  * FR-INV-02 / UC-31 project content. Creating needs the core fields; an update
  * changes only what it sends, and `units`, when sent, replaces the unit list.
- * The construction stage, delivery precision and each unit's code, rooms and
- * availability are optional. Status, publisher, derived price range and
+ * The construction stage, delivery precision and each unit's code, catalog
+ * property type, rooms and availability are optional. Status, publisher, derived price range and
  * disclaimer are never accepted: the system derives or attaches them (AC-2,
  * FR-INV-06).
  */
@@ -47,6 +47,7 @@ class ProjectRequest extends FormRequest
             'payment_method' => [$presence, Rule::in(Project::PAYMENT_METHODS)],
             'units' => ['sometimes', 'array', 'max:200'],
             'units.*.unit_code' => ['sometimes', 'nullable', 'string', 'max:40', 'distinct:ignore_case'],
+            'units.*.property_type_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('catalog_property_types', 'id')->where('is_active', true)],
             'units.*.details' => ['required', 'string', 'min:2', 'max:500'],
             'units.*.rooms' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:99'],
             'units.*.area_sqm' => ['required', 'decimal:0,2', 'gt:0', 'max:9999999999'],
@@ -62,6 +63,7 @@ class ProjectRequest extends FormRequest
             'published_at' => ['prohibited'],
             'disclaimer' => ['prohibited'],
             'disclaimer_version_id' => ['prohibited'],
+            'reference' => ['prohibited'],
             ...$this->paymentFieldRules(),
         ];
     }

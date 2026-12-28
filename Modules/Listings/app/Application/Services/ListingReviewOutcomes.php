@@ -3,6 +3,7 @@
 namespace Modules\Listings\Application\Services;
 
 use App\Shared\Contracts\AnalyticsRecorder;
+use App\Shared\Contracts\BusinessRuleViolation;
 use App\Shared\Contracts\NotificationDispatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,7 @@ final class ListingReviewOutcomes
         private SubscriptionLifecycle $subscriptions,
         private NotificationDispatcher $notifications,
         private AnalyticsRecorder $analytics,
+        private ListingFeaturingService $featuring,
     ) {}
 
     /**
@@ -104,6 +106,8 @@ final class ListingReviewOutcomes
             'listing_id' => $listing->id, 'reference' => $listing->reference,
         ], 'listing.approved:'.$revisionId);
 
+        $this->featureOnApproval($listing, $revisionId, $now);
+
         // Deduplicated per listing: only the first publication is counted.
         $this->analytics->record('listing.published', 'listing.published:'.$listing->id, [
             'publisher_type' => $listing->publisher_type,
@@ -113,6 +117,29 @@ final class ListingReviewOutcomes
         ], $listing->id, $now);
 
         return $listing;
+    }
+
+    /**
+     * «ميّز الإعلان بعد القبول»: the office asked at submit to feature the
+     * listing once approved. Approval never fails because of it: when the
+     * credit ran out or the listing is hidden, the office is told instead.
+     */
+    private function featureOnApproval(Listing $listing, string $revisionId, CarbonImmutable $now): void
+    {
+        if (! ListingRevision::query()->whereKey($revisionId)->where('feature_on_approval', true)->exists()) {
+            return;
+        }
+
+        try {
+            $this->featuring->feature($listing, null, $now);
+        } catch (BusinessRuleViolation $violation) {
+            if ($violation->errorCode() === 'LISTING_ALREADY_FEATURED') {
+                return;
+            }
+            $this->notifications->toCustomer($listing->owner_user_id, 'listing.featuring_not_applied', [
+                'listing_id' => $listing->id, 'reference' => $listing->reference, 'reason' => $violation->errorCode(),
+            ], 'listing.featuring_not_applied:'.$revisionId);
+        }
     }
 
     /** FR-LST-04: rejection with a reason; the publisher may correct and resubmit. */

@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * FR-ADM-14 / UC-51: one submitted project, progress update or opportunity in
- * the investments review queue, with its time-limited claim and its single
- * final decision.
+ * FR-ADM-14 / UC-51: one submitted project, progress update, opportunity or
+ * opportunity completion update in the investments review queue, with its
+ * time-limited claim and its single final decision.
  *
  * @property string $id
  * @property string $subject_type
@@ -38,7 +38,9 @@ final class ReviewTask extends Model
 
     public const SUBJECT_OPPORTUNITY = 'opportunity';
 
-    public const SUBJECTS = [self::SUBJECT_PROJECT, self::SUBJECT_PROGRESS_UPDATE, self::SUBJECT_OPPORTUNITY];
+    public const SUBJECT_COMPLETION_UPDATE = 'opportunity_completion_update';
+
+    public const SUBJECTS = [self::SUBJECT_PROJECT, self::SUBJECT_PROGRESS_UPDATE, self::SUBJECT_OPPORTUNITY, self::SUBJECT_COMPLETION_UPDATE];
 
     public const STATUS_OPEN = 'open';
 

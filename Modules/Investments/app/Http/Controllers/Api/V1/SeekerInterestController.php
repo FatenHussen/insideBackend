@@ -59,7 +59,7 @@ final class SeekerInterestController extends Controller
 
     private function published(string $opportunityId): Opportunity
     {
-        $opportunity = Opportunity::query()->where('status', Opportunity::STATUS_PUBLISHED)->find($opportunityId);
+        $opportunity = Opportunity::query()->publiclyVisible()->find($opportunityId);
         abort_if($opportunity === null, 404);
 
         return $opportunity;

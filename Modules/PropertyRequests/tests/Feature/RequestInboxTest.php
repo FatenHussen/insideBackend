@@ -66,7 +66,7 @@ class RequestInboxTest extends TestCase
 
         $notification = DB::table('notifications_inbox')->where('recipient_id', $seeker->id)->where('type', 'request.rejected')->first();
         $this->assertNotNull($notification);
-        $this->assertStringContainsString('Budget is unrealistic for the area', (string) $notification->body_en);
+        $this->assertStringContainsString('Budget is unrealistic for the area', (string) json_decode((string) $notification->data, true)['reason_en']);
         $this->assertSame(0, $this->analyticsCount('request.accepted', $id));
         $this->postJson('/api/v1/admin/requests/'.$id.'/accept')->assertStatus(409);
     }
@@ -83,8 +83,9 @@ class RequestInboxTest extends TestCase
 
         $notification = DB::table('notifications_inbox')->where('recipient_id', $seeker->id)->where('type', 'request.rejected')->first();
         $this->assertNotNull($notification);
-        $this->assertStringContainsString('الميزانية أقل بكثير من أسعار المنطقة', (string) $notification->body_ar);
-        $this->assertStringContainsString('Budget far below prices in the area', (string) $notification->body_en);
+        $data = json_decode((string) $notification->data, true);
+        $this->assertSame('الميزانية أقل بكثير من أسعار المنطقة', $data['reason_ar']);
+        $this->assertSame('Budget far below prices in the area', $data['reason_en']);
     }
 
     public function test_merge_joins_a_pending_duplicate_of_the_same_seeker_and_keeps_both_timelines(): void

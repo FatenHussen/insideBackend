@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $listing_id
  * @property int $revision_number
  * @property string $status
+ * @property bool $feature_on_approval
  * @property Payload $payload
  * @property int|null $wizard_step
  * @property string $created_by_user_id
@@ -85,6 +86,7 @@ final class ListingRevision extends Model
     {
         return [
             'payload' => 'array',
+            'feature_on_approval' => 'boolean',
             'revision_number' => 'integer',
             'wizard_step' => 'integer',
             'submitted_at' => 'immutable_datetime',

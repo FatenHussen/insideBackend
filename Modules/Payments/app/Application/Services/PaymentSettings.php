@@ -45,11 +45,13 @@ final class PaymentSettings
     }
 
     /**
-     * FR-OFC-09 / UC-28 (D3): the promoted placements on offer, priced in USD
-     * per placement, target and duration. No price is assumed: until the
+     * FR-OFC-09 / UC-28 (D3): the promoted placements on offer. The
+     * administration sets a daily USD rate for each placement and target
+     * («6 USD يومياً») and the durations it offers; `price_usd` is the total,
+     * rate × days, computed here. No price is assumed: until the
      * administration sets options, promotion cannot be bought.
      *
-     * @return list<array{placement: string, target_type: string, days: int, price_usd: string}>
+     * @return list<array{placement: string, target_type: string, days: int, price_per_day_usd: string, price_usd: string}>
      */
     public function promotionOptions(): array
     {
@@ -78,13 +80,20 @@ final class PaymentSettings
     }
 
     /**
-     * @param  list<array{placement: string, target_type: string, days: int|string, price_usd: string|int|float}>  $options
-     * @return list<array{placement: string, target_type: string, days: int, price_usd: string}>
+     * Only the daily rate is stored; the total is always derived from it.
+     *
+     * @param  list<array{placement: string, target_type: string, days: int|string, price_per_day_usd: string|int|float}>  $options
+     * @return list<array{placement: string, target_type: string, days: int, price_per_day_usd: string, price_usd: string}>
      */
     public function updatePromotionOptions(array $options, string $staffId): array
     {
         $normalized = $this->normalizePromotionOptions($options);
-        $this->store('promotion_options', $normalized, $staffId);
+        $this->store('promotion_options', array_map(fn (array $option): array => [
+            'placement' => $option['placement'],
+            'target_type' => $option['target_type'],
+            'days' => $option['days'],
+            'price_per_day_usd' => $option['price_per_day_usd'],
+        ], $normalized), $staffId);
 
         return $normalized;
     }
@@ -105,26 +114,40 @@ final class PaymentSettings
     }
 
     /**
+     * A setting saved before daily rates (a total per duration) is read as
+     * its total ÷ days, rounded half-up to the cent, as the migration does.
+     *
      * @param  array<int, mixed>  $options
-     * @return list<array{placement: string, target_type: string, days: int, price_usd: string}>
+     * @return list<array{placement: string, target_type: string, days: int, price_per_day_usd: string, price_usd: string}>
      */
     private function normalizePromotionOptions(array $options): array
     {
         $normalized = [];
         foreach ($options as $option) {
-            if (! is_array($option)) {
+            if (! is_array($option) || (int) ($option['days'] ?? 0) < 1) {
                 continue;
             }
+            $days = (int) $option['days'];
+            $rate = isset($option['price_per_day_usd'])
+                ? bcadd((string) $option['price_per_day_usd'], '0', 2)
+                : self::dailyRate((string) ($option['price_usd'] ?? '0'), $days);
             $normalized[] = [
                 'placement' => (string) $option['placement'],
                 'target_type' => (string) $option['target_type'],
-                'days' => (int) $option['days'],
-                'price_usd' => bcadd((string) $option['price_usd'], '0', 2),
+                'days' => $days,
+                'price_per_day_usd' => $rate,
+                'price_usd' => bcmul($rate, (string) $days, 2),
             ];
         }
         usort($normalized, fn (array $a, array $b): int => [$a['placement'], $a['target_type'], $a['days']] <=> [$b['placement'], $b['target_type'], $b['days']]);
 
         return $normalized;
+    }
+
+    /** A total for `days` days as a daily rate, rounded half-up to the cent. */
+    public static function dailyRate(string $total, int $days): string
+    {
+        return bcadd(bcdiv($total, (string) max(1, $days), 6), '0.005', 2);
     }
 
     private function store(string $key, mixed $value, string $staffId): void

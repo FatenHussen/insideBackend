@@ -22,6 +22,7 @@ use Modules\Payments\Infrastructure\Persistence\Models\AccountTransaction;
 use Modules\Payments\Infrastructure\Persistence\Models\Payment;
 use Modules\Payments\Infrastructure\Persistence\Models\PaymentGatewayEvent;
 use Modules\Payments\Infrastructure\Persistence\Models\PaymentReceipt;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Throwable;
 
 /**
@@ -431,6 +432,9 @@ final class PaymentSettlement
             'receipt_number' => $receipt?->number,
             'amount' => (string) $payment->amount_gateway,
             'currency' => $payment->gateway_currency,
+            'amount_usd' => bcadd((string) $payment->amount_usd, '0.005', 2),
+            'price_currency' => $payment->price_currency,
+            ...$this->headline($payment),
         ], 'payment.succeeded:'.$payment->id);
         $this->analytics->record('payment.succeeded', 'payment.succeeded:'.$payment->id, [
             'purpose' => $payment->purpose,
@@ -443,6 +447,38 @@ final class PaymentSettlement
             'amount_usd' => (string) $payment->amount_usd,
             'reconciliation_status' => $payment->reconciliation_status,
         ]);
+    }
+
+    /**
+     * What the payment bought, for the notification title: «باقة نخبة فعّالة»
+     * once a package applied, «تمييز عقارك فعّال», «ظهورك المروّج فعّال». A
+     * purchase not applied yet is named by its payment line instead.
+     *
+     * @return array{headline_ar: string, headline_en: string}
+     */
+    private function headline(Payment $payment): array
+    {
+        if ($payment->fulfilled_at === null) {
+            return ['headline_ar' => $payment->description_ar, 'headline_en' => $payment->description_en];
+        }
+        $subscription = [VerifiedPayment::PURPOSE_SUBSCRIPTION_NEW, VerifiedPayment::PURPOSE_SUBSCRIPTION_RENEWAL, VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE];
+        if (in_array($payment->purpose, $subscription, true)) {
+            $versionId = $payment->subject['package_version_id'] ?? null;
+            $version = is_string($versionId) ? SubscriptionPackageVersion::query()->whereKey($versionId)->first(['id', 'name_ar', 'name_en']) : null;
+            if (! $version instanceof SubscriptionPackageVersion) {
+                return ['headline_ar' => $payment->description_ar, 'headline_en' => $payment->description_en];
+            }
+
+            return $payment->purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_RENEWAL
+                ? ['headline_ar' => 'تجدّدت باقة '.$version->name_ar, 'headline_en' => $version->name_en.' package renewed']
+                : ['headline_ar' => 'باقة '.$version->name_ar.' فعّالة', 'headline_en' => $version->name_en.' package active'];
+        }
+
+        return match ($payment->purpose) {
+            VerifiedPayment::PURPOSE_LISTING_FEATURING => ['headline_ar' => 'تمييز عقارك فعّال', 'headline_en' => 'Your listing featuring is active'],
+            VerifiedPayment::PURPOSE_PROMOTION => ['headline_ar' => 'ظهورك المروّج فعّال', 'headline_en' => 'Your promoted placement is active'],
+            default => ['headline_ar' => $payment->description_ar, 'headline_en' => $payment->description_en],
+        };
     }
 
     private function log(string $method, string $source, GatewayReport $report, ?Payment $payment): PaymentGatewayEvent

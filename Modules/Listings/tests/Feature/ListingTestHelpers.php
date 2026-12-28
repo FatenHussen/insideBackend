@@ -85,8 +85,9 @@ trait ListingTestHelpers
      * Drives the four wizard steps as the given publisher and returns the listing id.
      *
      * @param  array<string, mixed>  $details
+     * @param  array<string, mixed>  $submit  extra fields of the submit call
      */
-    protected function submitListing(User $user, string $publisher = Listing::PUBLISHER_OWNER, array $details = [], int $images = 3): string
+    protected function submitListing(User $user, string $publisher = Listing::PUBLISHER_OWNER, array $details = [], int $images = 3, array $submit = []): string
     {
         $this->actingAsCustomer($user);
         $id = (string) $this->postJson('/api/v1/mobile/listings', [
@@ -99,7 +100,7 @@ trait ListingTestHelpers
         for ($i = 0; $i < $images; $i++) {
             $this->post('/api/v1/mobile/listings/'.$id.'/images', ['image' => UploadedFile::fake()->image('photo'.$i.'.jpg', 800 + $i, 600)], ['Accept' => 'application/json'])->assertCreated();
         }
-        $this->postJson('/api/v1/mobile/listings/'.$id.'/submit', [
+        $this->postJson('/api/v1/mobile/listings/'.$id.'/submit', $submit + [
             'accepted_terms_version_id' => $publisher === Listing::PUBLISHER_OWNER ? $this->terms->id : null,
         ])->assertOk();
 

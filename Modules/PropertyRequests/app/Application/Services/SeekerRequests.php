@@ -5,6 +5,7 @@ namespace Modules\PropertyRequests\Application\Services;
 use App\Shared\Contracts\AnalyticsRecorder;
 use App\Shared\Contracts\NotificationDispatcher;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
@@ -30,14 +31,13 @@ final class SeekerRequests
         'rooms', 'area_sqm', 'floor', 'finishing', 'furnishing', 'legal_status', 'description', 'rent_duration_months',
     ];
 
-    private const REFERENCE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-
     public function __construct(
         private RequestTimeline $timeline,
         private RequestMatching $matching,
         private RequestClosure $closure,
         private NotificationDispatcher $notifications,
         private AnalyticsRecorder $analytics,
+        private RequestSummary $summary,
     ) {}
 
     /**
@@ -55,14 +55,17 @@ final class SeekerRequests
         return DB::transaction(function () use ($seeker, $criteria, $now): PropertyRequest {
             User::query()->whereKey($seeker->id)->lockForUpdate()->firstOrFail();
 
-            $openCount = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->open()->count();
-            if ($openCount >= PropertyRequest::MAX_OPEN_PER_SEEKER) {
-                throw PropertyRequestException::openRequestLimitReached();
+            $openRequests = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->open()
+                ->orderByDesc('created_at')->orderBy('id')->get();
+            if ($openRequests->count() >= PropertyRequest::MAX_OPEN_PER_SEEKER) {
+                throw PropertyRequestException::openRequestLimitReached(PropertyRequest::MAX_OPEN_PER_SEEKER, $this->limitSheetRows($openRequests));
             }
 
+            $number = $this->nextReferenceNumber();
             $request = new PropertyRequest;
             $request->forceFill($criteria + [
-                'reference' => $this->newReference($now),
+                'reference' => PropertyRequest::referenceFor($number),
+                'reference_number' => $number,
                 'seeker_user_id' => $seeker->id,
                 'status' => PropertyRequest::STATUS_PENDING_REVIEW,
                 'last_activity_at' => $now,
@@ -199,15 +202,43 @@ final class SeekerRequests
         });
     }
 
-    /** The seeker's own request, or a 404 for anyone else's (no IDOR). */
+    /**
+     * Screen 1:10385 «حذف»: a rejected or closed request leaves «طلباتي»
+     * for good. Only `seeker_hidden_at` is set; the row, timeline and offers
+     * stay for the team. Repeating the call on a hidden request is a no-op.
+     *
+     * @throws PropertyRequestException
+     */
+    public function hide(User $seeker, string $requestId, ?CarbonImmutable $now = null): PropertyRequest
+    {
+        $now ??= CarbonImmutable::now();
+
+        return DB::transaction(function () use ($seeker, $requestId, $now): PropertyRequest {
+            $request = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->whereKey($requestId)->lockForUpdate()->firstOrFail();
+            if ($request->seeker_hidden_at !== null) {
+                return $request;
+            }
+            if (! $request->isHideableBySeeker()) {
+                throw PropertyRequestException::notDeletable();
+            }
+
+            $request->forceFill(['seeker_hidden_at' => $now])->save();
+            $this->timeline->record($request, 'request.hidden_by_seeker', PropertyRequestEvent::ACTOR_SEEKER, $seeker->id,
+                [], null, null, false, $now);
+
+            return $request;
+        });
+    }
+
+    /** The seeker's own request, or a 404 for anyone else's (no IDOR) and for one they deleted. */
     public function findOwned(User $seeker, string $requestId): PropertyRequest
     {
-        return PropertyRequest::query()->where('seeker_user_id', $seeker->id)->whereKey($requestId)->firstOrFail();
+        return PropertyRequest::query()->where('seeker_user_id', $seeker->id)->visibleToSeeker()->whereKey($requestId)->firstOrFail();
     }
 
     private function lockOwned(User $seeker, string $requestId): PropertyRequest
     {
-        return PropertyRequest::query()->where('seeker_user_id', $seeker->id)->whereKey($requestId)->lockForUpdate()->firstOrFail();
+        return PropertyRequest::query()->where('seeker_user_id', $seeker->id)->visibleToSeeker()->whereKey($requestId)->lockForUpdate()->firstOrFail();
     }
 
     /**
@@ -257,18 +288,29 @@ final class SeekerRequests
         return (string) $current !== (string) $new;
     }
 
-    /** Human reference such as REQ-261205-7KQ2XM, unique by index and checked here. */
-    private function newReference(CarbonImmutable $now): string
+    /**
+     * The next «REQ-0148» sequence number: max + 1 read under a lock inside
+     * the submission transaction. The unique index on `reference_number` is
+     * the safety net if two submissions still race.
+     */
+    private function nextReferenceNumber(): int
     {
-        do {
-            $suffix = '';
-            for ($i = 0; $i < 6; $i++) {
-                $suffix .= self::REFERENCE_ALPHABET[random_int(0, strlen(self::REFERENCE_ALPHABET) - 1)];
-            }
-            $reference = 'REQ-'.$now->format('ymd').'-'.$suffix;
-        } while (PropertyRequest::query()->where('reference', $reference)->exists());
+        return ((int) PropertyRequest::query()->lockForUpdate()->max('reference_number')) + 1;
+    }
 
-        return $reference;
+    /**
+     * @param  Collection<int, PropertyRequest>  $openRequests
+     * @return list<array{id: string, reference: string, title: array{ar: string, en: string}, status: string, stage: string}>
+     */
+    private function limitSheetRows(Collection $openRequests): array
+    {
+        return $openRequests->map(fn (PropertyRequest $request): array => [
+            'id' => $request->id,
+            'reference' => $request->reference,
+            'title' => $this->summary->for($request),
+            'status' => $request->status,
+            'stage' => $request->stage(),
+        ])->values()->all();
     }
 
     private function notifyAssignee(PropertyRequest $request, string $type, string $dedupeKey): void

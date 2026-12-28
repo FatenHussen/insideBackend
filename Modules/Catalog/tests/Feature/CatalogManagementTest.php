@@ -3,6 +3,8 @@
 namespace Modules\Catalog\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
@@ -16,6 +18,15 @@ class CatalogManagementTest extends TestCase
     {
         parent::setUp();
         $this->seed(AccessControlDatabaseSeeder::class);
+        // These cases manage the catalog from empty; the geography that a
+        // migration seeds into every database is removed first.
+        DB::table('catalog_neighborhoods')->delete();
+        // Leaves first: a region still referenced as a parent goes in a later pass.
+        for ($pass = 0; $pass < 5 && DB::table('catalog_regions')->exists(); $pass++) {
+            DB::table('catalog_regions')
+                ->whereNotIn('id', DB::table('catalog_regions')->whereNotNull('parent_id')->select('parent_id'))
+                ->delete();
+        }
     }
 
     public function test_admin_manages_catalog_and_public_api_only_returns_active_items(): void

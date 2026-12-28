@@ -5,6 +5,7 @@ namespace Modules\PropertyRequests\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\PropertyRequests\Application\Services\CatalogLabels;
+use Modules\PropertyRequests\Application\Services\RequestSummary;
 use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
 
 /**
@@ -12,7 +13,9 @@ use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
  * fields (assignee, staff ids, no-response mark) are never included.
  *
  * Counters are present when the query loaded them with `withCount`. `labels`
- * names the criteria ids for display; `stage` is the app's progress step.
+ * names the criteria ids for display; `stage` is the app's progress step;
+ * `title` is the card heading «شقة للشراء في المزة», the same text the
+ * notifications carry as `summary_ar`/`summary_en`.
  *
  * @mixin PropertyRequest
  */
@@ -29,6 +32,7 @@ class SeekerRequestResource extends JsonResource
             'reference' => $model->reference,
             'status' => $model->status,
             'stage' => $model->stage(),
+            'title' => app(RequestSummary::class)->for($model),
             'criteria' => self::criteria($model),
             'labels' => app(CatalogLabels::class)->for($model),
             'rejection' => $model->status === PropertyRequest::STATUS_REJECTED ? [

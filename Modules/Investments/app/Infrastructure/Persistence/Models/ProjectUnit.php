@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $project_id
  * @property string|null $unit_code
+ * @property string|null $property_type_id
  * @property string $details
  * @property int|null $rooms
  * @property string $area_sqm

@@ -31,6 +31,7 @@ final class RequestInbox
         private AnalyticsRecorder $analytics,
         private AuditRecorder $audit,
         private CustomerAdministration $customers,
+        private RequestSummary $summary,
     ) {}
 
     /**
@@ -116,11 +117,13 @@ final class RequestInbox
             $event = $this->timeline->record($locked, 'request.rejected', PropertyRequestEvent::ACTOR_STAFF, $staff->id,
                 ['reason_code' => $reasonCode, 'note' => $note], PropertyRequest::STATUS_PENDING_REVIEW, PropertyRequest::STATUS_REJECTED, true, $now);
 
+            /** The card reads «انرفض طلبك «شقة للإيجار في المالكي»» (screen 1:10441); the reason stays in data. */
             $label = PropertyRequest::rejectionLabel($reasonCode);
             $this->notifications->toCustomer($locked->seeker_user_id, 'request.rejected', $this->requestData($locked) + [
                 'reason_code' => $reasonCode,
                 'reason_ar' => $note !== null && $note !== '' ? $label['ar'].' — '.$note : $label['ar'],
                 'reason_en' => $note !== null && $note !== '' ? $label['en'].' — '.$note : $label['en'],
+                ...$this->summary->notificationData($locked),
             ], 'request.rejected:'.$event->id);
             $this->audit->record('property_request.rejected', $staff, 'property_request', $locked->id,
                 ['reason_code' => $reasonCode], ['status' => PropertyRequest::STATUS_PENDING_REVIEW], ['status' => PropertyRequest::STATUS_REJECTED]);

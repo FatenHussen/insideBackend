@@ -291,12 +291,13 @@ final class StaffPaymentController extends Controller
             'featuring_options' => ['present', 'array', 'max:10'],
             'featuring_options.*.days' => ['required', 'integer', 'min:1', 'max:365', 'distinct'],
             'featuring_options.*.price_usd' => ['required', 'decimal:0,2', 'gt:0', 'max:100000'],
-            // FR-OFC-09 / UC-28 (D3): promoted placement prices and per-placement caps; both optional.
+            // FR-OFC-09 / UC-28 (D3): promoted placement daily rates and per-placement caps; both optional.
             'promotion_options' => ['sometimes', 'array', 'max:40'],
             'promotion_options.*.placement' => ['required', Rule::in(SubscriptionPromotion::PLACEMENTS)],
             'promotion_options.*.target_type' => ['required', Rule::in(SubscriptionPromotion::TARGETS)],
             'promotion_options.*.days' => ['required', 'integer', 'min:1', 'max:365'],
-            'promotion_options.*.price_usd' => ['required', 'decimal:0,2', 'gt:0', 'max:100000'],
+            'promotion_options.*.price_per_day_usd' => ['required', 'decimal:0,2', 'gt:0', 'max:10000'],
+            'promotion_options.*.price_usd' => ['prohibited'],
             'promotion_capacity' => ['sometimes', 'array:home,search'],
             'promotion_capacity.home' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'promotion_capacity.search' => ['nullable', 'integer', 'min:1', 'max:1000'],
@@ -321,19 +322,29 @@ final class StaffPaymentController extends Controller
     }
 
     /**
-     * One price per placement, target type and duration.
+     * Each duration of a placement and target type is offered once, and a
+     * placement and target type have one daily rate whatever the duration
+     * («6 USD يومياً»); the total is the rate × days.
      *
-     * @param  list<array{placement: string, target_type: string, days: int|string}>  $options
+     * @param  list<array{placement: string, target_type: string, days: int|string, price_per_day_usd: string|int|float}>  $options
      */
     private function assertDistinctPromotionOptions(array $options): void
     {
         $seen = [];
+        $rates = [];
         foreach ($options as $option) {
             $key = $option['placement'].'|'.$option['target_type'].'|'.(int) $option['days'];
             if (isset($seen[$key])) {
-                throw ValidationException::withMessages(['promotion_options' => ['Each placement, target type and duration may be priced once.']]);
+                throw ValidationException::withMessages(['promotion_options' => ['Each placement, target type and duration may be offered once.']]);
             }
             $seen[$key] = true;
+
+            $pair = $option['placement'].'|'.$option['target_type'];
+            $rate = bcadd((string) $option['price_per_day_usd'], '0', 2);
+            if (isset($rates[$pair]) && $rates[$pair] !== $rate) {
+                throw ValidationException::withMessages(['promotion_options' => ['Each placement and target type takes one daily rate for all its durations.']]);
+            }
+            $rates[$pair] = $rate;
         }
     }
 

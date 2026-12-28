@@ -10,9 +10,10 @@ use Modules\Investments\Domain\Exceptions\InvestmentException;
 use Modules\Investments\Infrastructure\Persistence\Models\ReviewTask;
 
 /**
- * FR-ADM-14 / UC-51 review queue for projects, progress updates and
- * opportunities, following the Moderation claim model (FR-ADM-01 AC-4,
- * TS-35-05): opening an item claims it for a limited time, a decision needs
+ * FR-ADM-14 / UC-51 review queue for projects, progress updates,
+ * opportunities and opportunity completion updates, following the
+ * Moderation claim model (FR-ADM-01 AC-4, TS-35-05): opening an item claims
+ * it for a limited time, a decision needs
  * the deciding reviewer's live claim token, and the task row is locked and
  * must still be open, so a second or stale decision is refused with 409.
  */
@@ -74,7 +75,8 @@ final class InvestmentReviewQueue
     public function decide(ReviewTask $task, StaffUser $staff, string $claimToken, string $decision, ?string $reason, ?CarbonImmutable $now = null): ReviewTask
     {
         $now ??= CarbonImmutable::now();
-        if ($task->subject_type === ReviewTask::SUBJECT_PROGRESS_UPDATE && $decision === ReviewTask::DECISION_CHANGES) {
+        $isUpdate = in_array($task->subject_type, [ReviewTask::SUBJECT_PROGRESS_UPDATE, ReviewTask::SUBJECT_COMPLETION_UPDATE], true);
+        if ($isUpdate && $decision === ReviewTask::DECISION_CHANGES) {
             throw InvestmentException::decisionNotAllowed();
         }
 

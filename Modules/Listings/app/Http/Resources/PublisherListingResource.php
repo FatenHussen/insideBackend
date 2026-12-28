@@ -66,6 +66,8 @@ final class PublisherListingResource extends JsonResource
             'status' => $listing->status,
             'display_status' => ListingDisplayStatus::of($listing),
             'is_public' => $listing->isPubliclyVisible(),
+            /** «منشور · 240 مشاهدة»: public detail views, one per viewer per day. */
+            'views_count' => (int) $listing->views_count,
             'has_pending_revision' => $listing->status === Listing::STATUS_PUBLISHED && $listing->pending_revision_id !== null,
             'cover_image_url' => $this->coverUrl($listing, $workingImages->first()),
             'hidden' => $listing->hidden_at === null ? null : [
@@ -113,6 +115,7 @@ final class PublisherListingResource extends JsonResource
                 'revision_number' => $working->revision_number,
                 'status' => $working->status,
                 'wizard_step' => $working->wizard_step,
+                'feature_on_approval' => $working->feature_on_approval,
                 'suggested_title' => $this->suggestedTitle($working),
                 'payload' => (object) $working->payload,
                 'submitted_at' => $working->submitted_at?->toISOString(),

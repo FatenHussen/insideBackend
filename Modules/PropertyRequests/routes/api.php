@@ -18,6 +18,8 @@ Route::prefix('mobile/requests')->name('mobile.requests.')->middleware(['auth:sa
     Route::post('', [SeekerRequestController::class, 'store'])->name('store');
     Route::get('{propertyRequest}', [SeekerRequestController::class, 'show'])->whereUuid('propertyRequest')->name('show');
     Route::patch('{propertyRequest}', [SeekerRequestController::class, 'update'])->whereUuid('propertyRequest')->name('update');
+    /** Screen 1:10385 «حذف»: hides a rejected or closed request from its seeker only. */
+    Route::delete('{propertyRequest}', [SeekerRequestController::class, 'destroy'])->whereUuid('propertyRequest')->name('destroy');
     Route::post('{propertyRequest}/close', [SeekerRequestController::class, 'close'])->whereUuid('propertyRequest')->name('close');
     Route::post('{propertyRequest}/continuation', [SeekerRequestController::class, 'answerContinuation'])->whereUuid('propertyRequest')->name('continuation');
     Route::get('{propertyRequest}/matches', [SeekerRequestController::class, 'matches'])->whereUuid('propertyRequest')->name('matches');

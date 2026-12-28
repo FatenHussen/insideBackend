@@ -13,15 +13,17 @@ use Modules\Investments\Application\Services\InvestmentReviewQueue;
 use Modules\Investments\Http\Resources\OpportunityResource;
 use Modules\Investments\Http\Resources\ProjectResource;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
+use Modules\Investments\Infrastructure\Persistence\Models\OpportunityCompletionUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ReviewTask;
 
 /**
- * FR-ADM-14 / UC-51 review of projects, progress updates and opportunities
- * (investments.review). The reviewer sees the submitted data, its documents
- * and the disclaimer that will be attached (UC-51 step 2), claims the item,
- * then approves, rejects with a reason, or requests changes.
+ * FR-ADM-14 / UC-51 review of projects, progress updates, opportunities and
+ * opportunity completion updates (investments.review). The reviewer sees the
+ * submitted data, its documents and the disclaimer that will be attached
+ * (UC-51 step 2), claims the item, then approves, rejects with a reason, or
+ * requests changes.
  */
 final class StaffReviewController extends Controller
 {
@@ -49,10 +51,14 @@ final class StaffReviewController extends Controller
     public function show(Request $request, ReviewTask $task): JsonResponse
     {
         $subject = match ($task->subject_type) {
-            ReviewTask::SUBJECT_OPPORTUNITY => ['opportunity' => OpportunityResource::for(Opportunity::query()->findOrFail($task->subject_id), ProjectResource::AUDIENCE_STAFF)->resolve($request)],
-            ReviewTask::SUBJECT_PROJECT => ['project' => ProjectResource::for(Project::query()->findOrFail($task->subject_id), ProjectResource::AUDIENCE_STAFF)->resolve($request)],
+            ReviewTask::SUBJECT_OPPORTUNITY => ['opportunity' => OpportunityResource::for(Opportunity::query()->withTrashed()->findOrFail($task->subject_id), ProjectResource::AUDIENCE_STAFF)->resolve($request)],
+            ReviewTask::SUBJECT_COMPLETION_UPDATE => [
+                'opportunity' => OpportunityResource::for(Opportunity::query()->withTrashed()->findOrFail((string) $task->opportunity_id), ProjectResource::AUDIENCE_STAFF)->resolve($request),
+                'completion_update_id' => OpportunityCompletionUpdate::query()->findOrFail($task->subject_id)->id,
+            ],
+            ReviewTask::SUBJECT_PROJECT => ['project' => ProjectResource::for(Project::query()->withTrashed()->findOrFail($task->subject_id), ProjectResource::AUDIENCE_STAFF)->resolve($request)],
             default => [
-                'project' => ProjectResource::for(Project::query()->findOrFail((string) $task->project_id), ProjectResource::AUDIENCE_STAFF)->resolve($request),
+                'project' => ProjectResource::for(Project::query()->withTrashed()->findOrFail((string) $task->project_id), ProjectResource::AUDIENCE_STAFF)->resolve($request),
                 'progress_update_id' => ProgressUpdate::query()->findOrFail($task->subject_id)->id,
             ],
         };

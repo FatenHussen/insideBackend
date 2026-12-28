@@ -89,6 +89,8 @@ final class PublisherListingController extends Controller
                     ->whereIn('id', ListingAvailabilityCheck::query()->whereNull('responded_at')->select('listing_id'))->count(),
                 'over_limit' => (clone $base)->whereNull('archived_at')
                     ->where('hidden_reason', 'like', '%'.Listing::HIDDEN_OVER_LIMIT.'%')->count(),
+                /** «1,240 مشاهدة» on «حسابي/مكتب» (Figma 1:13317), archived listings included. */
+                'views_total' => (int) (clone $base)->sum('views_count'),
             ],
         ]);
     }
@@ -207,9 +209,16 @@ final class PublisherListingController extends Controller
     public function submit(Request $request, string $listing): JsonResponse
     {
         $record = $this->owned($request, $listing);
-        $data = $request->validate(['accepted_terms_version_id' => ['sometimes', 'nullable', 'uuid']]);
+        $data = $request->validate([
+            'accepted_terms_version_id' => ['sometimes', 'nullable', 'uuid'],
+            /** «ميّز الإعلان بعد القبول» (Figma 1:14072): office listings only. */
+            'feature_on_approval' => [$record->publisher_type === Listing::PUBLISHER_OFFICE ? 'sometimes' : 'prohibited', 'boolean'],
+        ]);
 
-        $this->publishing->submit($record, $this->customer($request), $data['accepted_terms_version_id'] ?? null, $request->ip(), $request->userAgent());
+        $this->publishing->submit(
+            $record, $this->customer($request), $data['accepted_terms_version_id'] ?? null, $request->ip(), $request->userAgent(),
+            (bool) ($data['feature_on_approval'] ?? false),
+        );
 
         return ApiResponse::success($request, ['listing' => (new PublisherListingResource($record->refresh()))->resolve($request)]);
     }

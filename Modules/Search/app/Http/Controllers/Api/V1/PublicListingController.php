@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Storage;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Application\Services\ListingViewCounter;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
@@ -29,7 +30,7 @@ final class PublicListingController extends Controller
 {
     use MarksFavorites;
 
-    public function __construct(private ListingSearch $search) {}
+    public function __construct(private ListingSearch $search, private ListingViewCounter $views) {}
 
     public function index(ListingSearchRequest $request): JsonResponse
     {
@@ -327,6 +328,7 @@ final class PublicListingController extends Controller
         abort_if($record === null, 404);
 
         $this->markFavorites($request, [$record]);
+        $this->views->record($record, $request);
 
         return ApiResponse::success($request, ['listing' => (new PublicListingResource($record))->resolve($request)]);
     }

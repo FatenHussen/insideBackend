@@ -75,12 +75,16 @@ class PromotionPaymentTest extends TestCase
         $this->getJson('/api/v1/mobile/payments/promotion-options')->assertOk()
             ->assertJsonCount(2, 'data.items')
             ->assertJsonPath('data.items.0.placement', 'home')
-            ->assertJsonPath('data.items.0.price', ['amount' => '25.00', 'currency' => 'USD'])
-            ->assertJsonPath('data.items.0.gateway_amount.amount', '250000.00');
+            ->assertJsonPath('data.items.0.price_per_day_usd', '3.57')
+            ->assertJsonPath('data.items.0.total', ['amount' => '24.99', 'currency' => 'USD'])
+            ->assertJsonPath('data.items.0.price', ['amount' => '24.99', 'currency' => 'USD'])
+            ->assertJsonPath('data.items.0.gateway_amount.amount', '249900.00');
         $this->getJson('/api/v1/mobile/payments/promotion-quote?placement=home&target_type=organization&days=7')->assertOk()
             ->assertJsonPath('data.quote.target_id', $organization->id)
             ->assertJsonPath('data.quote.available', true)
-            ->assertJsonPath('data.quote.price.amount', '25.00');
+            ->assertJsonPath('data.quote.price_per_day_usd', '3.57')
+            ->assertJsonPath('data.quote.total.amount', '24.99')
+            ->assertJsonPath('data.quote.price.amount', '24.99');
         $this->getJson('/api/v1/mobile/payments/promotion-quote?placement=home&target_type=organization&days=3')
             ->assertUnprocessable()->assertJsonPath('error.code', 'PROMOTION_OPTION_UNKNOWN');
 
@@ -88,7 +92,8 @@ class PromotionPaymentTest extends TestCase
             'placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'method' => 'sham_cash',
         ])->assertCreated()
             ->assertJsonPath('data.payment.purpose', 'promotion')
-            ->assertJsonPath('data.payment.gateway_amount.amount', '250000.00')
+            ->assertJsonPath('data.payment.gateway_amount.amount', '249900.00')
+            ->assertJsonPath('data.payment.subject.price_per_day_usd', '3.57')
             ->json('data.payment.id'));
         $this->postJson('/api/v1/mobile/payments/promotion-checkout', [
             'placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'method' => 'sham_cash',
@@ -152,7 +157,7 @@ class PromotionPaymentTest extends TestCase
 
         $payment = Payment::query()->findOrFail($this->postJson('/api/v1/mobile/payments/promotion-checkout', [
             'placement' => 'search', 'target_type' => 'listing', 'target_id' => $promotedListing->id, 'days' => 7, 'method' => 'sham_cash',
-        ])->assertCreated()->assertJsonPath('data.payment.price.amount', '15.0000')->json('data.payment.id'));
+        ])->assertCreated()->assertJsonPath('data.payment.price.amount', '14.0000')->json('data.payment.id'));
         $this->getJson('/api/v1/public/listings')->assertOk()->assertJsonPath('data.items.0.id', $newerListing->id);
 
         $this->gatewayCallback($payment, 'succeeded')->assertOk();
@@ -175,9 +180,9 @@ class PromotionPaymentTest extends TestCase
         $this->putJson('/api/v1/admin/payments/settings', [
             'featuring_options' => [],
             'promotion_options' => [
-                ['placement' => 'search', 'target_type' => 'listing', 'days' => 7, 'price_usd' => '15'],
-                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_usd' => '25'],
-                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_usd' => '30'],
+                ['placement' => 'search', 'target_type' => 'listing', 'days' => 7, 'price_per_day_usd' => '2'],
+                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_per_day_usd' => '3.57'],
+                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_per_day_usd' => '3.57'],
             ],
             'promotion_capacity' => $capacity,
         ])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['promotion_options']]]);
@@ -185,12 +190,12 @@ class PromotionPaymentTest extends TestCase
         $this->putJson('/api/v1/admin/payments/settings', [
             'featuring_options' => [],
             'promotion_options' => [
-                ['placement' => 'search', 'target_type' => 'listing', 'days' => 7, 'price_usd' => '15'],
-                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_usd' => '25'],
+                ['placement' => 'search', 'target_type' => 'listing', 'days' => 7, 'price_per_day_usd' => '2'],
+                ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_per_day_usd' => '3.57'],
             ],
             'promotion_capacity' => $capacity,
         ])->assertOk()
-            ->assertJsonPath('data.promotion_options.0', ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_usd' => '25.00'])
+            ->assertJsonPath('data.promotion_options.0', ['placement' => 'home', 'target_type' => 'organization', 'days' => 7, 'price_per_day_usd' => '3.57', 'price_usd' => '24.99'])
             ->assertJsonPath('data.promotion_capacity', $capacity);
     }
 

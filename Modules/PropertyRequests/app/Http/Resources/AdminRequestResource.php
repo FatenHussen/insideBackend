@@ -60,6 +60,7 @@ final class AdminRequestResource extends JsonResource
             'continuation_asked_at' => $model->continuation_asked_at?->toISOString(),
             'no_response' => $model->no_response_flagged_at !== null,
             'no_response_flagged_at' => $model->no_response_flagged_at?->toISOString(),
+            'seeker_hidden_at' => $model->seeker_hidden_at?->toISOString(),
             'offers_count' => $this->whenCounted('offers'),
             'created_at' => $model->created_at->toISOString(),
             'updated_at' => $model->updated_at->toISOString(),

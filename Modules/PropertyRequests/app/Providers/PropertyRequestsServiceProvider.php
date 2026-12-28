@@ -50,7 +50,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
 
     /**
      * FR-NTF-01 seeker notifications and FR-NTF-05 staff notifications for
-     * requests and offers.
+     * requests and offers. The seeker texts follow the approved notifications
+     * screen (1:10441); the request title arrives as `summary_ar`/`summary_en`.
      *
      * @return array<string, array{category: string, screen: string, title_ar: string, title_en: string, body_ar: string, body_en: string}>
      */
@@ -64,8 +65,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
             ],
             'request.rejected' => [
                 'category' => 'operational', 'screen' => 'property_request',
-                'title_ar' => 'تعذّر قبول طلبك', 'title_en' => 'Your request was not accepted',
-                'body_ar' => 'لم يُقبل طلبك رقم :reference. السبب: :reason_ar', 'body_en' => 'Request :reference was not accepted. Reason: :reason_en',
+                'title_ar' => 'انرفض طلبك «:summary_ar»', 'title_en' => 'Your request “:summary_en” was rejected',
+                'body_ar' => 'شوف السبب وعدّل الطلب', 'body_en' => 'See the reason and edit your request.',
             ],
             'request.closed' => [
                 'category' => 'operational', 'screen' => 'property_request',
@@ -84,8 +85,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
             ],
             'request.continuation_question' => [
                 'category' => 'operational', 'screen' => 'property_request',
-                'title_ar' => 'ما زلت تبحث؟', 'title_en' => 'Still searching?',
-                'body_ar' => 'هل ما زلت تبحث عن عقار لطلبك رقم :reference؟', 'body_en' => 'Are you still looking for a property for request :reference?',
+                'title_ar' => 'ما زلت تبحث عن «:summary_ar»؟', 'title_en' => 'Still searching for “:summary_en”?',
+                'body_ar' => 'جاوب حتى نضل نبعتلك عروض', 'body_en' => 'Answer so we keep sending you offers.',
             ],
             'request.assigned' => [
                 'category' => 'operational', 'screen' => 'admin_property_request',

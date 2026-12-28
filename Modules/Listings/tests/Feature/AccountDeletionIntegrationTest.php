@@ -32,7 +32,7 @@ class AccountDeletionIntegrationTest extends TestCase
         $requestId = (string) Str::uuid();
         DB::table('account_deletion_requests')->insert([
             'id' => $requestId, 'user_id' => $owner->id, 'status' => 'awaiting_integrations',
-            'pending_integrations' => json_encode(['listings.archive', 'notifications.deregister', 'financial_records.anonymize']),
+            'pending_integrations' => json_encode(['listings.archive', 'notifications.deregister', 'privacy_policy.retention', 'unregistered.step']),
             'confirmed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -44,10 +44,16 @@ class AccountDeletionIntegrationTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/public/listings/'.$id)->assertNotFound();
 
-        // GAP-014: no participant exists for financial anonymisation, so it stays pending.
+        // The retention purge waits for its period; a step nobody handles stays pending.
         $request = DB::table('account_deletion_requests')->where('id', $requestId)->first();
         $this->assertSame('awaiting_integrations', $request->status);
-        $this->assertSame(['financial_records.anonymize'], json_decode($request->pending_integrations, true));
+        $this->assertSame(['privacy_policy.retention', 'unregistered.step'], json_decode($request->pending_integrations, true));
         $this->assertSame(2, DB::table('audit_logs')->where('event_type', 'customer.deletion_step_completed')->count());
+
+        $this->travel(31)->days();
+        Artisan::call('identity:process-deletions');
+        $request = DB::table('account_deletion_requests')->where('id', $requestId)->first();
+        $this->assertSame(['unregistered.step'], json_decode($request->pending_integrations, true));
+        $this->assertSame(3, DB::table('audit_logs')->where('event_type', 'customer.deletion_step_completed')->count());
     }
 }

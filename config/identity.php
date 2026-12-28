@@ -74,6 +74,14 @@ return [
     'deleted_phone_reuse_days' => (int) env('INSIDE_DELETED_PHONE_REUSE_DAYS', 30),
 
     /**
+     * Days after a confirmed deletion before the profile's name, email,
+     * picture and home region are erased (the `privacy_policy.retention`
+     * step). Default 30 follows the phone cooling period until the published
+     * retention policy says otherwise (GAP-014).
+     */
+    'deleted_profile_retention_days' => (int) env('INSIDE_DELETED_PROFILE_RETENTION_DAYS', 30),
+
+    /**
      * Demo customer accounts for the app team and store review. Off by default.
      *
      * While enabled, the phones below get no SMS: their login code is the

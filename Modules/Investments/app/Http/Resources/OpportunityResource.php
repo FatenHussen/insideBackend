@@ -5,21 +5,24 @@ namespace Modules\Investments\Http\Resources;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
+use Modules\Investments\Application\Services\InvestmentViewCounter;
 use Modules\Investments\Infrastructure\Persistence\Models\Interest;
+use Modules\Investments\Infrastructure\Persistence\Models\InvestmentView;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
+use Modules\Investments\Infrastructure\Persistence\Models\OpportunityCompletionUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 /**
  * An opportunity as one audience sees it. Every audience gets the disclaimer
- * in force (FR-INV-04 AC-2). The publishing company never receives anything
- * about interested persons, not even a count (INS-ROL-105); only staff see the
- * number of registrations, and personal data only through the interest routes.
- * The public detail adds the caller's own registration state separately
- * (`viewer_interest`), never anyone else's.
+ * in force (FR-INV-04 AC-2) and whether it still takes registrations
+ * (`is_open`). The publishing company sees how many people registered
+ * («9 مهتم») and how many viewed it («320 مشاهدة»), as numbers only: it never
+ * receives who registered (INS-ROL-105), and staff reach personal data only
+ * through the interest routes. The public detail adds the caller's own
+ * registration state separately (`viewer_interest`), never anyone else's.
  *
  * @mixin Opportunity
  */
@@ -41,23 +44,31 @@ final class OpportunityResource extends JsonResource
         /** @var Opportunity $opportunity */
         $opportunity = $this->resource;
         $public = $this->audience === ProjectResource::AUDIENCE_PUBLIC;
-        $region = $opportunity->region_id === null ? null : Region::query()->find($opportunity->region_id);
+        $location = ProjectResource::regionWithGovernorate($opportunity->region_id);
         $files = $opportunity->files()->get()->filter(fn (OpportunityFile $file): bool => ! $public || $file->is_public)->values();
         $cover = $files->first(fn (OpportunityFile $file): bool => $file->is_public && $file->kind === OpportunityFile::KIND_IMAGE);
 
         $payload = [
             'id' => $opportunity->id,
+            'reference' => $opportunity->reference,
             'kind' => $opportunity->kind,
+            'sector' => $opportunity->sector,
             'title' => $opportunity->title,
             'underlying_description' => $opportunity->underlying_description,
-            'region' => $region === null ? null : ['id' => $region->id, 'name' => ['ar' => $region->name_ar, 'en' => $region->name_en]],
+            'region' => $location['region'],
+            'location' => $location,
             'total_cost' => ['amount' => $opportunity->total_cost_amount, 'currency' => $opportunity->currency],
             'minimum_participation' => ['amount' => $opportunity->minimum_participation_amount, 'currency' => $opportunity->currency],
             'collection_closes_on' => $opportunity->collection_closes_on->toDateString(),
+            /** False once the closing day is over (server time) or the company closed it («مغلقة»). */
+            'is_open' => $opportunity->isOpen(),
+            'closed_at' => $opportunity->closed_at?->toISOString(),
             'investment_starts_on' => $opportunity->investment_starts_on->toDateString(),
             'investment_starts_precision' => $opportunity->investment_starts_precision ?? Opportunity::PRECISION_DAY,
             'expected_return' => [
                 'percentage' => $opportunity->expected_return_percentage,
+                /** The upper end of a range («12–16%»); null for a single figure. */
+                'max_percentage' => $opportunity->expected_return_max_percentage,
                 'note' => $opportunity->expected_return_note,
                 'period' => $opportunity->return_period,
                 'is_estimated' => (bool) ($opportunity->return_is_estimated ?? true),
@@ -90,11 +101,23 @@ final class OpportunityResource extends JsonResource
             'submission_version' => $opportunity->submission_version,
             'last_decision_reason' => $opportunity->last_decision_reason,
             'submitted_at' => $opportunity->submitted_at?->toISOString(),
+            'close_reason' => $opportunity->close_reason,
+            'interest_count' => Interest::query()->where('opportunity_id', $opportunity->id)->count(),
+            'views_count' => app(InvestmentViewCounter::class)->countFor(InvestmentView::SUBJECT_OPPORTUNITY, $opportunity->id),
+            /** Newest first; the public value moves only when one is approved. */
+            'completion_updates' => OpportunityCompletionUpdate::query()->where('opportunity_id', $opportunity->id)
+                ->orderByDesc('submitted_at')->orderByDesc('id')->get()
+                ->map(fn (OpportunityCompletionUpdate $update): array => [
+                    'id' => $update->id,
+                    'completion_percentage' => $update->completion_percentage,
+                    'previous_percentage' => $update->previous_percentage,
+                    'note' => $update->note,
+                    'status' => $update->status,
+                    'decision_reason' => $update->decision_reason,
+                    'submitted_at' => $update->submitted_at->toISOString(),
+                    'decided_at' => $update->decided_at?->toISOString(),
+                ])->values()->all(),
         ];
-
-        if ($this->audience === ProjectResource::AUDIENCE_STAFF) {
-            $payload['interest_count'] = Interest::query()->where('opportunity_id', $opportunity->id)->count();
-        }
 
         return $payload;
     }

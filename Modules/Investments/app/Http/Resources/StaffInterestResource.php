@@ -25,6 +25,7 @@ final class StaffInterestResource extends JsonResource
 
         return [
             'id' => $interest->id,
+            'reference' => $interest->reference,
             'opportunity_id' => $interest->opportunity_id,
             'seeker' => $seeker === null ? null : [
                 'id' => $seeker->id,

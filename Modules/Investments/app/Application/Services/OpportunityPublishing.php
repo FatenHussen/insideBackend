@@ -26,10 +26,10 @@ final class OpportunityPublishing
     public const MAX_FILES = 30;
 
     private const CONTENT_FIELDS = [
-        'kind', 'title', 'underlying_description', 'region_id', 'currency', 'total_cost_amount',
+        'kind', 'sector', 'title', 'underlying_description', 'region_id', 'currency', 'total_cost_amount',
         'minimum_participation_amount', 'collection_closes_on', 'investment_starts_on', 'investment_starts_precision',
-        'expected_return_percentage', 'expected_return_note', 'return_period', 'return_is_estimated', 'funds_return_on',
-        'completion_percentage',
+        'expected_return_percentage', 'expected_return_max_percentage', 'expected_return_note', 'return_period',
+        'return_is_estimated', 'funds_return_on', 'completion_percentage',
     ];
 
     public function __construct(
@@ -45,7 +45,7 @@ final class OpportunityPublishing
     {
         return DB::transaction(function () use ($data, $publisherType, $organizationId, $actor): Opportunity {
             $opportunity = new Opportunity;
-            $opportunity->forceFill($this->content($data) + [
+            $opportunity->forceFill($this->content($data) + Opportunity::nextReference() + [
                 'publisher_type' => $publisherType,
                 'company_organization_id' => $organizationId,
                 'created_by_user_id' => $actor instanceof StaffUser ? null : $actor->getAuthIdentifier(),
@@ -157,9 +157,51 @@ final class OpportunityPublishing
         return $published;
     }
 
-    /** UC-33 ر1 and the ordering of the money figures. */
+    /**
+     * Screen «إغلاق الفرصة»: the company stops new registrations of a
+     * published, still open opportunity before its closing date. It stays
+     * public and reads as closed; existing registrations stay with INSIDE.
+     */
+    public function close(Opportunity $opportunity, ?string $reason, Authenticatable $actor): Opportunity
+    {
+        return DB::transaction(function () use ($opportunity, $reason, $actor): Opportunity {
+            $locked = Opportunity::query()->whereKey($opportunity->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Opportunity::STATUS_PUBLISHED) {
+                throw InvestmentException::opportunityNotPublished();
+            }
+            if (! $locked->isOpen()) {
+                throw InvestmentException::opportunityClosed();
+            }
+            $locked->forceFill(['closed_at' => CarbonImmutable::now(), 'close_reason' => $reason])->save();
+            $this->audit->record('investment.opportunity_closed', $actor, 'investment_opportunity', $locked->id,
+                ['reason' => $reason], ['closed_at' => null], ['closed_at' => $locked->closed_at?->toISOString()]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Screen «فرصة مرفوضة»: the company deletes an opportunity that is not
+     * public (draft, rejected or changes requested). The row is soft-deleted,
+     * so its reference and review history stay; it leaves every list.
+     */
+    public function delete(Opportunity $opportunity, Authenticatable $actor): void
+    {
+        DB::transaction(function () use ($opportunity, $actor): void {
+            $locked = $this->lockEditable($opportunity);
+            $locked->delete();
+            $this->audit->record('investment.opportunity_deleted', $actor, 'investment_opportunity', $locked->id,
+                ['reference' => $locked->reference], ['status' => $locked->status], ['deleted' => true]);
+        });
+    }
+
+    /** UC-33 ر1, the ordering of the money figures and of the return range. */
     private function assertConsistent(Opportunity $opportunity): void
     {
+        $maximum = $opportunity->expected_return_max_percentage;
+        if ($maximum !== null && bccomp((string) $maximum, (string) $opportunity->expected_return_percentage, 2) < 0) {
+            throw InvestmentException::expectedReturnRangeInvalid();
+        }
         if (! $opportunity->funds_return_on->greaterThan($opportunity->investment_starts_on)) {
             throw InvestmentException::fundsReturnBeforeStart();
         }

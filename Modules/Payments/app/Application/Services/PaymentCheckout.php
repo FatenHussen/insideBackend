@@ -37,8 +37,8 @@ use Throwable;
  *   screen quotes it (SubscriptionChanges::quote); discounts do not apply;
  * - downgrade: never paid, it is scheduled for renewal (BR-30);
  * - featuring: the administration's USD price for the chosen duration;
- * - promotion (FR-OFC-09, D3): the administration's USD price for the chosen
- *   placement, target kind and duration.
+ * - promotion (FR-OFC-09, D3): the administration's daily USD rate for the
+ *   chosen placement and target kind, times the chosen duration.
  */
 final class PaymentCheckout
 {
@@ -76,17 +76,75 @@ final class PaymentCheckout
         $discount = $purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE ? null : $this->redeemableDiscount($organization->id, $version, $now);
         $discountAmount = $discount === null ? '0' : $this->discountAmount($discount, $price, $currency);
 
-        $names = [
-            VerifiedPayment::PURPOSE_SUBSCRIPTION_NEW => ['اشتراك في باقة ', 'Package subscription: '],
-            VerifiedPayment::PURPOSE_SUBSCRIPTION_RENEWAL => ['تجديد باقة ', 'Package renewal: '],
-            VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE => ['ترقية إلى باقة ', 'Package upgrade to: '],
-        ][$purpose];
-
-        return $this->open($gateway, $method, $payer, $organization->id, $purpose, [
+        $remainingDays = $purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE && is_int($quote['remaining_days']) ? $quote['remaining_days'] : null;
+        [$descriptionAr, $descriptionEn] = self::subscriptionLine($purpose, (string) $version->name_ar, (string) $version->name_en, (int) $version->duration_days, $remainingDays);
+        $subject = [
             'package_version_id' => $version->id,
             'subscription_id' => is_string($current) ? $current : null,
             'special_discount_id' => $discount?->id,
-        ], $names[0].$version->name_ar, $names[1].$version->name_en, $price, $discountAmount, $currency, $now);
+        ];
+        if ($purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE) {
+            $subject['remaining_days'] = $remainingDays;
+        }
+
+        return $this->open($gateway, $method, $payer, $organization->id, $purpose, $subject, $descriptionAr, $descriptionEn, $price, $discountAmount, $currency, $now);
+    }
+
+    /**
+     * The payment line as the payment screens write it, kept on the payment
+     * and copied to its receipt: «ترقية إلى نخبة (7 أيام)», «اشتراك «احترافية»
+     * شهري», «تجديد «احترافية» شهري». Payments already stored keep their text.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function subscriptionLine(string $purpose, string $nameAr, string $nameEn, int $durationDays, ?int $remainingDays): array
+    {
+        if ($purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_UPGRADE) {
+            return $remainingDays === null
+                ? ['ترقية إلى '.$nameAr, 'Upgrade to '.$nameEn]
+                : ['ترقية إلى '.$nameAr.' ('.self::daysAr($remainingDays).')', 'Upgrade to '.$nameEn.' ('.self::daysEn($remainingDays).')'];
+        }
+        [$periodAr, $periodEn] = self::periodWords($durationDays);
+        $renewal = $purpose === VerifiedPayment::PURPOSE_SUBSCRIPTION_RENEWAL;
+
+        return [
+            ($renewal ? 'تجديد' : 'اشتراك').' «'.$nameAr.'» '.$periodAr,
+            $periodEn.' "'.$nameEn.'" '.($renewal ? 'renewal' : 'subscription'),
+        ];
+    }
+
+    /**
+     * The package period as one word where there is one (30 days = شهري);
+     * any other length is written in days.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function periodWords(int $durationDays): array
+    {
+        return match ($durationDays) {
+            7 => ['أسبوعي', 'Weekly'],
+            30 => ['شهري', 'Monthly'],
+            90 => ['ربع سنوي', 'Quarterly'],
+            180 => ['نصف سنوي', 'Half-yearly'],
+            365 => ['سنوي', 'Yearly'],
+            default => ['لمدة '.self::daysAr($durationDays), $durationDays.'-day'],
+        };
+    }
+
+    /** Arabic day count: يوم واحد، يومان، 3–10 أيام، 11 يوماً فأكثر. */
+    public static function daysAr(int $days): string
+    {
+        return match (true) {
+            $days === 1 => 'يوم واحد',
+            $days === 2 => 'يومان',
+            $days >= 3 && $days <= 10 => $days.' أيام',
+            default => $days.' يوماً',
+        };
+    }
+
+    public static function daysEn(int $days): string
+    {
+        return $days === 1 ? '1 day' : $days.' days';
     }
 
     /** @throws PaymentException */
@@ -116,7 +174,10 @@ final class PaymentCheckout
      * When the requested start does not fit, `starts_at` is the nearest one
      * that does (ر1), or null when nothing fits within a year.
      *
-     * @return array{placement: string, target_type: string, target_id: string, days: int, price: array{amount: string, currency: string}, gateway_amount: array{amount: string, currency: string, rate: string}|null, requested_starts_at: string, available: bool, starts_at: string|null, ends_at: string|null}
+     * `price_per_day_usd` is the administration's daily rate and `total`
+     * (also given as `price`) is rate × days: «6 USD × 14 يوماً = 84 USD».
+     *
+     * @return array{placement: string, target_type: string, target_id: string, days: int, price_per_day_usd: string, total: array{amount: string, currency: string}, price: array{amount: string, currency: string}, gateway_amount: array{amount: string, currency: string, rate: string}|null, requested_starts_at: string, available: bool, starts_at: string|null, ends_at: string|null}
      *
      * @throws PromotionException
      */
@@ -134,6 +195,8 @@ final class PaymentCheckout
             'target_type' => $targetType,
             'target_id' => $target['id'],
             'days' => $days,
+            'price_per_day_usd' => $option['price_per_day_usd'],
+            'total' => ['amount' => $option['price_usd'], 'currency' => 'USD'],
             'price' => ['amount' => $option['price_usd'], 'currency' => 'USD'],
             'gateway_amount' => $this->gatewayAmount($option['price_usd'], $now),
             'requested_starts_at' => $requested->toISOString(),
@@ -172,19 +235,27 @@ final class PaymentCheckout
             'target_type' => $targetType,
             'target_id' => $target['id'],
             'promotion_days' => $days,
+            'price_per_day_usd' => $option['price_per_day_usd'],
             'starts_at' => $requested?->toISOString(),
-        ], 'ظهور مروّج في '.$placeAr.' لـ'.$target['label_ar'].' لمدة '.$days.' يوماً',
-            'Promoted placement on '.$placeEn.' for '.$target['label_en'].' for '.$days.' days',
+        ], 'ظهور مروّج في '.$placeAr.' لـ'.$target['label_ar'].' لمدة '.self::daysAr($days),
+            'Promoted placement on '.$placeEn.' for '.$target['label_en'].' for '.self::daysEn($days),
             bcadd($option['price_usd'], '0', 4), '0', 'USD', $now);
     }
 
-    /** @return list<array{placement: string, target_type: string, days: int, price: array{amount: string, currency: string}, gateway_amount: array{amount: string, currency: string, rate: string}|null}> */
+    /**
+     * UC-28 step 1: each placement, target and duration with its daily rate
+     * and the total for that duration (`price` repeats `total`).
+     *
+     * @return list<array{placement: string, target_type: string, days: int, price_per_day_usd: string, total: array{amount: string, currency: string}, price: array{amount: string, currency: string}, gateway_amount: array{amount: string, currency: string, rate: string}|null}>
+     */
     public function promotionOptions(?CarbonImmutable $now = null): array
     {
         return array_map(fn (array $option): array => [
             'placement' => $option['placement'],
             'target_type' => $option['target_type'],
             'days' => $option['days'],
+            'price_per_day_usd' => $option['price_per_day_usd'],
+            'total' => ['amount' => $option['price_usd'], 'currency' => 'USD'],
             'price' => ['amount' => $option['price_usd'], 'currency' => 'USD'],
             'gateway_amount' => $this->gatewayAmount($option['price_usd'], $now),
         ], $this->settings->promotionOptions());
@@ -254,7 +325,7 @@ final class PaymentCheckout
     }
 
     /**
-     * @return array{placement: string, target_type: string, days: int, price_usd: string}
+     * @return array{placement: string, target_type: string, days: int, price_per_day_usd: string, price_usd: string}
      *
      * @throws PromotionException
      */

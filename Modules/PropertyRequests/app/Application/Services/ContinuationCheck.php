@@ -28,7 +28,11 @@ final class ContinuationCheck
     /** UC-15 A2. */
     public const NO_RESPONSE_DAYS = 7;
 
-    public function __construct(private RequestTimeline $timeline, private NotificationDispatcher $notifications) {}
+    public function __construct(
+        private RequestTimeline $timeline,
+        private NotificationDispatcher $notifications,
+        private RequestSummary $summary,
+    ) {}
 
     /** @return array{asked: int, flagged: int} */
     public function run(?CarbonImmutable $now = null): array
@@ -58,9 +62,16 @@ final class ContinuationCheck
                     $request->forceFill(['continuation_asked_at' => $now])->save();
                     $this->timeline->record($request, 'request.continuation_asked', PropertyRequestEvent::ACTOR_SYSTEM, null,
                         [], null, null, true, $now);
+                    /**
+                     * «ما زلت تبحث عن «شقة للشراء في المزة»؟» (screen 1:10441). The
+                     * in-app question (1:10538) also names the request and the
+                     * inactivity period, so both travel in data.
+                     */
                     $this->notifications->toCustomer($request->seeker_user_id, 'request.continuation_question', [
                         'request_id' => $request->id,
                         'reference' => $request->reference,
+                        'inactive_days' => self::INACTIVITY_DAYS,
+                        ...$this->summary->notificationData($request),
                     ], 'request.continuation:'.$request->id.':'.$request->last_activity_at->getTimestamp());
 
                     return true;

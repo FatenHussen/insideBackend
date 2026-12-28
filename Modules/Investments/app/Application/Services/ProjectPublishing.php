@@ -50,7 +50,7 @@ final class ProjectPublishing
     {
         return DB::transaction(function () use ($data, $publisherType, $organizationId, $actor): Project {
             $project = new Project;
-            $project->forceFill($this->content($data) + [
+            $project->forceFill($this->content($data) + Project::nextReference() + [
                 'publisher_type' => $publisherType,
                 'developer_organization_id' => $organizationId,
                 'created_by_user_id' => $actor instanceof StaffUser ? null : $actor->getAuthIdentifier(),
@@ -191,6 +191,21 @@ final class ProjectPublishing
     }
 
     /**
+     * Screen «مشروع مرفوض»: the developer deletes a project that is not
+     * public (draft, rejected or changes requested). The row is soft-deleted,
+     * so its reference and review history stay; it leaves every list.
+     */
+    public function delete(Project $project, Authenticatable $actor): void
+    {
+        DB::transaction(function () use ($project, $actor): void {
+            $locked = $this->lockEditable($project);
+            $locked->delete();
+            $this->audit->record('investment.project_deleted', $actor, 'investment_project', $locked->id,
+                ['reference' => $locked->reference], ['status' => $locked->status], ['deleted' => true]);
+        });
+    }
+
+    /**
      * Re-derives min and max unit price per currency (FR-INV-02 AC-2). Prices
      * are compared as exact decimals, never as floats.
      */
@@ -231,7 +246,7 @@ final class ProjectPublishing
      * before the edit, so re-saving a draft never turns a sold unit back into
      * an available one; a new unit is available.
      *
-     * @param  list<array{unit_code?: string|null, details: string, rooms?: int|string|null, area_sqm: string|int|float, price_amount: string|int|float, price_currency: string, availability?: string}>  $units
+     * @param  list<array{unit_code?: string|null, property_type_id?: string|null, details: string, rooms?: int|string|null, area_sqm: string|int|float, price_amount: string|int|float, price_currency: string, availability?: string}>  $units
      */
     private function replaceUnits(Project $project, array $units): void
     {
@@ -244,6 +259,7 @@ final class ProjectPublishing
             ProjectUnit::query()->create([
                 'project_id' => $project->id,
                 'unit_code' => $code,
+                'property_type_id' => isset($unit['property_type_id']) ? (string) $unit['property_type_id'] : null,
                 'details' => $unit['details'],
                 'rooms' => isset($unit['rooms']) ? (int) $unit['rooms'] : null,
                 'area_sqm' => (string) $unit['area_sqm'],

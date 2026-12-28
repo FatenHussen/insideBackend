@@ -22,7 +22,8 @@ class InvestmentsServiceProvider extends ServiceProvider
     }
 
     /**
-     * UC-51 step 3 / alternative a1: the publisher learns each review outcome,
+     * UC-51 step 3 / alternative a1: the publisher learns each review outcome
+     * (projects, progress updates, opportunities and completion updates),
      * and INSIDE staff learn of a new registration of interest (UC-34 step 6).
      *
      * @return array<string, array{category: string, screen: string, title_ar: string, title_en: string, body_ar: string, body_en: string}>
@@ -69,6 +70,16 @@ class InvestmentsServiceProvider extends ServiceProvider
                 'category' => 'operational', 'screen' => 'my_investment_opportunity',
                 'title_ar' => 'مطلوب تعديل على الفرصة', 'title_en' => 'Changes requested on your opportunity',
                 'body_ar' => 'الفرصة «:title»: :reason', 'body_en' => 'Opportunity ":title": :reason',
+            ],
+            'investment.completion_update_approved' => [
+                'category' => 'operational', 'screen' => 'my_investment_opportunity',
+                'title_ar' => 'تم قبول تحديث نسبة الاكتمال', 'title_en' => 'Completion update approved',
+                'body_ar' => 'نسبة اكتمال «:title» الآن :percentage٪.', 'body_en' => '":title" is now :percentage% complete.',
+            ],
+            'investment.completion_update_rejected' => [
+                'category' => 'operational', 'screen' => 'my_investment_opportunity',
+                'title_ar' => 'لم يُقبل تحديث نسبة الاكتمال', 'title_en' => 'Completion update not approved',
+                'body_ar' => 'تحديث «:title»: :reason', 'body_en' => 'Update for ":title": :reason',
             ],
             'investment.interest_registered' => [
                 'category' => 'operational', 'screen' => 'investment_interests',

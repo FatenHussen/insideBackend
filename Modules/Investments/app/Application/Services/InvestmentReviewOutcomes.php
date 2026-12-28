@@ -7,6 +7,7 @@ use App\Shared\Contracts\NotificationDispatcher;
 use Carbon\CarbonImmutable;
 use Modules\Investments\Domain\Exceptions\InvestmentException;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
+use Modules\Investments\Infrastructure\Persistence\Models\OpportunityCompletionUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ReviewTask;
@@ -27,6 +28,7 @@ final class InvestmentReviewOutcomes
         match ($task->subject_type) {
             ReviewTask::SUBJECT_PROJECT => $this->applyToProject($task, $decision, $reason, $now),
             ReviewTask::SUBJECT_OPPORTUNITY => $this->applyToOpportunity($task, $decision, $reason, $now),
+            ReviewTask::SUBJECT_COMPLETION_UPDATE => $this->applyToCompletionUpdate($task, $decision, $reason, $now),
             default => $this->applyToProgressUpdate($task, $decision, $reason, $now),
         };
     }
@@ -38,6 +40,16 @@ final class InvestmentReviewOutcomes
             ReviewTask::DECISION_REJECT => 'rejected',
             default => 'changes_requested',
         };
+
+        if ($task->subject_type === ReviewTask::SUBJECT_COMPLETION_UPDATE) {
+            $update = OpportunityCompletionUpdate::query()->findOrFail($task->subject_id);
+            $opportunity = Opportunity::query()->withTrashed()->findOrFail($update->opportunity_id);
+            $this->notifyOwner($opportunity->company_organization_id, 'investment.completion_update_'.$suffix, [
+                'target_id' => $opportunity->id, 'title' => $opportunity->title, 'percentage' => $update->completion_percentage, 'reason' => $task->decision_reason,
+            ], $task);
+
+            return;
+        }
 
         if ($task->subject_type === ReviewTask::SUBJECT_OPPORTUNITY) {
             $opportunity = Opportunity::query()->findOrFail($task->subject_id);
@@ -132,6 +144,28 @@ final class InvestmentReviewOutcomes
 
         if ($approved) {
             $project->forceFill(['completion_percentage' => $update->percentage])->save();
+        }
+    }
+
+    /** Only an approved completion update moves the public percentage, as for project progress. */
+    private function applyToCompletionUpdate(ReviewTask $task, string $decision, ?string $reason, CarbonImmutable $now): void
+    {
+        $opportunity = Opportunity::query()->whereKey((string) $task->opportunity_id)->lockForUpdate()->firstOrFail();
+        $update = OpportunityCompletionUpdate::query()->whereKey($task->subject_id)->lockForUpdate()->firstOrFail();
+        if ($update->status !== OpportunityCompletionUpdate::STATUS_PENDING_REVIEW) {
+            throw InvestmentException::reviewAlreadyDecided();
+        }
+
+        $approved = $decision === ReviewTask::DECISION_APPROVE;
+        $update->forceFill([
+            'status' => $approved ? OpportunityCompletionUpdate::STATUS_APPROVED : OpportunityCompletionUpdate::STATUS_REJECTED,
+            'pending_opportunity_id' => null,
+            'decided_at' => $now,
+            'decision_reason' => $approved ? null : $reason,
+        ])->save();
+
+        if ($approved) {
+            $opportunity->forceFill(['completion_percentage' => $update->completion_percentage])->save();
         }
     }
 

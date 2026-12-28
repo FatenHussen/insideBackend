@@ -12,6 +12,8 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Database\Seeders\InvestmentDisclaimerSeeder;
 use Modules\Investments\Infrastructure\Persistence\Models\DisclaimerVersion;
+use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
+use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
@@ -196,6 +198,67 @@ trait InvestmentTestHelpers
         $this->postJson('/api/v1/admin/investments/reviews/'.$taskId.'/decision', array_filter([
             'decision' => $decision, 'claim_token' => $token, 'reason' => $reason,
         ]))->assertOk();
+    }
+
+    protected function regionId(string $code): string
+    {
+        return Region::query()->where('code', $code)->firstOrFail()->id;
+    }
+
+    /**
+     * A published INSIDE project written straight to the table, for tests of
+     * browsing that need many rows rather than the publication flow.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function insertProject(array $attributes = []): Project
+    {
+        $project = new Project;
+        $project->forceFill($attributes + Project::nextReference() + [
+            'publisher_type' => Project::PUBLISHER_INSIDE,
+            'name' => 'Seeded project',
+            'region_id' => $this->regionId('damascus-mazzeh'),
+            'completion_percentage' => 10,
+            'delivery_date' => now()->addYear()->toDateString(),
+            'payment_method' => Project::PAYMENT_CASH,
+            'status' => Project::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ])->save();
+
+        return $project;
+    }
+
+    /**
+     * A published INSIDE opportunity written straight to the table.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function insertOpportunity(array $attributes = []): Opportunity
+    {
+        $opportunity = new Opportunity;
+        $opportunity->forceFill($attributes + Opportunity::nextReference() + [
+            'publisher_type' => Opportunity::PUBLISHER_INSIDE,
+            'kind' => Opportunity::KIND_DEAL,
+            'title' => 'Seeded opportunity',
+            'underlying_description' => 'A seeded underlying property',
+            'currency' => 'USD',
+            'total_cost_amount' => '100000',
+            'minimum_participation_amount' => '1000',
+            'collection_closes_on' => now()->addMonth()->toDateString(),
+            'investment_starts_on' => now()->addMonths(2)->toDateString(),
+            'expected_return_percentage' => '10',
+            'funds_return_on' => now()->addYears(2)->toDateString(),
+            'status' => Opportunity::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ])->save();
+
+        return $opportunity;
+    }
+
+    protected function signOut(): void
+    {
+        $this->withoutToken();
+        $this->app['auth']->forgetGuards();
     }
 
     protected function currentDisclaimerId(): string

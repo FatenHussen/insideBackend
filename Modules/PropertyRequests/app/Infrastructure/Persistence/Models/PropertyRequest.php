@@ -22,6 +22,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
  *
  * @property string $id
  * @property string $reference
+ * @property int|null $reference_number
  * @property string $seeker_user_id
  * @property string $purpose_id
  * @property string $property_type_id
@@ -57,6 +58,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
  * @property CarbonImmutable|null $continuation_asked_at
  * @property CarbonImmutable|null $no_response_flagged_at
  * @property CarbonImmutable|null $responses_acknowledged_at
+ * @property CarbonImmutable|null $seeker_hidden_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read User|null $seeker
@@ -195,6 +197,13 @@ final class PropertyRequest extends Model
 
     public const CLOSED_BY_SYSTEM = 'system';
 
+    /**
+     * The seeker may hide («حذف», screen 1:10385) only a request that is over.
+     *
+     * @var list<string>
+     */
+    public const SEEKER_HIDEABLE_STATUSES = [self::STATUS_REJECTED, self::STATUS_CLOSED];
+
     protected $table = 'property_requests';
 
     protected $guarded = ['id'];
@@ -212,6 +221,17 @@ final class PropertyRequest extends Model
     public function hasPendingContinuationQuestion(): bool
     {
         return $this->continuation_asked_at !== null && $this->isOpen();
+    }
+
+    /** «REQ-0148»: the sequence number padded to at least four digits. */
+    public static function referenceFor(int $number): string
+    {
+        return 'REQ-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function isHideableBySeeker(): bool
+    {
+        return in_array($this->status, self::SEEKER_HIDEABLE_STATUSES, true);
     }
 
     public function stage(): string
@@ -251,6 +271,17 @@ final class PropertyRequest extends Model
     public function scopeOpen(Builder $query): Builder
     {
         return $query->whereIn('status', self::OPEN_STATUSES);
+    }
+
+    /**
+     * The requests a seeker still sees: everything they have not hidden.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeVisibleToSeeker(Builder $query): Builder
+    {
+        return $query->whereNull('seeker_hidden_at');
     }
 
     /**
@@ -316,6 +347,8 @@ final class PropertyRequest extends Model
             'continuation_asked_at' => 'immutable_datetime',
             'no_response_flagged_at' => 'immutable_datetime',
             'responses_acknowledged_at' => 'immutable_datetime',
+            'seeker_hidden_at' => 'immutable_datetime',
+            'reference_number' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

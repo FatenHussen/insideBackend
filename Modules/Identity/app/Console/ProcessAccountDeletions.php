@@ -4,15 +4,18 @@ namespace Modules\Identity\Console;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Contracts\CustomerDeletionParticipant;
+use App\Shared\Contracts\DeferredCustomerDeletionParticipant;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
  * FR-AUTH-07: runs each module's deletion step for confirmed deletion
- * requests and records which steps are complete. Steps without a registered
- * participant (financial anonymisation, retention policy — GAP-014) stay
- * pending, so the request is never reported complete prematurely.
+ * requests and records which steps are complete. A step without a registered
+ * participant, or one whose waiting period has not passed (the retention
+ * purge), stays pending, so the request is never reported complete
+ * prematurely.
  */
 final class ProcessAccountDeletions extends Command
 {
@@ -39,13 +42,16 @@ final class ProcessAccountDeletions extends Command
             $remaining = [];
 
             foreach ($pending as $key) {
-                if (! isset($participants[$key])) {
+                $participant = $participants[$key] ?? null;
+                if ($participant === null
+                    || ($participant instanceof DeferredCustomerDeletionParticipant
+                        && ! $participant->isDue((string) $request->user_id, CarbonImmutable::parse((string) $request->confirmed_at)))) {
                     $remaining[] = $key;
 
                     continue;
                 }
                 try {
-                    $participants[$key]->handle((string) $request->user_id);
+                    $participant->handle((string) $request->user_id);
                     $completedSteps++;
                     $audit->record('customer.deletion_step_completed', null, 'account_deletion_request', (string) $request->id, ['step' => $key]);
                 } catch (Throwable $exception) {

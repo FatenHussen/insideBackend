@@ -42,12 +42,12 @@ final class SeekerRequestController extends Controller
     public function index(Request $request): JsonResponse
     {
         $seeker = $this->seeker($request);
-        $page = $this->withCounters(PropertyRequest::query()->where('seeker_user_id', $seeker->id))
+        $page = $this->withCounters(PropertyRequest::query()->where('seeker_user_id', $seeker->id)->visibleToSeeker())
             ->with('mergedInto')
             ->orderByDesc('created_at')->orderBy('id')
             ->paginate(20);
         $this->labels->prime($page->getCollection());
-        $openCount = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->open()->count();
+        $openCount = PropertyRequest::query()->where('seeker_user_id', $seeker->id)->visibleToSeeker()->open()->count();
 
         return ApiResponse::success($request, [
             'items' => SeekerRequestResource::collection($page->getCollection())->resolve($request),
@@ -104,6 +104,17 @@ final class SeekerRequestController extends Controller
         $answered = $this->requests->answerContinuation($this->seeker($request), $propertyRequest, $request->boolean('still_searching'));
 
         return ApiResponse::success($request, ['request' => $this->present($request, $answered->id)]);
+    }
+
+    /**
+     * Screen 1:10385 «حذف»: removes a rejected or closed request from «طلباتي».
+     * Any other status is a 409 REQUEST_NOT_DELETABLE; the team keeps the row.
+     */
+    public function destroy(Request $request, string $propertyRequest): JsonResponse
+    {
+        $this->requests->hide($this->seeker($request), $propertyRequest);
+
+        return ApiResponse::success($request, ['deleted' => true]);
     }
 
     /**
