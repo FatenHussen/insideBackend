@@ -32,7 +32,7 @@ class SuspendedAccountAuthTest extends TestCase
         $this->seed(AccessControlDatabaseSeeder::class);
     }
 
-    public function test_a_suspended_phone_is_refused_before_an_otp_is_sent_and_sees_the_user_message(): void
+    public function test_a_suspended_phone_is_refused_before_an_otp_is_sent_and_sees_only_the_public_reason(): void
     {
         $customer = User::factory()->create(['phone' => '+963944123456', 'status' => 'active']);
         $staff = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
@@ -40,16 +40,17 @@ class SuspendedAccountAuthTest extends TestCase
         $this->actingAsStaff($staff);
         $this->postJson('/api/v1/admin/customers/'.$customer->id.'/suspend', [
             'reason' => 'Internal investigation note',
-            'user_message' => 'حسابك موقوف لمخالفة شروط الاستخدام',
-        ])->assertOk();
+            'public_reason' => 'حسابك موقوف لمخالفة شروط الاستخدام',
+        ])->assertOk()->assertJsonPath('data.customer.suspension_public_reason', 'حسابك موقوف لمخالفة شروط الاستخدام');
 
         $this->withoutToken();
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/v1/mobile/auth/login/otp/request', ['phone' => '+963944123456', 'device_id' => fake()->uuid()])
             ->assertForbidden()
             ->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED')
-            ->assertJsonPath('error.details.user_message', 'حسابك موقوف لمخالفة شروط الاستخدام')
-            ->assertJsonStructure(['error' => ['details' => ['suspended_at', 'user_message']]]);
+            ->assertJsonPath('error.details.reason', 'حسابك موقوف لمخالفة شروط الاستخدام')
+            ->assertJsonStructure(['error' => ['details' => ['suspended_at', 'reason']]])
+            ->assertJsonMissing(['reason' => 'Internal investigation note']);
         $this->postJson('/api/v1/mobile/auth/register/otp/request', ['phone' => '+963944123456', 'device_id' => fake()->uuid()])
             ->assertForbidden()
             ->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');

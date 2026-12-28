@@ -46,6 +46,7 @@ final class PublicOfficeResource extends JsonResource
             ] : null,
             'verified_badge' => PublicListingResource::verifiedBadge($organization->id),
             'listings_count' => (int) $organization->getAttribute('listings_count'),
+            'member_since' => $organization->created_at?->toISOString(),
         ];
     }
 }

@@ -10,7 +10,7 @@ Defined before controller implementation; final schemas appear in openapi.yaml. 
 | POST mobile/auth/login/otp/verify | challenge_id, code six-digit string, device_id | 200 token shown once, user, is_new_user=false |
 | POST mobile/auth/otp/request | phone, device_id UUID | Legacy unified OTP: 202 challenge_id, expires_in, resend_after; never code |
 | POST mobile/auth/otp/verify | challenge_id, code six-digit string, device_id; display_name and accepted_privacy_version/accepted_terms_version for new account | Legacy unified OTP: 200 token shown once, user, is_new_user |
-| GET mobile/auth/me; GET mobile/profile | Customer bearer | 200 own safe profile with masked phone |
+| GET mobile/auth/me; GET mobile/profile | Customer bearer | 200 own profile: `phone` (full E.164, owner only) and `phone_masked` |
 | POST mobile/auth/logout | Customer bearer | 200 revoke current token/device |
 | GET mobile/auth/devices | Customer bearer | Own devices only |
 | DELETE mobile/auth/devices/{id} | Owned UUID | 200 revoke device tokens; other owner404 |

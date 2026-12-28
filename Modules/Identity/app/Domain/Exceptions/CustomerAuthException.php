@@ -86,6 +86,27 @@ final class CustomerAuthException extends RuntimeException implements BusinessRu
         ], ['Retry-After' => (string) $retryAfterSeconds]);
     }
 
+    /**
+     * A new code was refused by the resend cooldown or a request quota
+     * (screen «تجاوز حد الرموز»: «طلبت 3 رموز خلال ساعة. يمكنك طلب رمز جديد
+     * بعد 12:45 دقيقة.»). Keeps the RATE_LIMITED code the app already
+     * handles and says which limit applied. `limit` is null for the cooldown.
+     *
+     * @param  'resend_cooldown'|'phone_hourly'|'phone_daily'|'device_hourly'|'ip_hourly'  $scope
+     */
+    public static function otpRequestLimit(string $scope, ?int $limit, int $windowSeconds, int $retryAfterSeconds): self
+    {
+        $retryAfterSeconds = max(1, $retryAfterSeconds);
+
+        return new self('RATE_LIMITED', 'Too many code requests. Try again later.', 429, [
+            'scope' => $scope,
+            'limit' => $limit,
+            'window_seconds' => $windowSeconds,
+            'retry_after_seconds' => $retryAfterSeconds,
+            'available_at' => now()->addSeconds($retryAfterSeconds)->toISOString(),
+        ], ['Retry-After' => (string) $retryAfterSeconds]);
+    }
+
     /** Login is only for a phone that already completed registration. */
     public static function phoneNotRegistered(): self
     {
@@ -94,10 +115,11 @@ final class CustomerAuthException extends RuntimeException implements BusinessRu
 
     /**
      * A suspended account is refused before an SMS is sent. The app opens
-     * the suspended screen with the date and the message staff wrote for
-     * the customer; internal notes never travel here.
+     * the suspended screen with the date and the public reason staff wrote
+     * for the customer (null when none); the internal staff reason never
+     * travels here.
      */
-    public static function accountSuspended(?string $userMessage, mixed $suspendedAt): self
+    public static function accountSuspended(?string $publicReason, mixed $suspendedAt): self
     {
         $at = $suspendedAt instanceof DateTimeInterface
             ? CarbonImmutable::parse($suspendedAt)->toISOString()
@@ -105,7 +127,7 @@ final class CustomerAuthException extends RuntimeException implements BusinessRu
 
         return new self('ACCOUNT_SUSPENDED', 'This account is suspended.', 403, [
             'suspended_at' => $at,
-            'user_message' => $userMessage,
+            'reason' => $publicReason,
         ]);
     }
 

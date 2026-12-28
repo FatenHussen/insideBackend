@@ -329,7 +329,7 @@
       "key": "commercial_registration_number",
       "value": "TEST-CR-000001",
       "type": "string",
-      "description": "رقم سجل وهمي للاختبار المحلي؛ مطلوب قبل الإرسال للتوثيق."
+      "description": "رقم سجل وهمي للاختبار المحلي؛ اختياري ولا يُطلب للتوثيق (يُستخدم في تعديل المكتب فقط)."
     },
     {
       "key": "organization_address",
@@ -2045,7 +2045,7 @@
                 "profile"
               ]
             },
-            "description": "الشاشات: إكمال الملف/تحديد المنطقة/نوع الحساب. الجسم المعبّأ هو «إنهاء التسجيل» للفرد (شاشة 06): display_name و home_region_id و requested_account_types = [\"individual\"]. صاحب المكتب أو المطوّر أو شركة الاستثمار يرسل نوعه بعد إنشاء الجهة (المجلد 14).\n\nكل الحقول اختيارية: preferred_language (ar أو en) و marketing_opt_in و email أيضاً. requested_account_types من individual|office|developer|investment_company وتستبدل القائمة كلها. home_region_id منطقة نشطة أو null. phone و status و roles ممنوعة (422).",
+            "description": "الشاشات: إكمال الملف/تحديد المنطقة/نوع الحساب. الجسم المعبّأ هو «إنهاء التسجيل» للفرد (شاشة 06): display_name و home_region_id و requested_account_types = [\"individual\"]. إنشاء الجهة (المجلد 14) يضيف نوعها إلى requested_account_types تلقائياً، فلا ترسله بعدها.\n\nكل الحقول اختيارية: preferred_language (ar أو en) و marketing_opt_in و email أيضاً. requested_account_types من individual|office|developer|investment_company وتستبدل القائمة كلها. home_region_id منطقة نشطة أو null. phone و status و roles ممنوعة (422).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"display_name\": \"{{customer_display_name}}\",\n  \"home_region_id\": \"{{region_id}}\",\n  \"requested_account_types\": [\n    \"individual\"\n  ]\n}",
@@ -5351,7 +5351,7 @@
     {
       "id": "67afc5c1-2747-5352-aa6f-13f074610aa7",
       "name": "14 حساب المكتب والتوثيق",
-      "description": "إنشاء المكتب وتعديله ورفع الشعار والغلاف ووثيقة السجل ثم الإرسال للتوثيق. Bearer مطلوب، والمالك يملك مكتباً واحداً.\n\nالتعديل ورفع الوثائق مسموحان فقط في draft أو rejected أو changes_requested؛ غير ذلك 409 ORGANIZATION_NOT_EDITABLE مع details.verification_status. قرار التوثيق يتخذه الفريق من لوحة التحكم.",
+      "description": "إنشاء المكتب وتعديله ورفع الشعار والغلاف ووثيقتي التوثيق (owner_identity و activity_proof) ثم الإرسال للتوثيق. Bearer مطلوب، والمالك يملك مكتباً واحداً.\n\nالتعديل ورفع الوثائق مسموحان فقط في draft أو rejected أو changes_requested؛ غير ذلك 409 ORGANIZATION_NOT_EDITABLE مع details.verification_status. قرار التوثيق يتخذه الفريق من لوحة التحكم.",
       "item": [
         {
           "id": "b9b153b8-0d16-5e38-ade6-2369f27856d5",
@@ -5419,10 +5419,10 @@
                 "organizations"
               ]
             },
-            "description": "الشاشة: حساب مكتب. الإلزامي commercial_name و address فقط؛ contact_numbers (1–5) افتراضياً رقم المالك، ورقم السجل اختياري هنا لكنه مطلوب عند الإرسال للتوثيق.\n\n409 ORGANIZATION_ALREADY_REGISTERED إن كان لديك مكتب (استخدم \"مكتبي\"). 422 على commercial_registration_number إن كان السجل مستخدماً.",
+            "description": "الشاشات: حساب مكتب (07) ومطوّر عقاري (08) وشركة استثمار (09) بنفس المسار. الإلزامي commercial_name و address و region_id؛ contact_numbers (1–5) افتراضياً رقم المالك. type = real_estate_office (الافتراضي) أو property_developer أو investment_company، ويُختار مرة واحدة. الخادم ينشئ القدرة بحالة inactive ويضيف النوع إلى requested_account_types بنفسه، فلا ترسل PATCH /mobile/profile بعده. رقم السجل التجاري لا يُطلب من المكتب ولا عند الإرسال للتوثيق.\n\n409 ORGANIZATION_ALREADY_REGISTERED إن كان لديك مكتب (استخدم \"مكتبي\").",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"commercial_name\": \"{{organization_name}}\",\n  \"address\": \"{{organization_address}}\",\n  \"commercial_registration_number\": \"{{commercial_registration_number}}\",\n  \"contact_numbers\": [\n    \"{{organization_contact_phone}}\"\n  ],\n  \"whatsapp_number\": \"{{organization_contact_phone}}\",\n  \"region_id\": \"{{region_id}}\",\n  \"description\": \"{{organization_description}}\"\n}",
+              "raw": "{\n  \"type\": \"real_estate_office\",\n  \"commercial_name\": \"{{organization_name}}\",\n  \"address\": \"{{organization_address}}\",\n  \"contact_numbers\": [\n    \"{{organization_contact_phone}}\"\n  ],\n  \"whatsapp_number\": \"{{organization_contact_phone}}\",\n  \"region_id\": \"{{region_id}}\",\n  \"description\": \"{{organization_description}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5503,6 +5503,12 @@
               "mode": "formdata",
               "formdata": [
                 {
+                  "key": "type",
+                  "type": "text",
+                  "description": "real_estate_office (الافتراضي، 07) أو property_developer (08) أو investment_company (09). يُختار مرة واحدة.",
+                  "value": "real_estate_office"
+                },
+                {
                   "key": "commercial_name",
                   "type": "text",
                   "description": "إلزامي، 2–200.",
@@ -5513,12 +5519,6 @@
                   "type": "text",
                   "description": "إلزامي، حتى 1000.",
                   "value": "{{organization_address}}"
-                },
-                {
-                  "key": "commercial_registration_number",
-                  "type": "text",
-                  "description": "اختياري هنا، مطلوب قبل التوثيق.",
-                  "value": "{{commercial_registration_number}}"
                 },
                 {
                   "key": "contact_numbers[0]",
@@ -5535,7 +5535,7 @@
                 {
                   "key": "region_id",
                   "type": "text",
-                  "description": "اختياري: منطقة نشطة.",
+                  "description": "إلزامي: منطقة نشطة.",
                   "value": "{{region_id}}"
                 },
                 {
@@ -5557,84 +5557,6 @@
                   "src": []
                 }
               ]
-            }
-          }
-        },
-        {
-          "id": "c35a768b-867d-5dd1-9880-63aad608d6ae",
-          "name": "حفظ نوع الحساب بعد إنشاء الجهة",
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const missing = [\"customer_token\",\"organization_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
-                  "if (missing.length) {",
-                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
-                  "    pm.execution.skipRequest();",
-                  "}"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const expected = [200];",
-                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
-                  "if (expected.includes(pm.response.code)) {",
-                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
-                  "    const payload = pick(() => pm.response.json()) || {};",
-                  "    const data = payload.data || {};",
-                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
-                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
-                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
-                  "    pm.test('requested_account_types تشمل office', () => pm.expect(pick(() => data.user.requested_account_types) || []).to.include('office'));",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "X-Request-ID",
-                "value": "{{correlation_id}}",
-                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/{{api_version}}/mobile/profile",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "{{api_version}}",
-                "mobile",
-                "profile"
-              ]
-            },
-            "description": "الشاشة: نوع الحساب (05) بعد نجاح إنشاء الجهة. إنشاء المكتب لا يغيّر requested_account_types (تبقى [\"individual\"])، فأرسل النوع الذي اختاره المستخدم: [\"office\"] أو [\"developer\"] أو [\"investment_company\"]. القيمة إشارة فقط ولا تمنح صلاحية، ويراها الأدمن وتستهدف بها الحملات المطوّر وشركة الاستثمار.\n\nالقيمة هنا developer بينما نوع القدرة property_developer. يُتخطّى إن لم يكن organization_id محفوظاً.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"requested_account_types\": [\n    \"office\"\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         },
@@ -6031,12 +5953,12 @@
               "host": ["{{base_url}}"],
               "path": ["api", "{{api_version}}", "mobile", "organizations", "{{organization_id}}", "documents"]
             },
-            "description": "§14.5 للمالك: requirements (code, name, is_required, document_id) و documents الحالية. للمكتب: commercial_registration و activity_proof و company_notice."
+            "description": "§14.5 للمالك: requirements (code, name, is_required, document_id) و documents الحالية. للمكتب حالياً: owner_identity و activity_proof (كلتاهما إلزامية). للمطوّر وشركة الاستثمار تكون requirements فارغة."
           }
         },
         {
           "id": "9a0da3cd-d0a8-51a4-aeb6-d34c17164963",
-          "name": "رفع وثيقة السجل التجاري",
+          "name": "رفع وثيقة توثيق",
           "event": [
             {
               "listen": "prerequest",
@@ -6098,15 +6020,15 @@
                 "documents"
               ]
             },
-            "description": "وثيقة خاصة لا تُنزَّل من التطبيق. رفع نفس النوع مجدداً ينشئ نسخة جديدة. 409 ORGANIZATION_NOT_EDITABLE أثناء المراجعة أو بعد التوثيق.",
+            "description": "وثيقة خاصة لا تُنزَّل من التطبيق. رفع نفس النوع مجدداً ينشئ نسخة جديدة. أرسل الطلب مرتين: document_type = owner_identity ثم activity_proof. 409 ORGANIZATION_NOT_EDITABLE أثناء المراجعة أو بعد التوثيق، و409 ORGANIZATION_NOT_AN_OFFICE لمطوّر أو شركة استثمار (details.capabilities و details.capability_review_open).",
             "body": {
               "mode": "formdata",
               "formdata": [
                 {
                   "key": "document_type",
                   "type": "text",
-                  "description": "أحرف صغيرة وأرقام و _ - ؛ commercial_registration مطلوبة للتوثيق.",
-                  "value": "commercial_registration"
+                  "description": "رمز من requirements[].code: owner_identity (هوية صاحب الحساب أو المفوّض) أو activity_proof (وثيقة تثبت النشاط). كلتاهما مطلوبة للتوثيق.",
+                  "value": "owner_identity"
                 },
                 {
                   "key": "document",
@@ -6182,7 +6104,7 @@
                 "submit-verification"
               ]
             },
-            "description": "ينقل المكتب إلى pending. يشترط الوثائق المطلوبة كلها (422 ORGANIZATION_DOCUMENTS_MISSING مع details.missing). رقم السجل يسجّله المراجع عند الموافقة وليس هنا.\n\n409 ORGANIZATION_NOT_EDITABLE إن كان قيد المراجعة أو موثقاً."
+            "description": "ينقل المكتب إلى pending. يشترط الوثائق المطلوبة كلها (422 ORGANIZATION_DOCUMENTS_MISSING مع details.missing). رقم السجل لا يُطلب هنا، والمراجع قد يسجّله عند الموافقة (اختياري).\n\n409 ORGANIZATION_NOT_EDITABLE إن كان قيد المراجعة أو موثقاً، و409 ORGANIZATION_NOT_AN_OFFICE لمطوّر أو شركة استثمار."
           }
         },
         {
@@ -8042,7 +7964,7 @@
                 "trial"
               ]
             },
-            "description": "مرة واحدة لكل سجل تجاري لمكتب موثّق: 409 TRIAL_ALREADY_CLAIMED، 422 TRIAL_NOT_AVAILABLE، 409 ORGANIZATION_NOT_VERIFIED، 422 MISSING_COMMERCIAL_REGISTRATION، 409 ACTIVE_SUBSCRIPTION_EXISTS.",
+            "description": "مرة واحدة لكل صاحب حساب ولكل سجل تجاري إن وُجد، لمكتب موثّق: 409 TRIAL_ALREADY_CLAIMED، 422 TRIAL_NOT_AVAILABLE، 409 ORGANIZATION_NOT_VERIFIED، 403 ORGANIZATION_SUSPENDED، 409 ACTIVE_SUBSCRIPTION_EXISTS.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\"\n}",
@@ -11351,7 +11273,7 @@
                     "capabilities"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\ntype: property_developer أو investment_company. 201 عند الإنشاء و200 إن كانت مطلوبة مسبقاً.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\ntype: property_developer أو investment_company. 201 عند الإنشاء و200 إن كانت مطلوبة مسبقاً. لإضافة قدرة لمنظمة قائمة فقط: التسجيل من شاشتي 08 و09 (إنشاء مكتب مع type) ينشئ القدرة بحالة inactive، فلا حاجة لهذا الطلب بعده.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"type\": \"{{capability_type}}\"\n}",

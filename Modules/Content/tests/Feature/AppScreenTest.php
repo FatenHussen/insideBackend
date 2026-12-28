@@ -28,7 +28,7 @@ class AppScreenTest extends TestCase
             ->assertJsonPath('data.screens.splash.tagline_ar', 'من زاوية مختلفة')
             ->assertJsonPath('data.screens.splash.image_url', null)
             ->assertJsonMissingPath('data.screens.splash.headline_ar')
-            ->assertJsonPath('data.screens.welcome.headline_ar', 'بيتك القادم من زاوية مختلفة')
+            ->assertJsonPath('data.screens.welcome.headline_ar', 'بيتك القادم، من زاوية مختلفة')
             ->assertJsonPath('data.screens.welcome.primary_cta_ar', 'ابدأ الآن')
             ->assertJsonMissingPath('data.screens.welcome.updated_by');
 
@@ -41,7 +41,7 @@ class AppScreenTest extends TestCase
     {
         config(['inside.contact.phone' => null, 'inside.contact.whatsapp' => '  ']);
         $this->getJson('/api/v1/public/app-screens')->assertOk()
-            ->assertJsonPath('data.support', ['phone' => null, 'whatsapp' => null, 'whatsapp_url' => null]);
+            ->assertJsonPath('data.support', ['phone' => null, 'whatsapp' => null, 'whatsapp_url' => null, 'email' => null]);
 
         config(['inside.contact.phone' => '+963112223344', 'inside.contact.whatsapp' => '+963 955 111 222']);
         $this->getJson('/api/v1/public/app-screens')->assertOk()

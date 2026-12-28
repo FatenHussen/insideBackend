@@ -17,6 +17,8 @@ return [
     'contact' => [
         'phone' => env('INSIDE_CONTACT_PHONE'),
         'whatsapp' => env('INSIDE_CONTACT_WHATSAPP'),
+        /** The help screen's email tile (Figma 1:7327 shows support@inside.sy). */
+        'email' => env('INSIDE_CONTACT_EMAIL'),
     ],
 
     /**

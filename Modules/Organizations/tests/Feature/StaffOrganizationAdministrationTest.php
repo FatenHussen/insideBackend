@@ -133,11 +133,19 @@ class StaffOrganizationAdministrationTest extends TestCase
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk();
         $this->signInAs('admin');
 
-        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Misleading listings'])
-            ->assertOk()->assertJsonPath('data.organization.account_status', 'suspended');
+        $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Misleading listings', 'public_reason' => 'إعلانات مخالفة لشروط النشر'])
+            ->assertOk()->assertJsonPath('data.organization.account_status', 'suspended')
+            ->assertJsonPath('data.organization.suspension_public_reason', 'إعلانات مخالفة لشروط النشر');
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/suspend', ['reason' => 'Again'])->assertConflict()
             ->assertJsonPath('error.code', 'ORGANIZATION_NOT_ACTIVE');
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.suspended', 'target_id' => $organization->id]);
+
+        // The owner sees only the public reason, never the internal one.
+        Sanctum::actingAs(User::query()->findOrFail($organization->owner_user_id), ['customer']);
+        $this->getJson('/api/v1/mobile/organizations/me')->assertOk()
+            ->assertJsonPath('data.organization.account_status', 'suspended')
+            ->assertJsonPath('data.organization.suspension.reason', 'إعلانات مخالفة لشروط النشر')
+            ->assertJsonMissing(['reason' => 'Misleading listings']);
 
         $this->withoutToken();
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertNotFound();
@@ -150,7 +158,8 @@ class StaffOrganizationAdministrationTest extends TestCase
 
         $this->signInAs('admin');
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Issue resolved'])
-            ->assertOk()->assertJsonPath('data.organization.account_status', 'active');
+            ->assertOk()->assertJsonPath('data.organization.account_status', 'active')
+            ->assertJsonPath('data.organization.suspension_public_reason', null);
         $this->postJson('/api/v1/admin/organizations/'.$organization->id.'/reactivate', ['reason' => 'Again'])->assertConflict()
             ->assertJsonPath('error.code', 'ORGANIZATION_NOT_SUSPENDED');
         $this->withoutToken();

@@ -19,6 +19,8 @@ class CustomerResource extends JsonResource
         return [
             'id' => $this->id, 'display_name' => $this->display_name, 'email' => $this->email,
             'phone_masked' => substr($this->phone, 0, 4).str_repeat('*', max(0, strlen($this->phone) - 6)).substr($this->phone, -2),
+            /** The owner's own number in full (E.164): settings and edit-profile show «+963 944 123 456». */
+            'phone' => $this->phone,
             'phone_verified' => $this->phone_verified_at !== null,
             'preferred_language' => $this->preferred_language, 'status' => $this->status,
             'requested_account_types' => $this->requested_account_types,
@@ -29,12 +31,12 @@ class CustomerResource extends JsonResource
             'marketing_opt_in' => $this->marketing_opt_in, 'has_profile_image' => $this->profile_image_path !== null,
             'created_at' => $this->created_at?->toISOString(),
             /**
-             * Onboarding is complete once the customer has given a name and a
-             * home region after verifying the phone (screen 06), or has created
-             * an organization (screens 07–09, which ask for no personal name).
+             * Onboarding is complete once the customer has given a name after
+             * verifying the phone (screen 06 stars only «اسمك *»; the region
+             * is optional), or has created an organization (screens 07–09,
+             * which ask for no personal name).
              */
-            'profile_completed' => $organization !== null
-                || (is_string($this->display_name) && $this->display_name !== '' && $this->home_region_id !== null),
+            'profile_completed' => (is_string($this->display_name) && $this->display_name !== '') || $organization !== null,
             'home_region' => app(RegionDirectory::class)->summary($this->home_region_id),
         ];
     }

@@ -26,7 +26,8 @@ class StaffCustomerResource extends JsonResource
             'preferred_language' => $this->preferred_language,
             'status' => $this->status,
             'suspended_at' => $this->suspended_at?->toISOString(),
-            'suspension_user_message' => $this->suspension_user_message,
+            /** What the customer sees on the suspended screen; the internal reason is in the audit log. */
+            'suspension_public_reason' => $this->suspension_user_message,
             'requested_account_types' => $this->requested_account_types,
             'marketing_opt_in' => $this->marketing_opt_in,
             'has_profile_image' => $this->profile_image_path !== null,

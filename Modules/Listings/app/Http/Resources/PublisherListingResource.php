@@ -46,6 +46,16 @@ final class PublisherListingResource extends JsonResource
             ->whereIn('status', [ListingRevision::STATUS_DRAFT, ListingRevision::STATUS_SUBMITTED])
             ->orderByDesc('revision_number')->first();
         $workingImages = $working === null ? collect() : $working->images()->get();
+        /**
+         * «عقاراتي/مرفوض» (Figma 1:12340): a first submission that was refused
+         * has neither approved content nor a working revision, so the card
+         * reads its title and price from the refused revision.
+         */
+        $rejected = $working === null && $listing->approved_revision_id === null
+            ? ListingRevision::query()->where('listing_id', $listing->id)
+                ->whereIn('status', [ListingRevision::STATUS_REJECTED, ListingRevision::STATUS_CHANGES_REQUESTED])
+                ->orderByDesc('revision_number')->first()
+            : null;
         $question = ListingAvailabilityCheck::query()->where('listing_id', $listing->id)->whereNull('responded_at')->first();
 
         return [
@@ -107,6 +117,17 @@ final class PublisherListingResource extends JsonResource
                 'payload' => (object) $working->payload,
                 'submitted_at' => $working->submitted_at?->toISOString(),
                 'images' => $workingImages->map(fn (ListingImage $image): array => [
+                    'id' => $image->id,
+                    'display_order' => $image->display_order,
+                    'url' => $this->imageUrl($listing, $image),
+                ])->values()->all(),
+            ],
+            'rejected_revision' => $rejected === null ? null : [
+                'id' => $rejected->id,
+                'revision_number' => $rejected->revision_number,
+                'status' => $rejected->status,
+                'payload' => (object) $rejected->payload,
+                'images' => $rejected->images()->get()->map(fn (ListingImage $image): array => [
                     'id' => $image->id,
                     'display_order' => $image->display_order,
                     'url' => $this->imageUrl($listing, $image),

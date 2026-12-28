@@ -18,7 +18,7 @@ class CustomerProfileRequest extends FormRequest
     {
         return [
             'display_name' => ['sometimes', 'string', 'min:2', 'max:120'],
-            'email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'email' => ['sometimes', 'nullable', 'email:rfc,filter', 'max:255'],
             'preferred_language' => ['sometimes', Rule::in(app(AuthenticationSettings::class)->all()['supported_languages'])],
             'marketing_opt_in' => ['sometimes', 'boolean'],
             'requested_account_types' => ['sometimes', 'array', 'min:1', 'max:4'],

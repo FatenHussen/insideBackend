@@ -54,7 +54,7 @@ class PublicOfficeDirectoryTest extends TestCase
         $this->assertSame([true, false, false, false], array_column($items, 'verified_badge'));
         // The hidden listing is not counted.
         $this->assertSame([0, 2, 1, 1], array_column($items, 'listings_count'));
-        $this->assertSame(['id', 'slug', 'commercial_name', 'logo_url', 'cover_url', 'region', 'verified_badge', 'listings_count'], array_keys($items[1]));
+        $this->assertSame(['id', 'slug', 'commercial_name', 'logo_url', 'cover_url', 'region', 'verified_badge', 'listings_count', 'member_since'], array_keys($items[1]));
         $this->assertNotContains($unverified->id, array_column($items, 'id'));
 
         // The same rule governs the office page itself.

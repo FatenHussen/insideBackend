@@ -49,7 +49,7 @@ class CustomerRegisterLoginTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.is_new_user', true)
             ->assertJsonPath('data.user.display_name', 'Faten User')
-            ->assertJsonPath('data.user.profile_completed', false);
+            ->assertJsonPath('data.user.profile_completed', true);
 
         $this->assertDatabaseHas('identity_users', ['phone' => '+963944123456', 'status' => 'active']);
         $this->assertDatabaseCount('consent_records', 2);
@@ -64,7 +64,7 @@ class CustomerRegisterLoginTest extends TestCase
             'code' => $this->sms->codeFor('+963944123456'),
         ])->assertOk()
             ->assertJsonPath('data.is_new_user', false)
-            ->assertJsonPath('data.user.profile_completed', false);
+            ->assertJsonPath('data.user.profile_completed', true);
     }
 
     public function test_login_is_refused_until_the_phone_has_registered(): void

@@ -40,9 +40,9 @@ final class CustomerIdentity
     /**
      * Register is only for a new phone; login is only for a phone that already
      * has an account. A suspended or deleting account is refused here, before
-     * an SMS is sent. `$intent` null is the legacy unified OTP path.
+     * an SMS is sent.
      */
-    public function assertPhoneIntent(string $phone, ?string $intent): void
+    public function assertPhoneIntent(string $phone, string $intent): void
     {
         $user = User::query()->where('phone', $phone)->first();
         if ($user instanceof User && $user->status !== 'active') {

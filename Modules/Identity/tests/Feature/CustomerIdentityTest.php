@@ -61,7 +61,7 @@ class CustomerIdentityTest extends TestCase
             ->assertJsonPath('data.expires_at', now()->addDays(90)->toIso8601String());
         $this->assertSame('+963*******56', $response->json('data.user.phone_masked'));
         $response->assertJsonPath('data.user.display_name', 'Faten User')
-            ->assertJsonPath('data.user.profile_completed', false)
+            ->assertJsonPath('data.user.profile_completed', true)
             ->assertJsonPath('data.user.home_region', null);
         $this->assertDatabaseHas('identity_users', ['phone' => '+963944123456', 'status' => 'active']);
         $this->assertDatabaseCount('consent_records', 2);
@@ -91,7 +91,7 @@ class CustomerIdentityTest extends TestCase
             ->assertJsonPath('data.user.display_name', 'Mohammad Omar')
             ->assertJsonPath('data.user.profile_completed', true)
             ->assertJsonPath('data.user.home_region', [
-                'id' => $regionId, 'name_ar' => 'المزة', 'name_en' => 'Mazzeh',
+                'id' => $regionId, 'name_ar' => 'منطقة تجريبية', 'name_en' => 'Mazzeh',
                 'governorate' => ['id' => $governorateId, 'name_ar' => 'دمشق', 'name_en' => 'Damascus'],
             ]);
         $this->getJson('/api/v1/mobile/auth/me')->assertOk()
@@ -111,7 +111,7 @@ class CustomerIdentityTest extends TestCase
     public function test_home_area_must_be_an_active_catalogue_region_and_can_be_cleared(): void
     {
         [$governorateId, $regionId] = $this->region();
-        [, $inactiveRegionId] = $this->region(active: false, code: 'damascus-kafr-sousa');
+        [, $inactiveRegionId] = $this->region(active: false, code: 'test-closed-area');
         $user = User::factory()->create();
         Sanctum::actingAs($user, ['customer']);
 
@@ -187,12 +187,36 @@ class CustomerIdentityTest extends TestCase
             ->json('data.challenge_id');
         $this->postJson('/api/v1/mobile/auth/otp/verify', $this->registrationPayload($first, $device, '000000'))->assertUnprocessable();
 
-        // A cooldown is a plain rate limit, not a lock.
+        // A cooldown is a plain rate limit, not a lock; it says which limit applied.
         $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])
-            ->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED');
+            ->assertTooManyRequests()->assertHeader('Retry-After')
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertJsonPath('error.details.scope', 'resend_cooldown')
+            ->assertJsonPath('error.details.limit', null)
+            ->assertJsonPath('error.details.window_seconds', 60);
         $this->travel(61)->seconds();
         $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => $device])->assertAccepted()
             ->assertJsonPath('data.attempts_remaining', 4);
+    }
+
+    /** Screen «تجاوز حد الرموز»: «طلبت 3 رموز خلال ساعة. يمكنك طلب رمز جديد بعد …». */
+    public function test_the_hourly_code_quota_says_its_limit_and_when_a_code_is_available_again(): void
+    {
+        foreach (range(1, 3) as $attempt) {
+            $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => fake()->uuid()])->assertAccepted();
+            $this->travel(61)->seconds();
+        }
+
+        $refused = $this->postJson('/api/v1/mobile/auth/otp/request', ['phone' => '+963944123456', 'device_id' => fake()->uuid()])
+            ->assertTooManyRequests()->assertHeader('Retry-After')
+            ->assertJsonPath('error.code', 'RATE_LIMITED')
+            ->assertJsonPath('error.details.scope', 'phone_hourly')
+            ->assertJsonPath('error.details.limit', 3)
+            ->assertJsonPath('error.details.window_seconds', 3600);
+        $retryAfter = (int) $refused->json('error.details.retry_after_seconds');
+        $this->assertGreaterThan(0, $retryAfter);
+        $this->assertLessThanOrEqual(3600, $retryAfter);
+        $this->assertNotNull($refused->json('error.details.available_at'));
     }
 
     public function test_customer_auth_has_its_own_rate_limit_counter(): void
@@ -230,7 +254,7 @@ class CustomerIdentityTest extends TestCase
         $user->forceFill(['status' => 'suspended', 'suspended_at' => now(), 'suspension_user_message' => 'Account paused'])->save();
         $this->getJson('/api/v1/mobile/profile')->assertForbidden()
             ->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED')
-            ->assertJsonPath('error.details.user_message', 'Account paused');
+            ->assertJsonPath('error.details.reason', 'Account paused');
     }
 
     public function test_device_revocation_is_scoped_to_the_authenticated_customer(): void
@@ -298,7 +322,7 @@ class CustomerIdentityTest extends TestCase
      *
      * @return array{string, string} governorate id and region id
      */
-    private function region(bool $active = true, string $code = 'damascus-mazzeh'): array
+    private function region(bool $active = true, string $code = 'test-mazzeh'): array
     {
         $governorateId = DB::table('catalog_regions')->where('code', 'damascus')->value('id');
         if (! is_string($governorateId)) {
@@ -311,7 +335,7 @@ class CustomerIdentityTest extends TestCase
         $regionId = fake()->uuid();
         DB::table('catalog_regions')->insert([
             'id' => $regionId, 'parent_id' => $governorateId, 'code' => $code,
-            'name_ar' => $active ? 'المزة' : 'كفرسوسة', 'name_en' => $active ? 'Mazzeh' : 'Kafr Sousa',
+            'name_ar' => $active ? 'منطقة تجريبية' : 'منطقة مغلقة', 'name_en' => $active ? 'Mazzeh' : 'Kafr Sousa',
             'kind' => 'region', 'display_order' => 10, 'is_active' => $active, 'created_at' => now(), 'updated_at' => now(),
         ]);
 

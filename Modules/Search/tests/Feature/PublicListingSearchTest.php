@@ -202,13 +202,17 @@ class PublicListingSearchTest extends TestCase
 
     public function test_results_can_be_ordered_by_area_in_either_direction(): void
     {
+        $unknown = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'area_sqm' => null]);
         $small = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'area_sqm' => 80]);
         $large = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'area_sqm' => 300]);
 
+        // A listing without an area comes last whichever way the sheet sorts.
         $this->getJson('/api/v1/public/listings?sort=area_asc')->assertOk()
-            ->assertJsonPath('data.items.0.id', $small->id)->assertJsonPath('data.items.1.id', $large->id);
+            ->assertJsonPath('data.items.0.id', $small->id)->assertJsonPath('data.items.1.id', $large->id)
+            ->assertJsonPath('data.items.2.id', $unknown->id);
         $this->getJson('/api/v1/public/listings?sort=area_desc')->assertOk()
-            ->assertJsonPath('data.items.0.id', $large->id)->assertJsonPath('data.items.1.id', $small->id);
+            ->assertJsonPath('data.items.0.id', $large->id)->assertJsonPath('data.items.1.id', $small->id)
+            ->assertJsonPath('data.items.2.id', $unknown->id);
     }
 
     /** FR-SRCH-02: an attribute the dashboard marks filterable for a type becomes a search filter. */

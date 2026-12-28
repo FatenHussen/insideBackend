@@ -213,7 +213,7 @@ final class OrganizationController extends Controller
 
     public function publicShow(Request $request, Organization $organization): JsonResponse
     {
-        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified', 404);
+        abort_unless($this->isPublic($organization), 404);
 
         return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization))->resolve($request)]);
     }
@@ -421,13 +421,19 @@ final class OrganizationController extends Controller
             /** Screens 07–09 mark «اختر المنطقة *» as required. */
             'region_id' => [$creating ? 'required' : 'sometimes', 'uuid', Rule::exists('catalog_regions', 'id')->where('is_active', true)],
             'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:40'],
-            'description' => ['nullable', 'string', 'max:5000'], 'logo' => $image, 'cover' => $image,
+            /** The profile screen counts «92 / 300 حرف». */
+            'description' => ['nullable', 'string', 'max:300'], 'logo' => $image, 'cover' => $image,
+            /** «أوقات الدوام», free text such as «السبت – الخميس · 9:00 – 18:00». */
+            'working_hours' => ['sometimes', 'nullable', 'string', 'max:120'],
             'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
             /** Chosen once, at registration (office, developer or investment company). */
             'type' => $creating ? ['sometimes', 'string', Rule::in(OrganizationCapability::TYPES)] : ['prohibited'],
         ]);
         if (isset($data['contact_numbers'])) {
-            $data['contact_numbers'] = array_map(fn (string $phone): string => $this->phoneNormalizer->normalize($phone), $data['contact_numbers']);
+            $data['contact_numbers'] = array_map($this->normalizeContactNumber(...), array_keys($data['contact_numbers']), $data['contact_numbers']);
+        }
+        if (array_key_exists('working_hours', $data)) {
+            $data['working_hours'] = is_string($data['working_hours']) && trim($data['working_hours']) !== '' ? trim($data['working_hours']) : null;
         }
         if (isset($data['whatsapp_number'])) {
             $data['whatsapp_number'] = $this->normalizeWhatsApp($data['whatsapp_number']);
@@ -439,6 +445,16 @@ final class OrganizationController extends Controller
         }
 
         return $data;
+    }
+
+    /** A wrong number is reported on its own row of the form (contact_numbers.0, .1, …). */
+    private function normalizeContactNumber(int $index, string $value): string
+    {
+        try {
+            return $this->phoneNormalizer->normalize($value);
+        } catch (ValidationException) {
+            throw ValidationException::withMessages(['contact_numbers.'.$index => 'A valid phone number is required.']);
+        }
     }
 
     private function normalizeWhatsApp(string $value): string
@@ -485,9 +501,31 @@ final class OrganizationController extends Controller
     /** Public images follow the public office page: active and verified offices only. */
     private function publicImage(Organization $organization, ?string $path): StreamedResponse
     {
-        abort_unless($organization->account_status === 'active' && $organization->verification_status === 'verified', 404);
+        abort_unless($this->isPublic($organization), 404);
 
         return $this->image($path, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /**
+     * An active organization is public once it is a verified office, or — while
+     * investments are on — once a developer or investment-company capability
+     * is approved: those are verified by capability review and never touch
+     * the office verification status (FR-INV-01, GAP-004).
+     */
+    private function isPublic(Organization $organization): bool
+    {
+        if ($organization->account_status !== 'active') {
+            return false;
+        }
+        if ($organization->verification_status === 'verified') {
+            return true;
+        }
+
+        return (bool) config('inside.features.investments', false)
+            && OrganizationCapability::query()->where('organization_id', $organization->id)
+                ->whereIn('type', OrganizationCapability::VERIFIABLE_TYPES)
+                ->where('status', OrganizationCapability::STATUS_ACTIVE)
+                ->exists();
     }
 
     private function ownerImage(Request $request, Organization $organization, ?string $path): StreamedResponse

@@ -9,14 +9,18 @@ class PublicSupportTest extends TestCase
 {
     public function test_support_returns_configured_numbers_and_null_when_unset(): void
     {
-        config(['inside.contact.phone' => '+963944000000', 'inside.contact.whatsapp' => '+963955000000']);
+        config(['inside.contact.phone' => '+963944000000', 'inside.contact.whatsapp' => '+963 955 000 000', 'inside.contact.email' => ' support@inside.sy ']);
         $this->getJson('/api/v1/public/support')->assertOk()
             ->assertJsonPath('data.phone', '+963944000000')
-            ->assertJsonPath('data.whatsapp', '+963955000000');
+            ->assertJsonPath('data.whatsapp', '+963 955 000 000')
+            ->assertJsonPath('data.whatsapp_url', 'https://wa.me/963955000000')
+            ->assertJsonPath('data.email', 'support@inside.sy');
 
-        config(['inside.contact.phone' => null, 'inside.contact.whatsapp' => '']);
+        config(['inside.contact.phone' => null, 'inside.contact.whatsapp' => '', 'inside.contact.email' => null]);
         $this->getJson('/api/v1/public/support')->assertOk()
             ->assertJsonPath('data.phone', null)
-            ->assertJsonPath('data.whatsapp', null);
+            ->assertJsonPath('data.whatsapp', null)
+            ->assertJsonPath('data.whatsapp_url', null)
+            ->assertJsonPath('data.email', null);
     }
 }

@@ -5,6 +5,7 @@ namespace Modules\Identity\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\SupportContact;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,21 +30,13 @@ final class CustomerAuthController extends Controller
 
     public function requestOtp(CustomerOtpRequest $request): JsonResponse
     {
-        $this->identity->assertPhoneIntent($this->normalizer->normalize($request->validated('phone')), null);
-
         return ApiResponse::success($request, $this->otp->request($request->validated('phone'), $request->validated('device_id'), $request->ip() ?? 'unknown'), 202);
     }
 
     /** Help and contact-support buttons: unset numbers are null and the app hides them. */
     public function support(Request $request): JsonResponse
     {
-        $phone = config('inside.contact.phone');
-        $whatsapp = config('inside.contact.whatsapp');
-
-        return ApiResponse::success($request, [
-            'phone' => is_string($phone) && $phone !== '' ? $phone : null,
-            'whatsapp' => is_string($whatsapp) && $whatsapp !== '' ? $whatsapp : null,
-        ]);
+        return ApiResponse::success($request, SupportContact::toArray());
     }
 
     public function verify(CustomerVerifyRequest $request): JsonResponse

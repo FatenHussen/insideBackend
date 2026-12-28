@@ -31,8 +31,8 @@ class OfficeOnboardingTest extends TestCase
         Storage::fake('local');
         Storage::fake('public');
         $this->seed(AccessControlDatabaseSeeder::class);
-        $this->governorateId = $this->region(null, 'damascus', 'دمشق', 'Damascus', 'governorate');
-        $this->regionId = $this->region($this->governorateId, 'damascus-malki', 'المالكي', 'Malki', 'region');
+        $this->governorateId = $this->region(null, 'test-governorate', 'دمشق', 'Damascus', 'governorate');
+        $this->regionId = $this->region($this->governorateId, 'test-malki', 'المالكي', 'Malki', 'region');
     }
 
     public function test_office_registers_with_name_and_address_only_and_contacts_default_to_the_owner_phone(): void
@@ -123,8 +123,8 @@ class OfficeOnboardingTest extends TestCase
 
     public function test_profile_inputs_are_validated(): void
     {
-        $this->region($this->governorateId, 'damascus-closed', 'مغلقة', 'Closed', 'region', false);
-        $inactiveRegionId = (string) DB::table('catalog_regions')->where('code', 'damascus-closed')->value('id');
+        $this->region($this->governorateId, 'test-closed', 'مغلقة', 'Closed', 'region', false);
+        $inactiveRegionId = (string) DB::table('catalog_regions')->where('code', 'test-closed')->value('id');
         Sanctum::actingAs(User::factory()->create(), ['customer']);
 
         $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $inactiveRegionId])
@@ -137,7 +137,20 @@ class OfficeOnboardingTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['address'], 'error.details');
         $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus'])
             ->assertUnprocessable()->assertJsonValidationErrors(['region_id'], 'error.details');
+        // The wrong row of the contact list is the one reported.
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $this->regionId, 'contact_numbers' => ['+963944123456', '12']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['contact_numbers.1'], 'error.details');
+        // «92 / 300 حرف» on the profile screen.
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $this->regionId, 'description' => str_repeat('ب', 301)])
+            ->assertUnprocessable()->assertJsonValidationErrors(['description'], 'error.details');
+        $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $this->regionId, 'working_hours' => str_repeat('9', 121)])
+            ->assertUnprocessable()->assertJsonValidationErrors(['working_hours'], 'error.details');
         $this->assertDatabaseCount('organizations', 0);
+
+        $this->postJson('/api/v1/mobile/organizations', [
+            'commercial_name' => 'Office', 'address' => 'Damascus', 'region_id' => $this->regionId,
+            'description' => str_repeat('ب', 300), 'working_hours' => ' السبت – الخميس · 9:00 – 18:00 ',
+        ])->assertCreated()->assertJsonPath('data.organization.working_hours', 'السبت – الخميس · 9:00 – 18:00');
     }
 
     public function test_the_office_submits_without_a_registration_number_and_the_reviewer_records_it_on_approval(): void

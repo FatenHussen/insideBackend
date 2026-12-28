@@ -21,7 +21,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $account_status
  * @property \Carbon\CarbonImmutable|null $verified_at
  * @property \Carbon\CarbonImmutable|null $suspended_at
- * @property string|null $suspension_reason
+ * @property string|null $suspension_reason The public reason shown to the office; the internal one is audited only
+ * @property string|null $working_hours
  * @property int $profile_version
  */
 final class Organization extends Model

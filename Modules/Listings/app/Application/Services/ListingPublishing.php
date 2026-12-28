@@ -124,8 +124,9 @@ final class ListingPublishing
 
     /**
      * The editable draft of a listing, created on demand: an edit of a
-     * published listing starts from the approved content (FR-LST-05), and a
-     * correction after rejection starts from the rejected revision (FR-LST-04).
+     * published listing starts from the approved content (FR-LST-05), even
+     * after an earlier edit was rejected, and a correction of a listing never
+     * approved starts from its latest (rejected) revision (FR-LST-04).
      */
     public function draftFor(Listing $listing, User $user): ListingRevision
     {
@@ -143,7 +144,9 @@ final class ListingPublishing
                 throw ListingException::revisionAlreadyPending();
             }
 
-            $source = ListingRevision::query()->where('listing_id', $locked->id)->orderByDesc('revision_number')->first();
+            $source = $locked->approved_revision_id !== null
+                ? ListingRevision::query()->find($locked->approved_revision_id)
+                : ListingRevision::query()->where('listing_id', $locked->id)->orderByDesc('revision_number')->first();
             $number = $locked->revision_counter + 1;
             $draft = ListingRevision::query()->create([
                 'listing_id' => $locked->id,
@@ -184,6 +187,8 @@ final class ListingPublishing
             /** @var Payload $payload */
             $payload = $locked->payload;
             $typeChanged = isset($fields['property_type_id']) && $fields['property_type_id'] !== ($payload['property_type_id'] ?? null);
+            /** A title the app generated, not one the publisher typed; it follows the new choices. */
+            $generatedTitle = isset($payload['title_ar']) && $payload['title_ar'] === $this->titles->for($payload) ? $payload['title_ar'] : null;
 
             foreach (ListingRevision::CONTENT_FIELDS as $field) {
                 if (array_key_exists($field, $fields)) {
@@ -202,6 +207,11 @@ final class ListingPublishing
                 }
             }
             $payload['attributes'] = $attributes;
+            // Re-edit (Figma 1:11871): when the type, purpose or place changes
+            // the generated title, it is regenerated at submit.
+            if ($generatedTitle !== null && ! array_key_exists('title_ar', $fields) && $this->titles->for($payload) !== $generatedTitle) {
+                unset($payload['title_ar']);
+            }
 
             $updates = ['payload' => $payload];
             if (array_key_exists('wizard_step', $fields)) {
@@ -211,6 +221,33 @@ final class ListingPublishing
 
             return $locked;
         });
+    }
+
+    /**
+     * «إلغاء» on «تعديل إعلان منشور» (Figma 1:12772): drops the unsent draft
+     * and its images; the approved version stays as it is. A listing's only
+     * revision cannot be dropped, and revision numbers are never reused.
+     */
+    public function discardDraft(Listing $listing, User $user): Listing
+    {
+        $discarded = DB::transaction(function () use ($listing): Listing {
+            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            $draft = ListingRevision::query()->where('listing_id', $locked->id)->where('status', ListingRevision::STATUS_DRAFT)->lockForUpdate()->first();
+            abort_if($draft === null, 404);
+            if (! ListingRevision::query()->where('listing_id', $locked->id)->whereKeyNot($draft->id)->exists()) {
+                throw ListingException::invalidTransition();
+            }
+            foreach (ListingImage::query()->where('revision_id', $draft->id)->get() as $image) {
+                $this->images->remove($image);
+            }
+            $draft->delete();
+
+            return $locked;
+        });
+
+        $this->audit->record('listing.draft_discarded', $user, 'listing', $listing->id);
+
+        return $discarded;
     }
 
     /** Wizard step 3 (FR-LST-02 AC-2): add one image to the draft. */
@@ -339,6 +376,8 @@ final class ListingPublishing
     /**
      * FR-LST-07: sold or rented at any time moves the listing to the archive,
      * out of search and matching, while it stays visible to its publisher.
+     * An edit in progress or under review is dropped: the archive shows the
+     * approved version, and the review task is cancelled.
      */
     public function archive(Listing $listing, User|StaffUser $user, string $reason): Listing
     {
@@ -350,7 +389,10 @@ final class ListingPublishing
             $wasPublic = $locked->isPubliclyVisible();
             $now = CarbonImmutable::now();
 
-            $locked->forceFill(['archived_at' => $now, 'archive_reason' => $reason, 'featured_until' => null, 'featured_from' => null])->save();
+            $locked->forceFill(['archived_at' => $now, 'archive_reason' => $reason, 'featured_until' => null, 'featured_from' => null, 'pending_revision_id' => null])->save();
+            ListingRevision::query()->where('listing_id', $locked->id)
+                ->whereIn('status', [ListingRevision::STATUS_DRAFT, ListingRevision::STATUS_SUBMITTED])
+                ->update(['status' => ListingRevision::STATUS_SUPERSEDED, 'updated_at' => $now]);
             ListingAvailabilityCheck::query()->where('listing_id', $locked->id)->whereNull('responded_at')
                 ->update(['responded_at' => $now, 'response' => $reason, 'updated_at' => $now]);
 

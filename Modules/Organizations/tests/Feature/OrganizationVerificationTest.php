@@ -178,8 +178,8 @@ class OrganizationVerificationTest extends TestCase
         $governorateId = fake()->uuid();
         $regionId = fake()->uuid();
         DB::table('catalog_regions')->insert([
-            ['id' => $governorateId, 'parent_id' => null, 'code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
-            ['id' => $regionId, 'parent_id' => $governorateId, 'code' => 'damascus-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $governorateId, 'parent_id' => null, 'code' => 'test-governorate', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $regionId, 'parent_id' => $governorateId, 'code' => 'test-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
         ]);
 
         return $regionId;

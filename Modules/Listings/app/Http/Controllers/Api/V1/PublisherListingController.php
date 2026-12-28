@@ -151,6 +151,15 @@ final class PublisherListingController extends Controller
         return ApiResponse::success($request, ['listing' => (new PublisherListingResource($record->refresh()))->resolve($request)]);
     }
 
+    /** «إلغاء» on «تعديل إعلان منشور»: drop the unsent edit (404 when there is none). */
+    public function discardDraft(Request $request, string $listing): JsonResponse
+    {
+        $record = $this->owned($request, $listing);
+        $updated = $this->publishing->discardDraft($record, $this->customer($request));
+
+        return ApiResponse::success($request, ['listing' => (new PublisherListingResource($updated->refresh()))->resolve($request)]);
+    }
+
     /** Wizard step 3: one image per call; the client compresses before upload (FR-LST-02 AC-2). */
     public function addImage(Request $request, string $listing): JsonResponse
     {

@@ -173,7 +173,10 @@ class ManualPromotionTest extends TestCase
             // The home office card: photo and «governorate، neighbourhood».
             ->assertJsonPath('data.items.0.organization.cover_url', route('api.v1.public.organizations.cover', $promoted->id))
             ->assertJsonPath('data.items.0.organization.region.id', $neighbourhood->id)
-            ->assertJsonPath('data.items.0.organization.region.governorate.id', $neighbourhood->parent_id);
+            ->assertJsonPath('data.items.0.organization.region.governorate.id', $neighbourhood->parent_id)
+            // «12 عقار» and the badge on the same card; no listings and no badge package here.
+            ->assertJsonPath('data.items.0.organization.listings_count', 0)
+            ->assertJsonPath('data.items.0.organization.verified_badge', false);
         // The public payload carries no private office evidence.
         $response->assertJsonMissingPath('data.items.0.organization.commercial_registration_number');
         $response->assertJsonMissingPath('data.items.0.reason');

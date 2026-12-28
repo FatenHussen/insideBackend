@@ -4,6 +4,7 @@ namespace Modules\Content\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
+use App\Shared\Http\SupportContact;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -47,17 +48,7 @@ final class AppScreenController extends Controller
      */
     private function support(): array
     {
-        $phone = config('inside.contact.phone');
-        $whatsapp = config('inside.contact.whatsapp');
-        $phone = is_string($phone) && trim($phone) !== '' ? trim($phone) : null;
-        $whatsapp = is_string($whatsapp) && trim($whatsapp) !== '' ? trim($whatsapp) : null;
-        $digits = $whatsapp === null ? '' : (string) preg_replace('/\D+/', '', $whatsapp);
-
-        return [
-            'phone' => $phone,
-            'whatsapp' => $whatsapp,
-            'whatsapp_url' => $digits === '' ? null : 'https://wa.me/'.$digits,
-        ];
+        return SupportContact::toArray();
     }
 
     public function publicImage(string $screen): StreamedResponse

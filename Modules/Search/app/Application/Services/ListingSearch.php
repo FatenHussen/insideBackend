@@ -295,8 +295,9 @@ final class ListingSearch
         match ($sort) {
             'price_asc' => $query->orderBy('price_amount'),
             'price_desc' => $query->orderByDesc('price_amount'),
-            'area_asc' => $query->orderBy('area_sqm'),
-            'area_desc' => $query->orderByDesc('area_sqm'),
+            // A listing without an area goes last in both directions.
+            'area_asc' => $query->orderByRaw('case when area_sqm is null then 1 else 0 end')->orderBy('area_sqm'),
+            'area_desc' => $query->orderByRaw('case when area_sqm is null then 1 else 0 end')->orderByDesc('area_sqm'),
             default => $query->orderByDesc('published_at'),
         };
 

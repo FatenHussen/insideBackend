@@ -210,15 +210,21 @@ final class StaffOrganizationController extends Controller
     {
         $staff = $request->user('staff');
         abort_unless($staff instanceof StaffUser, 401);
-        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000'], 'account_status' => ['prohibited']]);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+            /** Shown to the office on its suspended screen; `reason` stays internal (audit only). */
+            'public_reason' => [$to === 'suspended' ? 'sometimes' : 'prohibited', 'nullable', 'string', 'min:3', 'max:500'],
+            'account_status' => ['prohibited'],
+        ]);
+        $publicReason = isset($data['public_reason']) && trim($data['public_reason']) !== '' ? trim($data['public_reason']) : null;
 
-        $updated = DB::transaction(function () use ($staff, $organization, $from, $to, $event, $data): Organization {
+        $updated = DB::transaction(function () use ($staff, $organization, $from, $to, $event, $data, $publicReason): Organization {
             $locked = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
             if ($locked->account_status !== $from) {
                 throw $from === 'active' ? OrganizationException::notActive() : OrganizationException::notSuspended();
             }
             $locked->forceFill($to === 'suspended'
-                ? ['account_status' => $to, 'suspended_at' => now(), 'suspension_reason' => $data['reason']]
+                ? ['account_status' => $to, 'suspended_at' => now(), 'suspension_reason' => $publicReason]
                 : ['account_status' => $to, 'suspended_at' => null, 'suspension_reason' => null])->save();
             $this->audit->record($event, $staff, 'organization', $locked->id,
                 ['reason' => $data['reason']], ['account_status' => $from], ['account_status' => $to]);

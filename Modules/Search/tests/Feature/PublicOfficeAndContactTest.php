@@ -39,6 +39,8 @@ class PublicOfficeAndContactTest extends TestCase
         $response = $this->getJson('/api/v1/public/offices/'.$organization->slug)->assertOk();
         $this->assertSame([$visible], array_column($response->json('data.listings'), 'id'));
         $this->assertStringEndsWith('/offices/'.$organization->slug, $response->json('data.office.share_url'));
+        // «على Inside منذ 2026»: the join date, which a verification decision never rewrites.
+        $this->assertSame($organization->refresh()->created_at?->toISOString(), $response->json('data.office.member_since'));
 
         Organization::query()->whereKey($organization->id)->update(['account_status' => 'suspended']);
         $this->getJson('/api/v1/public/offices/'.$organization->slug)->assertNotFound();

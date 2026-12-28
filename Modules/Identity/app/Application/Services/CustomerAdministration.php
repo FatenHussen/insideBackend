@@ -23,9 +23,9 @@ final class CustomerAdministration
      * Suspends an active customer and ends every mobile session at once, so a
      * suspended account cannot keep acting on a token issued before the change.
      */
-    public function suspend(StaffUser $actor, User $customer, string $reason, ?string $userMessage = null): User
+    public function suspend(StaffUser $actor, User $customer, string $reason, ?string $publicReason = null): User
     {
-        return DB::transaction(function () use ($actor, $customer, $reason, $userMessage): User {
+        return DB::transaction(function () use ($actor, $customer, $reason, $publicReason): User {
             $locked = User::query()->whereKey($customer->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'active') {
                 throw CustomerAccountException::notActive();
@@ -34,7 +34,7 @@ final class CustomerAdministration
             $locked->forceFill([
                 'status' => 'suspended',
                 'suspended_at' => now(),
-                'suspension_user_message' => $userMessage,
+                'suspension_user_message' => $publicReason,
             ])->save();
             $locked->tokens()->delete();
             DB::table('user_devices')->where('user_id', $locked->id)->whereNull('revoked_at')

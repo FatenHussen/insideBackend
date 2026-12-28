@@ -71,15 +71,20 @@ final class OtpAuthentication
             if ($state->last_sent_at) {
                 $next = CarbonImmutable::parse($state->last_sent_at)->addSeconds($settings['otp_resend_cooldown_seconds']);
                 if ($next->isFuture()) {
-                    return ['retry' => max(1, $next->timestamp - now()->timestamp)];
+                    return ['retry' => max(1, $next->timestamp - now()->timestamp), 'scope' => 'resend_cooldown', 'limit' => null, 'window' => (int) $settings['otp_resend_cooldown_seconds']];
                 }
             }
-            foreach ([['phone_hash', $phoneHash, 3600, $settings['otp_hourly_limit']], ['phone_hash', $phoneHash, 86400, $settings['otp_daily_limit']], ['device_hash', $deviceHash, 3600, $settings['otp_device_hourly_limit']], ['ip_hash', $ipHash, 3600, $settings['otp_ip_hourly_limit']]] as [$column, $value, $seconds, $limit]) {
+            foreach ([
+                ['phone_hourly', 'phone_hash', $phoneHash, 3600, $settings['otp_hourly_limit']],
+                ['phone_daily', 'phone_hash', $phoneHash, 86400, $settings['otp_daily_limit']],
+                ['device_hourly', 'device_hash', $deviceHash, 3600, $settings['otp_device_hourly_limit']],
+                ['ip_hourly', 'ip_hash', $ipHash, 3600, $settings['otp_ip_hourly_limit']],
+            ] as [$scope, $column, $value, $seconds, $limit]) {
                 $events = DB::table('otp_request_events')->where($column, $value)->where('created_at', '>', now()->subSeconds($seconds));
                 if ((clone $events)->count() >= $limit) {
                     $first = (clone $events)->min('created_at');
 
-                    return ['retry' => max(1, CarbonImmutable::parse($first)->addSeconds($seconds)->timestamp - now()->timestamp)];
+                    return ['retry' => max(1, CarbonImmutable::parse($first)->addSeconds($seconds)->timestamp - now()->timestamp), 'scope' => $scope, 'limit' => (int) $limit, 'window' => $seconds];
                 }
             }
             OtpChallenge::query()->where('phone_hash', $phoneHash)->where('purpose', $purpose)->whereNull('consumed_at')->whereNull('invalidated_at')->update(['invalidated_at' => now()]);
@@ -99,8 +104,8 @@ final class OtpAuthentication
             throw CustomerAuthException::otpLocked($result['locked'], $settings['otp_attempt_limit']);
         }
         if (isset($result['retry'])) {
-            $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry']]);
-            throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
+            $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry'], 'scope' => $result['scope']]);
+            throw CustomerAuthException::otpRequestLimit($result['scope'], $result['limit'], $result['window'], $result['retry']);
         }
         $challenge = [
             'challenge_id' => $challengeId,

@@ -35,8 +35,8 @@ class CapabilityVerificationTest extends TestCase
         $governorateId = fake()->uuid();
         $this->regionId = fake()->uuid();
         DB::table('catalog_regions')->insert([
-            ['id' => $governorateId, 'parent_id' => null, 'code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
-            ['id' => $this->regionId, 'parent_id' => $governorateId, 'code' => 'damascus-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $governorateId, 'parent_id' => null, 'code' => 'test-governorate', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'governorate', 'display_order' => 1, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => $this->regionId, 'parent_id' => $governorateId, 'code' => 'test-malki', 'name_ar' => 'المالكي', 'name_en' => 'Malki', 'kind' => 'region', 'display_order' => 10, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()],
         ]);
     }
 
@@ -81,6 +81,39 @@ class CapabilityVerificationTest extends TestCase
             ->assertJsonPath('data.capabilities.0.status', 'active')
             ->assertJsonPath('data.capabilities.1.status', 'active');
         $this->getJson('/api/v1/mobile/notifications')->assertOk()->assertJsonPath('data.items.0.type', 'organization.capability_approved');
+    }
+
+    public function test_an_approved_developer_has_a_public_profile_without_office_verification(): void
+    {
+        Storage::disk('public')->put('organizations/logo.png', 'logo-bytes');
+        [, $organizationId] = $this->organization();
+        DB::table('organizations')->where('id', $organizationId)->update(['logo_path' => 'organizations/logo.png']);
+        $requestId = $this->submitCapability($organizationId, 'property_developer', ['commercial_registration', 'developer_license']);
+
+        $this->withoutToken();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/public/organizations/'.$organizationId)->assertNotFound();
+        $this->get('/api/v1/public/organizations/'.$organizationId.'/logo')->assertNotFound();
+
+        $this->signIn('reviewer');
+        $this->postJson('/api/v1/admin/organizations/capability-requests/'.$requestId.'/decision', ['decision' => 'approved'])->assertOk();
+        $this->withoutToken();
+        $this->app['auth']->forgetGuards();
+
+        $this->getJson('/api/v1/public/organizations/'.$organizationId)->assertOk()
+            ->assertJsonPath('data.organization.verification_status', 'draft')
+            ->assertJsonPath('data.organization.active_capabilities', ['property_developer'])
+            ->assertJsonPath('data.organization.verified_badge_eligible', false)
+            ->assertJsonMissingPath('data.organization.commercial_registration_number');
+        $this->get('/api/v1/public/organizations/'.$organizationId.'/logo')->assertOk();
+
+        // Hidden again while investments are off or the account is suspended.
+        config(['inside.features.investments' => false]);
+        $this->getJson('/api/v1/public/organizations/'.$organizationId)->assertNotFound();
+        config(['inside.features.investments' => true]);
+        DB::table('organizations')->where('id', $organizationId)->update(['account_status' => 'suspended', 'suspended_at' => now()]);
+        $this->getJson('/api/v1/public/organizations/'.$organizationId)->assertNotFound();
+        $this->get('/api/v1/public/organizations/'.$organizationId.'/logo')->assertNotFound();
     }
 
     public function test_a_verified_office_keeps_its_status_when_a_capability_is_rejected(): void

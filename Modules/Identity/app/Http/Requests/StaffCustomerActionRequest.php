@@ -26,7 +26,7 @@ class StaffCustomerActionRequest extends FormRequest
         ];
         if ($this->routeIs('api.v1.admin.customers.suspend')) {
             // Shown to the customer; `reason` stays the internal staff note.
-            $rules['user_message'] = ['sometimes', 'nullable', 'string', 'min:3', 'max:500'];
+            $rules['public_reason'] = ['sometimes', 'nullable', 'string', 'min:3', 'max:500'];
         }
 
         return $rules;

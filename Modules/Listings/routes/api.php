@@ -17,6 +17,7 @@ Route::prefix('mobile/listings')->name('mobile.listings.')->middleware(['auth:sa
         Route::post('', 'store')->name('store');
         Route::get('{listing}', 'show')->whereUuid('listing')->name('show');
         Route::patch('{listing}/draft', 'updateDraft')->whereUuid('listing')->name('draft.update');
+        Route::delete('{listing}/draft', 'discardDraft')->whereUuid('listing')->name('draft.destroy');
         Route::post('{listing}/images', 'addImage')->whereUuid('listing')->name('images.store');
         Route::put('{listing}/images/order', 'reorderImages')->whereUuid('listing')->name('images.order');
         Route::get('{listing}/images/{image}', 'image')->whereUuid('listing')->whereUuid('image')->name('images.show');

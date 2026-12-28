@@ -69,12 +69,12 @@ final class StaffCustomerController extends Controller
 
     public function suspend(StaffCustomerActionRequest $request, User $customer): JsonResponse
     {
-        $userMessage = $request->validated('user_message');
+        $publicReason = $request->validated('public_reason');
         $record = $this->administration->suspend(
             $this->actor($request),
             $customer,
             $request->string('reason')->toString(),
-            is_string($userMessage) && $userMessage !== '' ? $userMessage : null,
+            is_string($publicReason) && trim($publicReason) !== '' ? trim($publicReason) : null,
         );
 
         return $this->respond($request, ['customer' => (new StaffCustomerResource($record))->resolve($request)]);

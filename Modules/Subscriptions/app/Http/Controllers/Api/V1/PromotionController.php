@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
 use Modules\Subscriptions\Http\Requests\ManualPromotionRequest;
@@ -144,10 +145,15 @@ final class PromotionController extends Controller
         $organizations = Organization::query()->whereIn('id', $promotions->pluck('target_id'))
             ->where('verification_status', 'verified')->where('account_status', 'active')->get()->keyBy('id');
         $regions = $this->regionLabels($organizations->pluck('region_id')->filter()->unique()->values()->all());
+        /** The home office card shows «12 عقار»: public office listings, counted in one grouped query. */
+        $listingCounts = Listing::query()->publiclyVisible()->where('publisher_type', Listing::PUBLISHER_OFFICE)
+            ->whereIn('organization_id', $organizations->keys())->groupBy('organization_id')
+            ->selectRaw('organization_id, count(*) as aggregate')->pluck('aggregate', 'organization_id');
+        $entitlements = app(OrganizationEntitlements::class);
 
         return ApiResponse::success($request, ['items' => $promotions
             ->filter(fn (SubscriptionPromotion $promotion): bool => $organizations->has($promotion->target_id))
-            ->map(function (SubscriptionPromotion $promotion) use ($organizations, $regions): array {
+            ->map(function (SubscriptionPromotion $promotion) use ($organizations, $regions, $listingCounts, $entitlements): array {
                 $organization = $organizations->get($promotion->target_id);
 
                 return [
@@ -163,6 +169,9 @@ final class PromotionController extends Controller
                         // The home office card shows the office photo and «دمشق، المالكي».
                         'cover_url' => $organization?->cover_path ? route('api.v1.public.organizations.cover', $organization->id) : null,
                         'region' => $regions[(string) $organization?->region_id] ?? null,
+                        // FR-OFC-06: verified, and the live package includes the badge.
+                        'verified_badge' => $organization !== null && $entitlements->includesVerifiedBadge((string) $organization->id),
+                        'listings_count' => (int) ($listingCounts[(string) $organization?->id] ?? 0),
                     ],
                 ];
             })->values()->all()]);
