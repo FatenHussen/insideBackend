@@ -46,11 +46,11 @@ class OrganizationVerificationTest extends TestCase
     {
         [$owner, $organizationId] = $this->office();
         Sanctum::actingAs($owner, ['customer']);
-        $documentId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated()->json('data.document.id');
+        $documentId = $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated()->json('data.document.id');
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
 
         Sanctum::actingAs(User::factory()->create(), ['customer']);
-        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('stolen.pdf', 10, 'application/pdf')])->assertNotFound();
+        $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('stolen.pdf', 10, 'application/pdf')])->assertNotFound();
 
         $this->signInReviewer();
         $this->get('/api/v1/admin/organizations/documents/'.$documentId)->assertOk();
@@ -92,7 +92,7 @@ class OrganizationVerificationTest extends TestCase
         $this->patchJson('/api/v1/mobile/organizations/'.$organizationId, ['description' => 'Changed while pending'])->assertConflict()
             ->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE')
             ->assertJsonPath('error.details.verification_status', 'pending');
-        $this->post('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('again.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+        $this->post('/api/v1/mobile/organizations/'.$organizationId.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('again.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
             ->assertConflict()->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE');
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/submit-verification')->assertConflict()
             ->assertJsonPath('error.code', 'ORGANIZATION_NOT_EDITABLE');
@@ -187,7 +187,7 @@ class OrganizationVerificationTest extends TestCase
 
     private function uploadOfficeDocuments(string $organizationId): void
     {
-        foreach (['owner_identity', 'commercial_registration'] as $type) {
+        foreach (['owner_identity', 'activity_proof'] as $type) {
             $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
                 'document_type' => $type,
                 'document' => UploadedFile::fake()->create($type.'.pdf', 60, 'application/pdf'),

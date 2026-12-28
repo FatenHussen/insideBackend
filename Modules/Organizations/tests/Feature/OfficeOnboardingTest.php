@@ -150,7 +150,7 @@ class OfficeOnboardingTest extends TestCase
         $id = $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Late Office', 'address' => 'Damascus', 'region_id' => $this->regionId])->assertCreated()->json('data.organization.id');
         $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'tax_card', 'document' => UploadedFile::fake()->create('tax.pdf', 10, 'application/pdf')])
             ->assertUnprocessable()->assertJsonPath('error.code', 'ORGANIZATION_DOCUMENT_TYPE_UNKNOWN');
-        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
 
         $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')
             ->assertUnprocessable()
@@ -165,9 +165,9 @@ class OfficeOnboardingTest extends TestCase
             ->assertJsonPath('data.requirements.0.name.ar', 'هوية صاحب الحساب أو المفوّض')
             ->assertJsonPath('data.requirements.0.is_required', true)
             ->assertJsonPath('data.requirements.0.document_id', null)
-            ->assertJsonPath('data.requirements.1.code', 'commercial_registration')
+            ->assertJsonPath('data.requirements.1.code', 'activity_proof')
             ->assertJsonPath('data.requirements.1.name.ar', 'وثيقة تثبت النشاط (رخصة أو عقد)')
-            ->assertJsonPath('data.documents.0.document_type', 'commercial_registration')
+            ->assertJsonPath('data.documents.0.document_type', 'activity_proof')
             ->assertJsonPath('data.documents.0.is_current', true)
             ->assertJsonMissingPath('data.documents.0.path');
         $identityId = $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])
@@ -189,7 +189,7 @@ class OfficeOnboardingTest extends TestCase
         $owner = User::factory()->create();
         Sanctum::actingAs($owner, ['customer']);
         $id = $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Contract Office', 'address' => 'Damascus', 'region_id' => $this->regionId])->assertCreated()->json('data.organization.id');
-        foreach (['owner_identity', 'commercial_registration'] as $type) {
+        foreach (['owner_identity', 'activity_proof'] as $type) {
             $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => $type, 'document' => UploadedFile::fake()->create($type.'.pdf', 60, 'application/pdf')])->assertCreated();
         }
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')->assertAccepted()->json('data.verification.id');
@@ -209,7 +209,7 @@ class OfficeOnboardingTest extends TestCase
         $owner = User::factory()->create();
         Sanctum::actingAs($owner, ['customer']);
         $id = $this->postJson('/api/v1/mobile/organizations', ['commercial_name' => 'Late Office', 'address' => 'Damascus', 'region_id' => $this->regionId])->assertCreated()->json('data.organization.id');
-        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
         $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
 
         $this->patchJson('/api/v1/mobile/organizations/'.$id, ['commercial_registration_number' => ' cr 900 '])
@@ -256,7 +256,7 @@ class OfficeOnboardingTest extends TestCase
             'region_id' => $this->regionId, 'whatsapp_number' => '+963944765432',
             'logo' => UploadedFile::fake()->image('logo.png'), 'cover' => UploadedFile::fake()->image('cover.png'),
         ])->assertCreated()->json('data.organization.id');
-        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
+        $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf')])->assertCreated();
         $this->postJson('/api/v1/mobile/organizations/'.$id.'/documents', ['document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf')])->assertCreated();
         $verificationId = $this->postJson('/api/v1/mobile/organizations/'.$id.'/submit-verification')->assertAccepted()->json('data.verification.id');
 

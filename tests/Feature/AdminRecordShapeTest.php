@@ -79,7 +79,7 @@ class AdminRecordShapeTest extends TestCase
             'commercial_name' => 'Inside Office', 'commercial_registration_number' => 'CR 777', 'address' => 'Damascus', 'region_id' => $regionId, 'contact_numbers' => ['+963944123456'],
         ])->assertCreated()->json('data.organization.id');
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
-            'document_type' => 'commercial_registration', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf'),
+            'document_type' => 'activity_proof', 'document' => UploadedFile::fake()->create('license.pdf', 120, 'application/pdf'),
         ])->assertCreated();
         $this->postJson('/api/v1/mobile/organizations/'.$organizationId.'/documents', [
             'document_type' => 'owner_identity', 'document' => UploadedFile::fake()->create('id.pdf', 60, 'application/pdf'),

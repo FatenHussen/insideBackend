@@ -63,7 +63,7 @@ class StaffOrganizationAdministrationTest extends TestCase
 
         $response = $this->getJson('/api/v1/admin/organizations/'.$organizationId)->assertOk()
             ->assertJsonPath('data.organization.id', $organizationId)
-            ->assertJsonPath('data.documents.0.document_type', 'commercial_registration')
+            ->assertJsonPath('data.documents.0.document_type', 'activity_proof')
             ->assertJsonPath('data.documents.0.is_current', true)
             ->assertJsonPath('data.verifications.0.status', 'rejected')
             ->assertJsonPath('data.verifications.0.decision.reason', 'Unreadable scan');
@@ -251,7 +251,7 @@ class StaffOrganizationAdministrationTest extends TestCase
         $organization = $this->office('Submitted Office', 'draft', $owner);
         Sanctum::actingAs($owner, ['customer']);
         $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [
-            'document_type' => 'commercial_registration',
+            'document_type' => 'activity_proof',
             'document' => UploadedFile::fake()->create('registration.pdf', 100, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertCreated();
         $this->post('/api/v1/mobile/organizations/'.$organization->id.'/documents', [

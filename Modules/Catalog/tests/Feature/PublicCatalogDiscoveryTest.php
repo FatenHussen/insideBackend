@@ -35,7 +35,7 @@ class PublicCatalogDiscoveryTest extends TestCase
         Region::query()->where('code', 'damascus-qaboun')->update(['is_active' => false]);
 
         $areas = $this->getJson('/api/v1/public/catalog/regions?parent_id='.$damascus->id)->assertOk()->json('data.items');
-        $this->assertCount(14, $areas);
+        $this->assertCount(Region::query()->where('parent_id', $damascus->id)->where('is_active', true)->count(), $areas);
         $this->assertSame([$damascus->id], array_values(array_unique(array_column($areas, 'parent_id'))));
         $this->assertNotContains('damascus-qaboun', array_column($areas, 'code'));
 
