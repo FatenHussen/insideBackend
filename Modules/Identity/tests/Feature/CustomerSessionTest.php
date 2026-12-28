@@ -4,8 +4,9 @@ namespace Modules\Identity\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
-use Laravel\Sanctum\PersonalAccessToken;
+use Modules\Identity\Infrastructure\Persistence\Models\PersonalAccessToken;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
@@ -45,6 +46,7 @@ class CustomerSessionTest extends TestCase
         $this->me($token->plainTextToken)->assertUnauthorized();
     }
 
+    /** @return TestResponse<Response> */
     private function me(string $token): TestResponse
     {
         $this->app['auth']->forgetGuards();

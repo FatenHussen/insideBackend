@@ -255,7 +255,7 @@ final class ReportController extends Controller
             'status' => $report->status,
             'status_label' => ListingReport::statusLabels($report->status),
             'listing_reference' => is_string($listingReference) ? $listingReference : null,
-            'created_at' => $report->created_at?->toISOString(),
+            'created_at' => $report->created_at->toISOString(),
             'already_reported' => ! $report->wasRecentlyCreated,
         ];
     }
