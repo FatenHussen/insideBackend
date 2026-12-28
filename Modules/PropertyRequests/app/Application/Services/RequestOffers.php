@@ -121,6 +121,7 @@ final class RequestOffers
                 'request_id' => $locked->id,
                 'reference' => $locked->reference,
                 'count' => count($created),
+                ...$this->offersNotice($locked, count($created)),
             ], 'offer.batch:'.$batchId);
 
             $this->audit->record('property_request.offers_sent', $staff, 'property_request', $locked->id, [
@@ -130,6 +131,50 @@ final class RequestOffers
 
             return $this->offersFor($locked, $listingIds);
         });
+    }
+
+    /**
+     * The notification card names the batch and the request the way the
+     * approved notifications screen does: «وصلك عرضان جديدان على طلبك» over
+     * «شقة للشراء في المزة». Missing catalog rows are left out.
+     *
+     * @return array{offers_ar: string, offers_en: string, summary_ar: string, summary_en: string}
+     */
+    private function offersNotice(PropertyRequest $request, int $count): array
+    {
+        $type = DB::table('catalog_property_types')->where('id', $request->property_type_id)->first(['name_ar', 'name_en']);
+        $purpose = DB::table('catalog_property_purposes')->where('id', $request->purpose_id)->first(['code', 'name_ar', 'name_en']);
+        $region = $request->region_id === null ? null
+            : DB::table('catalog_regions')->where('id', $request->region_id)->first(['name_ar', 'name_en']);
+
+        $summary = static function (?string $type, ?string $purpose, ?string $region, string $in, string $fallback): string {
+            $text = implode(' ', array_filter([$type, $purpose], static fn (?string $part): bool => $part !== null && $part !== ''));
+            if ($region !== null && $region !== '') {
+                $text = trim($text.' '.$in.' '.$region);
+            }
+
+            return $text === '' ? $fallback : $text;
+        };
+
+        return [
+            'offers_ar' => match (true) {
+                $count === 1 => 'وصلك عرض جديد',
+                $count === 2 => 'وصلك عرضان جديدان',
+                $count <= 10 => 'وصلتك '.$count.' عروض جديدة',
+                default => 'وصلك '.$count.' عرضًا جديدًا',
+            },
+            'offers_en' => $count === 1 ? '1 new offer' : $count.' new offers',
+            'summary_ar' => $summary($type?->name_ar, match ($purpose?->code) {
+                'sale' => 'للشراء',
+                'rent' => 'للإيجار',
+                default => $purpose?->name_ar,
+            }, $region?->name_ar, 'في', 'طلب عقار'),
+            'summary_en' => $summary($type?->name_en, match ($purpose?->code) {
+                'sale' => 'to buy',
+                'rent' => 'to rent',
+                default => $purpose?->name_en,
+            }, $region?->name_en, 'in', 'Property request'),
+        ];
     }
 
     /**

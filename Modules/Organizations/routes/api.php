@@ -55,7 +55,8 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
         Route::get('capability-requests/{capabilityRequest}', 'show')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.show');
         Route::post('capability-requests/{capabilityRequest}/decision', 'decide')->whereUuid('capabilityRequest')->middleware('permission:organizations.capabilities.review,staff')->name('capability-requests.decision');
         Route::get('capability-documents/{capabilityDocument}', 'document')->whereUuid('capabilityDocument')->middleware('permission:organizations.capabilities.review,staff')->name('capability-documents.show');
-        Route::get('document-requirements', 'requirements')->middleware('permission:organizations.capabilities.review,staff')->name('document-requirements.index');
+        // Reviewers read the list to judge a request; whoever edits it must see it too.
+        Route::get('document-requirements', 'requirements')->middleware('permission:organizations.capabilities.review|organizations.manage,staff')->name('document-requirements.index');
         Route::post('document-requirements', 'storeRequirement')->middleware('permission:organizations.manage,staff')->name('document-requirements.store');
         Route::patch('document-requirements/{requirement}', 'updateRequirement')->whereUuid('requirement')->middleware('permission:organizations.manage,staff')->name('document-requirements.update');
     });

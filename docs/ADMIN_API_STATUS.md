@@ -6,9 +6,9 @@
 
 ## الجواب المختصر
 
-**نعم، واجهات لوحة التحكم مكتملة في الخادم: 209 مسارات تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
+**نعم، واجهات لوحة التحكم مكتملة في الخادم: 214 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
 
-- **162 مساراً** تعمل الآن لكل أقسام D1.
+- **167 مساراً** تعمل الآن لكل أقسام D1.
 - **47 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
   - الاستثمار (D3): 28 مساراً.
   - توثيق قدرات المطوّر وشركة الاستثمار (D3): 7 مسارات.
@@ -32,11 +32,11 @@
 | المكاتب والباقات | 36 | ✅ جاهز (منها 7 مسارات لقدرات المطوّر والشركة خلف بوابة D3، ومسار تخفيض الباقة خلف بوابة D2) | FR-OFC-01..06، FR-ADM-05..07، FR-INV-01 | §11، §13–§16، §28 |
 | المالية (D2) | 11 | ⚠️ مبني ومغلق: الدفعات (8) والنشر على السوشال ميديا (3) | FR-OFC-08، FR-ADM-13، FR-PAY-01..04 | §29، §31 |
 | الاستثمار (D3) | 28 | ⚠️ مبني ومغلق | FR-INV-01..06، FR-ADM-14 | §30 |
-| المحتوى والتواصل | 18 | ✅ جاهز | FR-ADM-09، FR-ADM-15، FR-NTF-05 | §25، §26 |
+| المحتوى والتواصل | 23 | ✅ جاهز | FR-ADM-09، FR-ADM-15، FR-NTF-05 | §25، §26 |
 | الإعدادات والكتالوج | 8 | ✅ جاهز | FR-ADM-04 | §12، §18 |
 | الفريق والعملاء | 22 | ✅ جاهز (منها إعادة إرسال دعوة الموظف) | FR-ADM-12، FR-ADM-15، UC-48 | §8–§10 |
 | سجل التدقيق | 4 | ✅ جاهز | FR-ADM-12 | §19 |
-| **المجموع** | **209** | | | |
+| **المجموع** | **214** | | | |
 
 ## البوابات المغلقة وكيف تُفتح
 
@@ -96,6 +96,11 @@
   - مع بوابة الدفع: `payments_succeeded` (عدد الدفعات المؤكدة في الفترة)، و `payments_collected` (المبلغ المحصّل فعلاً لكل عملة بوابة)، و `payments_by_purpose` (العدد لكل غرض).
   - مع بوابة الاستثمار: `investment_projects_published` و `investment_opportunities_published` و `investment_interests`.
 - **أسعار الصرف:** إدخال سعر ثانٍ لنفس الزوج ونفس وقت السريان يعيد الآن خطأ تحقق 422 على `effective_at` بدل 500.
+- **إعادة تشغيل الـ seeder لا تلغي قرارات المدير:** الدور المدمج الذي عدّل المدير صلاحياته من اللوحة يحتفظ بها. يضاف إليه فقط ما استجد في النسخة. الدور غير المعدّل يتبع الافتراضي. كل تغيير يُسجَّل بالحدث `role.permissions_seeded`. عند كل رفع يكفي `php artisan db:seed --class="Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder" --force` (انظر `DEPLOYMENT.md` §6).
+- **فلاتر قوائم بلا مسارات جديدة:**
+  - `GET /admin/catalog/{resource}` يقبل `search` و `is_active`، وفلتر الأب لكل مورد: `parent_id` و `kind` للمناطق، و `region_id` للأحياء، و `attribute_definition_id` لخيارات الخصائص.
+  - `GET /admin/brokerage-terms` يقبل `status`.
+- **متطلبات مستندات القدرات (D3):** القائمة تُقرأ بـ `organizations.capabilities.review` أو `organizations.manage`، فمن يعدّلها يراها.
 
 ## التحقق السريع
 
@@ -311,10 +316,15 @@
 | `POST` | `/admin/investments/reviews/{task}/decision` | investments.reviews.decision | `investments.review` | `investments` ⚠️ |
 | `POST` | `/admin/investments/reviews/{task}/release` | investments.reviews.release | `investments.review` | `investments` ⚠️ |
 
-### المحتوى والتواصل — 18 endpoint
+### المحتوى والتواصل — 23 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
+| `GET` | `/admin/app-screens` | app-screens.index | `content.view` | — |
+| `GET` | `/admin/app-screens/{screen}` | app-screens.show | `content.view` | — |
+| `PATCH` | `/admin/app-screens/{screen}` | app-screens.update | `content.manage` | — |
+| `GET` | `/admin/app-screens/{screen}/image` | app-screens.image | `content.view` | — |
+| `POST` | `/admin/app-screens/{screen}/image` | app-screens.image.replace | `content.manage` | — |
 | `GET` | `/admin/banners` | banners.index | `content.view` | — |
 | `POST` | `/admin/banners` | banners.store | `content.manage` | — |
 | `DELETE` | `/admin/banners/{banner}` | banners.destroy | `content.manage` | — |

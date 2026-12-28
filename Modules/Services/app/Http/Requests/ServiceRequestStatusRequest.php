@@ -26,7 +26,7 @@ class ServiceRequestStatusRequest extends FormRequest
         return [
             'status' => ['required', 'string', Rule::in(array_values(array_diff(ServiceRequestStatus::values(), [ServiceRequestStatus::New->value])))],
             'note' => ['nullable', 'string', 'min:3', 'max:2000', 'required_if:status,'.ServiceRequestStatus::Cancelled->value],
-            'scheduled_at' => ['nullable', 'date', 'required_if:status,'.ServiceRequestStatus::Scheduled->value,
+            'scheduled_at' => ['nullable', 'date', 'after:now', 'required_if:status,'.ServiceRequestStatus::Scheduled->value,
                 'prohibited_unless:status,'.ServiceRequestStatus::Scheduled->value],
         ];
     }

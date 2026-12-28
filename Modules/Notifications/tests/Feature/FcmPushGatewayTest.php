@@ -97,9 +97,41 @@ class FcmPushGatewayTest extends TestCase
         $this->assertSame($this->deviceToken('phone'), $send['message']['token']);
         $this->assertSame(['title' => 'طلب جديد', 'body' => '3 عروض'], $send['message']['notification']);
         $this->assertSame([
-            'notification_id' => InboxNotification::query()->sole()->id, 'screen' => 'my_requests', 'count' => '3', 'urgent' => 'true',
+            'notification_id' => InboxNotification::query()->sole()->id, 'type' => 'test.push', 'category' => 'operational',
+            'screen' => 'my_requests', 'count' => '3', 'urgent' => 'true',
         ], $send['message']['data']);
         $this->assertSame('HIGH', $send['message']['android']['priority']);
+    }
+
+    public function test_a_question_with_inline_answers_carries_them_on_the_push(): void
+    {
+        $this->fakeGoogle();
+        $user = User::factory()->create();
+        $this->registerDevice($user, 'ios', $this->deviceToken('iphone'));
+        $this->registerDevice($user, 'android', $this->deviceToken('phone'));
+
+        app(NotificationDispatcher::class)->toCustomer($user->id, 'listing.availability_question', [
+            'listing_id' => (string) Str::uuid7(), 'reference' => 'LST-00000001', 'title' => 'شقة بإطلالة مفتوحة', 'check_id' => (string) Str::uuid7(),
+        ], 'availability-1');
+        app(NotificationDispatcher::class)->toCustomer($user->id, 'test.push', ['count' => 1], 'push-1');
+
+        $sends = array_values(array_filter($this->recordedRequests(), fn (Request $request): bool => $request->url() === self::SEND_URL));
+        $this->assertCount(4, $sends);
+        $find = fn (string $device, string $type): Request => collect($sends)->sole(
+            fn (Request $send): bool => $send['message']['token'] === $this->deviceToken($device) && $send['message']['data']['type'] === $type,
+        );
+        $iphone = $find('iphone', 'listing.availability_question');
+        $phone = $find('phone', 'listing.availability_question');
+        $plainIphone = $find('iphone', 'test.push');
+
+        $this->assertSame(['title' => 'هل ما زال «شقة بإطلالة مفتوحة» متاحًا؟', 'body' => 'أكّد إتاحة الإعلان LST-00000001 أو علّمه «بيع» أو «أُجّر».'], $iphone['message']['notification']);
+        $this->assertSame('listing.availability_question', $iphone['message']['apns']['payload']['aps']['category']);
+        $this->assertSame('available,sold,rented', $iphone['message']['data']['actions']);
+        $this->assertSame('listing.availability_question', $phone['message']['data']['type']);
+        $this->assertSame('available,sold,rented', $phone['message']['data']['actions']);
+
+        $this->assertArrayNotHasKey('category', $plainIphone['message']['apns']['payload']['aps']);
+        $this->assertArrayNotHasKey('actions', $plainIphone['message']['data']);
     }
 
     public function test_the_access_token_is_cached_until_shortly_before_it_expires(): void

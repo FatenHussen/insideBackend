@@ -65,9 +65,24 @@ final class CatalogController extends Controller
         return ApiResponse::success($request, ['property_type' => $propertyType, 'attributes' => $attributes]);
     }
 
+    /**
+     * Staff list of a catalog resource, inactive rows included. Optional
+     * filters: `search` (code or either name/label), `is_active`, and the
+     * parent of each resource (`parent_id`/`kind` for regions, `region_id` for
+     * neighborhoods, `attribute_definition_id` for attribute options).
+     */
     public function index(Request $request, string $resource): JsonResponse
     {
         $model = $this->model($resource);
+        $filters = $request->validate([
+            'search' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'is_active' => ['sometimes', 'boolean'],
+        ] + match ($resource) {
+            'regions' => ['parent_id' => ['sometimes', 'uuid'], 'kind' => ['sometimes', Rule::in(Region::KINDS)]],
+            'neighborhoods' => ['region_id' => ['sometimes', 'uuid']],
+            'attribute-options' => ['attribute_definition_id' => ['sometimes', 'uuid']],
+            default => [],
+        });
 
         /**
          * Attribute definitions have no display_order column: their order lives
@@ -77,6 +92,20 @@ final class CatalogController extends Controller
         $query = $resource === 'attributes'
             ? $model::query()->orderBy('code')
             : $model::query()->orderBy('display_order')->orderBy('code');
+        foreach (['parent_id', 'kind', 'region_id', 'attribute_definition_id'] as $column) {
+            if (isset($filters[$column])) {
+                $query->where($column, $filters[$column]);
+            }
+        }
+        if (array_key_exists('is_active', $filters)) {
+            $query->where('is_active', $request->boolean('is_active'));
+        }
+        if (isset($filters['search'])) {
+            $term = '%'.addcslashes(trim((string) $filters['search']), '%_\\').'%';
+            $names = in_array($resource, ['attributes', 'attribute-options'], true) ? ['label_ar', 'label_en'] : ['name_ar', 'name_en'];
+            $query->where(fn ($matches) => $matches->where('code', 'like', $term)
+                ->orWhere($names[0], 'like', $term)->orWhere($names[1], 'like', $term));
+        }
 
         // Same paginator envelope as before; each record in its documented shape.
         $page = $query->paginate(PageSize::from($request, 50));
@@ -90,7 +119,7 @@ final class CatalogController extends Controller
         $model = $this->model($resource);
         $record = DB::transaction(function () use ($request, $resource, $model): Model {
             $record = $model::query()->create($this->validated($request, $resource));
-            $this->audit->record('catalog.created', $request->user('staff'), 'catalog_'.$resource, (string) $record->getKey());
+            $this->audit->record('catalog.created', $request->user('staff'), 'catalog_'.$resource, (string) $record->getKey(), after: $record->refresh()->toArray());
 
             return $record;
         });
@@ -140,12 +169,21 @@ final class CatalogController extends Controller
             $key = ['property_type_id' => $propertyType->id, 'attribute_definition_id' => $data['attribute_definition_id']];
             $values = ['is_required' => $data['is_required'], 'is_filterable' => $data['is_filterable'], 'display_order' => $data['display_order'], 'validation_overrides' => isset($data['validation_overrides']) ? json_encode($data['validation_overrides'], JSON_THROW_ON_ERROR) : null, 'updated_at' => now()];
             $existing = DB::table('catalog_property_type_attributes')->where($key)->lockForUpdate()->first();
+            $before = $existing === null ? [] : [
+                'is_required' => (bool) $existing->is_required, 'is_filterable' => (bool) $existing->is_filterable,
+                'display_order' => (int) $existing->display_order,
+                'validation_overrides' => is_string($existing->validation_overrides) ? json_decode($existing->validation_overrides, true) : null,
+            ];
             if ($existing) {
                 DB::table('catalog_property_type_attributes')->where($key)->update($values);
             } else {
                 DB::table('catalog_property_type_attributes')->insert($key + $values + ['id' => (string) str()->uuid(), 'created_at' => now()]);
             }
-            $this->audit->record('catalog.attribute_mapping_changed', $request->user('staff'), 'property_type', (string) $propertyType->id);
+            $this->audit->record('catalog.attribute_mapping_changed', $request->user('staff'), 'property_type', (string) $propertyType->id,
+                ['attribute_definition_id' => $data['attribute_definition_id'], 'created' => $existing === null], $before, [
+                    'is_required' => (bool) $data['is_required'], 'is_filterable' => (bool) $data['is_filterable'],
+                    'display_order' => (int) $data['display_order'], 'validation_overrides' => $data['validation_overrides'] ?? null,
+                ]);
         });
 
         return $this->formSchema($request, $propertyType->refresh());

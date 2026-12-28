@@ -37,8 +37,12 @@ class OfficeOnboardingTest extends TestCase
 
     public function test_office_registers_with_name_and_address_only_and_contacts_default_to_the_owner_phone(): void
     {
-        $owner = User::factory()->create(['phone' => '+963944123456']);
+        $owner = User::factory()->create(['phone' => '+963944123456', 'display_name' => null]);
         Sanctum::actingAs($owner, ['customer']);
+        // Screens 07–09 ask for no personal name, so the office itself completes onboarding.
+        $this->getJson('/api/v1/mobile/auth/me')->assertOk()
+            ->assertJsonPath('data.user.profile_completed', false)
+            ->assertJsonPath('data.user.has_organization', false);
 
         $response = $this->postJson('/api/v1/mobile/organizations', [
             'commercial_name' => 'Al Khair Office', 'address' => 'Malki, Main Street', 'region_id' => $this->regionId,
@@ -65,6 +69,11 @@ class OfficeOnboardingTest extends TestCase
         Storage::disk('public')->assertExists([(string) $organization->logo_path, (string) $organization->cover_path]);
         $this->getJson('/api/v1/mobile/organizations/me')->assertOk()
             ->assertJsonPath('data.organization.cover_url', route('api.v1.mobile.organizations.cover', $id));
+        $this->getJson('/api/v1/mobile/auth/me')->assertOk()
+            ->assertJsonPath('data.user.display_name', null)
+            ->assertJsonPath('data.user.profile_completed', true)
+            ->assertJsonPath('data.user.has_organization', true)
+            ->assertJsonPath('data.user.organization_verified', false);
     }
 
     public function test_offices_without_a_registration_number_do_not_collide(): void

@@ -26,13 +26,14 @@ use Modules\Listings\Infrastructure\Persistence\Models\Listing;
  *     rooms_min?: int, rooms_max?: int, floor_min?: int, floor_max?: int,
  *     furnishing?: list<string>, area_min?: int, area_max?: int,
  *     price_min?: numeric-string, price_max?: numeric-string, price_currency?: string,
- *     query?: string, sort?: string, per_page?: int
+ *     query?: string, featured_only?: bool|int|string, attributes?: array<string, mixed>,
+ *     sort?: string, per_page?: int
  * }
  */
 final class ListingSearch
 {
     /** Ordering options the search screen offers. */
-    public const SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'area_desc'];
+    public const SORTS = ['relevance', 'newest', 'price_asc', 'price_desc', 'area_asc', 'area_desc'];
 
     /** Catalog purpose codes the home screen splits its sections by. */
     public const PURPOSE_SALE = 'sale';
@@ -83,6 +84,11 @@ final class ListingSearch
         $this->applyFurnishing($query, $filters);
         $this->applyPrice($query, $filters);
         $this->applyTextQuery($query, $filters);
+        $this->applyAttributes($query, $filters);
+        if (filter_var($filters['featured_only'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNotNull('featured_until')->where('featured_until', '>', $at)
+                ->where(fn (Builder $window) => $window->whereNull('featured_from')->orWhere('featured_from', '<=', $at));
+        }
         $this->applySort($query, (string) ($filters['sort'] ?? 'relevance'), $at);
 
         return $query;
@@ -211,6 +217,41 @@ final class ListingSearch
     }
 
     /**
+     * FR-SRCH-02: the type-specific attribute filters. The request has already
+     * rejected an attribute that is not filterable, so anything left unresolved
+     * here is simply ignored.
+     *
+     * @param  Builder<Listing>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyAttributes(Builder $query, array $filters): void
+    {
+        $input = $filters['attributes'] ?? null;
+        if (! is_array($input) || $input === []) {
+            return;
+        }
+
+        $filter = app(AttributeFilters::class);
+        $filter->apply($query, $filter->resolve($input, self::chosenTypeIds($filters))['criteria']);
+    }
+
+    /**
+     * The property types a search is narrowed to, whichever parameter chose them.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return list<string>
+     */
+    public static function chosenTypeIds(array $filters): array
+    {
+        $typeIds = $filters['property_type_ids'] ?? null;
+        if (is_array($typeIds) && $typeIds !== []) {
+            return array_values(array_map('strval', $typeIds));
+        }
+
+        return isset($filters['property_type_id']) ? [(string) $filters['property_type_id']] : [];
+    }
+
+    /**
      * Listings holding a running promotion (FR-OFC-09 / FR-ADM-07) in a
      * placement, as a subquery of listing ids.
      *
@@ -254,6 +295,7 @@ final class ListingSearch
         match ($sort) {
             'price_asc' => $query->orderBy('price_amount'),
             'price_desc' => $query->orderByDesc('price_amount'),
+            'area_asc' => $query->orderBy('area_sqm'),
             'area_desc' => $query->orderByDesc('area_sqm'),
             default => $query->orderByDesc('published_at'),
         };

@@ -38,6 +38,22 @@ class OpenApiCoverageTest extends TestCase
         ));
     }
 
+    /**
+     * A path declared twice is a duplicate YAML key: strict parsers and code
+     * generators reject the whole file, and lenient ones keep only one block.
+     */
+    public function test_each_path_is_declared_once(): void
+    {
+        preg_match_all('~^  (/\S+):\s*$~m', (string) file_get_contents(base_path(self::SPEC)), $matches);
+        $duplicates = array_keys(array_filter(array_count_values($matches[1]), fn (int $count): bool => $count > 1));
+
+        $this->assertSame([], $duplicates, sprintf(
+            "%s declares these paths more than once. Merge their operations under one key:\n  %s",
+            self::SPEC,
+            implode("\n  ", $duplicates),
+        ));
+    }
+
     public function test_every_documented_operation_exists(): void
     {
         $stale = array_keys(array_diff_key($this->documentedOperations(), $this->routedOperations()));

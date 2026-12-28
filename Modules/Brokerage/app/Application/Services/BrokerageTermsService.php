@@ -22,7 +22,7 @@ final class BrokerageTermsService
      * Draft a new version. The number is allocated under a lock so two
      * concurrent drafts cannot share one version number.
      *
-     * @param  array{title_ar: string, title_en: string, body_ar: string, body_en: string}  $attributes
+     * @param  array{title_ar: string, title_en: string, body_ar: string, body_en: string, effective_on?: string|null}  $attributes
      */
     public function draft(array $attributes, string $staffId): BrokerageTermsVersion
     {
@@ -50,7 +50,7 @@ final class BrokerageTermsService
      * Edit a draft. A published version is immutable, because consent evidence
      * must stay reconstructible from the stored body hash.
      *
-     * @param  array<string, string>  $attributes
+     * @param  array<string, string|null>  $attributes
      */
     public function updateDraft(BrokerageTermsVersion $version, array $attributes): BrokerageTermsVersion
     {
@@ -94,6 +94,7 @@ final class BrokerageTermsService
                 'status' => BrokerageTermsVersion::STATUS_PUBLISHED,
                 'published_at' => $now,
                 'published_by' => $staffId,
+                'effective_on' => $locked->effective_on ?? $now->startOfDay(),
             ])->save();
 
             return $locked;

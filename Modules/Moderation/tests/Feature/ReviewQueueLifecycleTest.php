@@ -4,6 +4,7 @@ namespace Modules\Moderation\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\AccessControl\Infrastructure\Persistence\Models\Role;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Integrations\ArchiveListingsOnDeletion;
@@ -50,6 +51,19 @@ class ReviewQueueLifecycleTest extends TestCase
         $this->getJson('/api/v1/admin/reviews/summary')->assertOk()->assertJsonPath('data.queues.edited', 0);
         $this->getJson('/api/v1/admin/reviews')->assertOk()->assertJsonPath('data.pagination.total', 0);
         $this->getJson('/api/v1/admin/reviews?status=cancelled')->assertOk()->assertJsonPath('data.items.0.id', $taskId);
+    }
+
+    public function test_a_review_decision_audits_the_task_before_and_after(): void
+    {
+        $id = $this->submitListing(User::factory()->create());
+        $this->decide($id, 'approve', note: 'Clear photos');
+
+        $log = AuditLog::query()->where('event_type', 'listing.review_decided')->firstOrFail();
+        $this->assertSame($id, $log->metadata['listing_id']);
+        $this->assertNull($log->before_values['decision']);
+        $this->assertSame('approve', $log->after_values['decision']);
+        $this->assertSame('Clear photos', $log->after_values['note']);
+        $this->assertNotSame($log->before_values['status'], $log->after_values['status']);
     }
 
     public function test_deleting_the_owner_account_cancels_the_review_of_a_never_published_listing(): void

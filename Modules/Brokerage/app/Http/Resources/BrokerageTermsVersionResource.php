@@ -19,6 +19,7 @@ final class BrokerageTermsVersionResource extends JsonResource
             'body_en' => $this->resource->body_en,
             'status' => $this->resource->status,
             'body_hash' => $this->resource->body_hash,
+            'effective_on' => $this->resource->effective_on?->toDateString(),
             'published_at' => $this->resource->published_at?->toISOString(),
             'retired_at' => $this->resource->retired_at?->toISOString(),
             'consents_count' => $this->whenCounted('consents'),

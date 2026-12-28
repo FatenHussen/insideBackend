@@ -119,8 +119,10 @@ final class PromotionController extends Controller
             if (! in_array($locked->status(), ['scheduled', 'active'], true)) {
                 throw SubscriptionException::promotionNotCancellable();
             }
+            $statusBefore = $locked->status();
             $locked->forceFill(['cancelled_at' => now(), 'cancelled_by' => $staff->id, 'cancellation_reason' => $data['reason']])->save();
-            $this->audit->record('promotion.cancelled', $staff, 'promotion', $locked->id, ['reason' => $data['reason']]);
+            $this->audit->record('promotion.cancelled', $staff, 'promotion', $locked->id, ['reason' => $data['reason'], 'source' => $locked->source],
+                ['status' => $statusBefore, 'cancelled_at' => null], ['status' => $locked->status(), 'cancelled_at' => $locked->cancelled_at?->toISOString()]);
 
             return $locked;
         });

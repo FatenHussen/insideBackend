@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CustomerAuthController extends Controller
 {
-    public function __construct(private OtpAuthentication $otp, private CustomerIdentity $identity, private AuditRecorder $audit) {}
+    public function __construct(private OtpAuthentication $otp, private CustomerIdentity $identity, private AuditRecorder $audit, private PhoneNormalizer $normalizer) {}
 
     public function requestOtp(CustomerOtpRequest $request): JsonResponse
     {
@@ -34,8 +34,40 @@ final class CustomerAuthController extends Controller
 
     public function verify(CustomerVerifyRequest $request): JsonResponse
     {
+        return $this->verifiedSession($request, 'login', fn (OtpChallenge $challenge, array $input): array => $this->identity->login($challenge, $input));
+    }
+
+    public function requestRegisterOtp(CustomerOtpRequest $request): JsonResponse
+    {
+        $this->identity->assertPhoneIntent($this->normalizer->normalize($request->validated('phone')), 'register');
+
+        return ApiResponse::success($request, $this->otp->request($request->validated('phone'), $request->validated('device_id'), $request->ip() ?? 'unknown', 'register'), 202);
+    }
+
+    public function verifyRegister(CustomerVerifyRequest $request): JsonResponse
+    {
+        return $this->verifiedSession($request, 'register', fn (OtpChallenge $challenge, array $input): array => $this->identity->register($challenge, $input));
+    }
+
+    public function requestLoginOtp(CustomerOtpRequest $request): JsonResponse
+    {
+        $this->identity->assertPhoneIntent($this->normalizer->normalize($request->validated('phone')), 'login');
+
+        return ApiResponse::success($request, $this->otp->request($request->validated('phone'), $request->validated('device_id'), $request->ip() ?? 'unknown', 'login'), 202);
+    }
+
+    public function verifyLogin(CustomerVerifyRequest $request): JsonResponse
+    {
+        return $this->verifiedSession($request, 'login', fn (OtpChallenge $challenge, array $input): array => $this->identity->loginExisting($challenge, $input));
+    }
+
+    /**
+     * @param  \Closure(OtpChallenge, array<string, mixed>): array<string, mixed>  $complete
+     */
+    private function verifiedSession(CustomerVerifyRequest $request, string $purpose, \Closure $complete): JsonResponse
+    {
         $input = $request->validated();
-        $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], 'login', null, fn (OtpChallenge $challenge): array => $this->identity->login($challenge, $input));
+        $result = $this->otp->verify($input['challenge_id'], $input['code'], $input['device_id'], $purpose, null, fn (OtpChallenge $challenge): array => $complete($challenge, $input));
 
         return ApiResponse::success($request, [
             'token' => $result['token'], 'token_type' => 'Bearer', 'expires_at' => $result['expires_at'],

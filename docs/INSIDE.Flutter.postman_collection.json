@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5b35936f-5bcc-4baa-8177-42db054c7c24",
     "name": "INSIDE | Flutter API",
-    "description": "# INSIDE — واجهات تطبيق Flutter\n\nمجموعة طلبات تغطي كل مسارات `public/*` و`mobile/*` والصحة في `/api/v1` كما هي في الكود الحالي (مسارات `admin/*` في مجموعة لوحة التحكم `docs/INSIDE.postman_collection.json`). وُلّدت في 2026-12-15 من `php artisan route:list` وقواعد التحقق في FormRequests والمتحكمات.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Flutter.postman_collection.json` و`docs/INSIDE.Flutter.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Flutter Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع في `customer_phone` رقماً تملكه (القيمة الحالية وهمية).\n\n## البيئة والمصادقة\n- المصادقة على مستوى المجموعة: `Bearer {{customer_token}}`، ويُحفظ التوكن تلقائياً بعد التحقق من OTP. المسارات العامة وطلب/تحقق OTP بلا مصادقة.\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID`. معرّف الجهاز `device_id` (UUID يولَّد مرة واحدة) يُرسل في جسم طلبات OTP فقط؛ الـ API لا يستخدم هيدر جهاز.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة). الطلب الذي ينقصه متغير مطلوب يُتخطّى مع رسالة في Console.\n\n## ترتيب التشغيل\nشغّل المجلدات بالترتيب من 00 إلى 22:\n1. **06**: الوثائق القانونية ← طلب الرمز ← اكتب الرمز في `customer_otp` ← تحقق (حساب جديد أو موجود).\n2. **08** و**09** يلتقطان معرّفات الكتالوج والعقارات العامة؛ **14** ينشئ مكتبك؛ **16** ينشئ عقارك (`my_listing_id`).\n3. خطوات المراجعة (توثيق المكتب، قبول العقار أو الطلب، القدرات) يتخذها الفريق من لوحة التحكم قبل الخطوات التي تعتمد عليها.\n4. تسجيل الخروج (06) لا يُرسل إلا إذا كانت `confirm_logout` = `yes`، وتأكيد حذف الحساب (07) يُنهي الجلسة؛ اتركهما للنهاية.\n\n## تنبيهات\n- ⚠️ إرسال OTP بالـ SMS يحتاج مزوّد SMS مُعدّاً على الخادم؛ بدونه يعيد طلب الرمز `503 SERVICE_UNAVAILABLE`. الرمز لا يُعاد في الاستجابة.\n- ⚠️ لا يوجد أي مسار دفع في الـ API (لا checkout ولا payment)؛ الباقات والتمييز والخدمات والاستثمار بلا خطوة دفع.\n- المجلدات D2/D3 مغلقة افتراضياً وتعيد 404 حتى تُفتح على الخادم: `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_INVESTMENTS`.\n- رفع الملفات multipart: اختر الملف من Body ← form-data. التعديل مع ملفات يُرسل POST مع `_method=PATCH`. الصور والملفات تُعاد بايتات لا JSON.\n- الغلاف: `{success, data, meta}` للنجاح و`{success:false, error:{code, message, details, request_id}}` للخطأ.\n\nالمرجع الكامل للحقول والأخطاء: `docs/FLUTTER_API.md`.",
+    "description": "# INSIDE — واجهات تطبيق Flutter\n\nمجموعة طلبات تغطي كل مسارات `public/*` و`mobile/*` والصحة في `/api/v1` كما هي في الكود الحالي (مسارات `admin/*` في مجموعة لوحة التحكم `docs/INSIDE.Dashboard.postman_collection.json`). آخر تحديث 2026-12-28، مبنية من `php artisan route:list` وقواعد التحقق في FormRequests والمتحكمات.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Flutter.postman_collection.json` و`docs/INSIDE.Flutter.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Flutter Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع في `customer_phone` رقماً تملكه (القيمة الحالية وهمية).\n\n## البيئة والمصادقة\n- المصادقة على مستوى المجموعة: `Bearer {{customer_token}}`، ويُحفظ التوكن تلقائياً بعد التحقق من OTP. المسارات العامة وطلب/تحقق OTP بلا مصادقة.\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID`. معرّف الجهاز `device_id` (UUID يولَّد مرة واحدة) يُرسل في جسم طلبات OTP فقط؛ الـ API لا يستخدم هيدر جهاز.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة). الطلب الذي ينقصه متغير مطلوب يُتخطّى مع رسالة في Console.\n\n## ترتيب التشغيل\nشغّل المجلدات بالترتيب من 00 إلى 23:\n1. **06**: الوثائق القانونية ← تسجيل (طلب الرمز ثم التحقق) للحساب الجديد، أو دخول (طلب الرمز ثم التحقق) للحساب الموجود ← اكتب الرمز في `customer_otp`.\n2. **08** و**09** يلتقطان معرّفات الكتالوج والعقارات العامة؛ **14** ينشئ مكتبك؛ **16** ينشئ عقارك (`my_listing_id`).\n3. خطوات المراجعة (توثيق المكتب، قبول العقار أو الطلب، القدرات) يتخذها الفريق من لوحة التحكم قبل الخطوات التي تعتمد عليها.\n4. تسجيل الخروج (06) لا يُرسل إلا إذا كانت `confirm_logout` = `yes`، وتأكيد حذف الحساب (07) يُنهي الجلسة؛ اتركهما للنهاية.\n\n## تنبيهات\n- ⚠️ إرسال OTP بالـ SMS يحتاج مزوّد SMS مُعدّاً على الخادم؛ بدونه يعيد طلب الرمز `503 SERVICE_UNAVAILABLE`. الرمز لا يُعاد في الاستجابة.\n- على خادم التطوير المحلي مع `INSIDE_FIXED_OTP_CODE=000000` يكون الرمز `000000` لكل رقم. الإنتاج يتجاهل هذا الإعداد.\n- الدفع في المجلد 23 خلف `INSIDE_FEATURE_PAYMENTS`. شام كاش يعمل بالتحويل اليدوي بعد أن ترفع الإدارة رمز QR من لوحة التحكم. الخدمات المضافة والاستثمار بلا دفع داخل التطبيق.\n- `POST /payments/callbacks/{method}` مسار خادم-لخادم لبوابة الدفع، لذلك لم يُدرج في هذه المجموعة.\n- المجلدات D2/D3 مغلقة افتراضياً وتعيد 404 حتى تُفتح على الخادم: `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_PAYMENTS` و`INSIDE_FEATURE_PAID_PROMOTIONS` و`INSIDE_FEATURE_INVESTMENTS`.\n- رفع الملفات multipart: اختر الملف من Body ← form-data. التعديل مع ملفات يُرسل POST مع `_method=PATCH`. الصور والملفات تُعاد بايتات لا JSON.\n- الغلاف: `{success, data, meta}` للنجاح و`{success:false, error:{code, message, details, request_id}}` للخطأ.\n\nالمرجع الكامل للحقول والأخطاء: `docs/FLUTTER_API.md`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -516,6 +516,60 @@
       "value": "",
       "type": "string",
       "description": "آخر وثيقة قدرة مرفوعة."
+    },
+    {
+      "key": "app_screen",
+      "value": "splash",
+      "type": "string",
+      "description": "شاشة الافتتاح: splash أو welcome."
+    },
+    {
+      "key": "confirm_legacy_otp",
+      "value": "no",
+      "type": "string",
+      "description": "yes لتشغيل مساري OTP القديمين."
+    },
+    {
+      "key": "archived_favorite_id",
+      "value": "",
+      "type": "string",
+      "description": "عقار محفوظ بيع أو أُجّر وله صورة غلاف."
+    },
+    {
+      "key": "payment_method",
+      "value": "sham_cash",
+      "type": "string",
+      "description": "طريقة الدفع."
+    },
+    {
+      "key": "payment_id",
+      "value": "",
+      "type": "string",
+      "description": "آخر دفعة أُنشئت أو قُرئت."
+    },
+    {
+      "key": "featuring_days",
+      "value": "7",
+      "type": "string",
+      "description": "مدة التمييز المدفوع بالأيام."
+    },
+    {
+      "key": "promotion_placement",
+      "value": "home",
+      "type": "string",
+      "description": "موضع الظهور المروّج: home أو search."
+    },
+    {
+      "key": "promotion_target_type",
+      "value": "organization",
+      "type": "string",
+      "description": "هدف الظهور المروّج: organization أو listing."
+    },
+    {
+      "key": "promotion_days",
+      "value": "7",
+      "type": "string",
+      "description": "مدة الظهور المروّج بالأيام."
     }
   ],
   "item": [
@@ -663,9 +717,139 @@
     },
     {
       "id": "2964a0ec-5ab4-5c80-983b-c1f708047e3b",
-      "name": "06 الدخول برقم الهاتف",
-      "description": "تسجيل الدخول برقم الهاتف وOTP: الوثائق القانونية ← طلب الرمز ← اكتب الرمز في customer_otp ← تحقق (حساب جديد أو موجود). يُحفظ customer_token تلقائياً ويُستخدم كـ Bearer في كل طلبات mobile/*.\n\n⚠️ إرسال الـ SMS يحتاج مزوّداً مُعدّاً على الخادم، وإلا يعيد طلب الرمز 503 SERVICE_UNAVAILABLE. الرمز لا يُعاد في الاستجابة أبداً.\n\nتسجيل الخروج في آخر المجلد لا يُرسل إلا إذا كانت confirm_logout = yes.",
+      "name": "06 التسجيل ثم الدخول برقم الهاتف",
+      "description": "المستخدم العادي يسجّل أولاً ثم يدخل. الوثائق القانونية ← طلب رمز التسجيل ← اكتب الرمز في customer_otp ← تحقق التسجيل (حساب جديد). بعد ذلك: طلب رمز الدخول ← تحقق الدخول. يُحفظ customer_token تلقائياً ويُستخدم كـ Bearer في كل طلبات mobile/*.\n\n⚠️ إرسال الـ SMS يحتاج مزوّداً مُعدّاً على الخادم، وإلا يعيد طلب الرمز 503 SERVICE_UNAVAILABLE. الرمز لا يُعاد في الاستجابة أبداً. محلياً مع INSIDE_FIXED_OTP_CODE=000000 اكتب 000000 في customer_otp.\n\nتسجيل الخروج في آخر المجلد لا يُرسل إلا إذا كانت confirm_logout = yes.",
       "item": [
+        {
+          "id": "01740ba8-3781-5fa4-ab82-3920e784baa6",
+          "name": "محتوى شاشتي البداية والترحيب",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.screens', () => pm.expect(data).to.have.property('screens'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/app-screens",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "public",
+                "app-screens"
+              ]
+            },
+            "description": "§6.1. الشاشة: Splash وWelcome. نصوص وصور شاشتي البداية والترحيب التي تديرها الإدارة من لوحة التحكم.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "id": "659aa0c8-80bf-5a9d-a469-278463d23635",
+          "name": "صورة شاشة البداية أو الترحيب",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"app_screen\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200,404];",
+                  "pm.test('الحالة المتوقعة: 200/404', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('الاستجابة ملف (بايتات) وليست JSON', () => pm.expect(pm.response.headers.get('Content-Type') || '').not.to.include('application/json'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/app-screens/{{app_screen}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "public",
+                "app-screens",
+                "{{app_screen}}",
+                "image"
+              ]
+            },
+            "description": "§6.1. بايتات صورة الشاشة. app_screen = splash أو welcome. 404 إن لم تُرفع صورة.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
         {
           "id": "2d0f8eb4-5bfc-5c3d-b877-2b5d38c66380",
           "name": "الوثائق القانونية المنشورة",
@@ -737,7 +921,7 @@
         },
         {
           "id": "e61e135c-4396-5879-a05e-8d61919c46ff",
-          "name": "طلب رمز الدخول",
+          "name": "طلب رمز التسجيل",
           "event": [
             {
               "listen": "prerequest",
@@ -791,7 +975,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/otp/request",
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/register/otp/request",
               "host": [
                 "{{base_url}}"
               ],
@@ -800,11 +984,12 @@
                 "{{api_version}}",
                 "mobile",
                 "auth",
+                "register",
                 "otp",
                 "request"
               ]
             },
-            "description": "الشاشة: رقم الهاتف. يرسل رمزاً من 6 أرقام ويعيد challenge_id و expires_in و resend_after (احترم مهلة إعادة الإرسال و Retry-After).\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
+            "description": "الشاشة: رقم الهاتف لإنشاء الحساب. يرسل رمزاً من 6 أرقام لرقم جديد ويعيد challenge_id و expires_in و resend_after. إن كان الرقم مسجّلاً يعيد 409 PHONE_ALREADY_REGISTERED.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
             "auth": {
               "type": "noauth"
             },
@@ -821,7 +1006,7 @@
         },
         {
           "id": "5ace18b6-88a9-5068-addb-a35476f4a6b1",
-          "name": "التحقق من الرمز — حساب جديد",
+          "name": "التحقق من رمز التسجيل",
           "event": [
             {
               "listen": "prerequest",
@@ -883,7 +1068,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/otp/verify",
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/register/otp/verify",
               "host": [
                 "{{base_url}}"
               ],
@@ -892,11 +1077,12 @@
                 "{{api_version}}",
                 "mobile",
                 "auth",
+                "register",
                 "otp",
                 "verify"
               ]
             },
-            "description": "الشاشة: رمز التحقق. أول تسجيل لرقم جديد يتطلب قبول الإصدارين المنشورين حالياً (وإلا 422 على accepted_*_version).\n\ndisplay_name اختياري ويمكن إكماله لاحقاً من الملف الشخصي (profile_completed=false حتى ذلك). يحفظ customer_token.",
+            "description": "الشاشة: رمز التحقق بعد إنشاء الحساب. يتطلب قبول الإصدارين المنشورين حالياً (وإلا 422 على accepted_*_version).\n\ndisplay_name اختياري ويمكن إكماله لاحقاً من الملف الشخصي (profile_completed=false حتى ذلك). يحفظ customer_token.",
             "auth": {
               "type": "noauth"
             },
@@ -912,8 +1098,93 @@
           }
         },
         {
+          "id": "b2d1f9e3-5c82-401b-8d4f-8e3c02a1b722",
+          "name": "طلب رمز الدخول",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_phone\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [202];",
+                  "pm.test('الحالة المتوقعة: 202', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    save('customer_challenge_id', data.challenge_id);",
+                  "    scope.set('customer_otp', '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/login/otp/request",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "auth",
+                "login",
+                "otp",
+                "request"
+              ]
+            },
+            "description": "الشاشة: رقم الهاتف لتسجيل الدخول. يرسل رمزاً من 6 أرقام لرقم مسجّل ويعيد challenge_id. إن لم يكن الرقم مسجّلاً يعيد 404 PHONE_NOT_REGISTERED. انتظر resend_after بعد طلب التسجيل.\n\n⚠️ بدون مزوّد SMS مُعدّ يعيد 503 SERVICE_UNAVAILABLE. يجب استخدام نفس device_id في التحقق.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{customer_phone}}\",\n  \"device_id\": \"{{device_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
           "id": "aa4eb6e6-09eb-514a-bea7-23d01a35f119",
-          "name": "التحقق من الرمز — حساب موجود",
+          "name": "التحقق من رمز الدخول",
           "event": [
             {
               "listen": "prerequest",
@@ -975,7 +1246,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/otp/verify",
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/login/otp/verify",
               "host": [
                 "{{base_url}}"
               ],
@@ -984,11 +1255,12 @@
                 "{{api_version}}",
                 "mobile",
                 "auth",
+                "login",
                 "otp",
                 "verify"
               ]
             },
-            "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.",
+            "description": "الشاشة: رمز التحقق لرقم مسجّل سابقاً: يكفي challenge_id و device_id و code. اطلب الرمز أولاً من طلب رمز الدخول.\n\nالدخول من نفس device_id يلغي التوكن السابق لهذا الجهاز. يُتخطّى تلقائياً إن استُهلك الرمز في الطلب السابق.",
             "auth": {
               "type": "noauth"
             },
@@ -1201,6 +1473,197 @@
             },
             "description": "يلغي جلسة جهاز. اختر device_record_id يدوياً من القائمة؛ إلغاء جهازك الحالي يبطل customer_token. 404 إن لم يكن الجهاز لك."
           }
+        },
+        {
+          "id": "ee78794a-0256-5cca-a06a-cb1345dc951d",
+          "name": "توافق قديم — OTP الموحّد",
+          "description": "المساران القديمان محفوظان للتوافق مع العملاء القدامى. الرقم الجديد ينشئ حساباً والموجود يدخل.",
+          "item": [
+            {
+              "id": "da52e71c-d5f8-5046-a4bc-aa3082d6c7e8",
+              "name": "طلب رمز (قديم)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_phone\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}",
+                      "if (String(pm.variables.get(\"confirm_legacy_otp\") || '').toLowerCase() !== 'yes') {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\": مسار قديم؛ اجعل confirm_legacy_otp = yes لتشغيله.');",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [202];",
+                      "pm.test('الحالة المتوقعة: 202', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                      "    save('customer_challenge_id', data.challenge_id);",
+                      "    scope.set('customer_otp', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/otp/request",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "auth",
+                    "otp",
+                    "request"
+                  ]
+                },
+                "description": "§6. مسار قديم للتوافق فقط؛ التطبيق الجديد يستخدم مساري التسجيل والدخول المنفصلين. لا يُرسل إلا إذا كانت confirm_legacy_otp = yes.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"{{customer_phone}}\",\n  \"device_id\": \"{{device_id}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "dbbaba62-c095-50f0-acee-2dd0d775f463",
+              "name": "التحقق من الرمز (قديم)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_challenge_id\",\"customer_otp\",\"privacy_policy_version\",\"terms_version\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}",
+                      "if (String(pm.variables.get(\"confirm_legacy_otp\") || '').toLowerCase() !== 'yes') {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\": مسار قديم؛ اجعل confirm_legacy_otp = yes لتشغيله.');",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                      "    pm.test('token + user', () => {",
+                      "        pm.expect(data.token).to.be.a('string').and.not.empty;",
+                      "        pm.expect(data.token_type).to.eql('Bearer');",
+                      "        pm.expect(data.user.id).to.be.a('string');",
+                      "        pm.expect(data.is_new_user).to.be.a('boolean');",
+                      "    });",
+                      "    save('customer_token', data.token);",
+                      "    save('customer_user_id', pick(() => data.user.id));",
+                      "    scope.set('customer_otp', '');",
+                      "    scope.set('customer_challenge_id', '');",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/auth/otp/verify",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "auth",
+                    "otp",
+                    "verify"
+                  ]
+                },
+                "description": "§6. مسار قديم للتوافق فقط؛ التطبيق الجديد يستخدم مساري التسجيل والدخول المنفصلين. لا يُرسل إلا إذا كانت confirm_legacy_otp = yes.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"challenge_id\": \"{{customer_challenge_id}}\",\n  \"device_id\": \"{{device_id}}\",\n  \"code\": \"{{customer_otp}}\",\n  \"display_name\": \"{{customer_display_name}}\",\n  \"accepted_privacy_version\": \"{{privacy_policy_version}}\",\n  \"accepted_terms_version\": \"{{terms_version}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "id": "c43540e5-9ceb-5440-8423-0b34ca16e5f4",
@@ -2782,7 +3245,7 @@
                   "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
                   "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
                   "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
-                  "    const listings = pick(() => [...(data.featured || []), ...(data.recent || []), ...(data.sale || []), ...(data.rent || [])]) || [];",
+                  "    const listings = pick(() => [...(data.promoted || []), ...(data.featured || []), ...(data.recent || []), ...(data.sale || []), ...(data.rent || [])]) || [];",
                   "    const first = listings[0];",
                   "    if (first) {",
                   "        save('listing_id', first.id);",
@@ -2843,7 +3306,7 @@
                 }
               ]
             },
-            "description": "الشاشة: الرئيسية. أربعة أقسام: featured و recent و sale و rent، كل منها بطاقات عقار.",
+            "description": "الشاشة: الرئيسية. خمسة أقسام: promoted و featured و recent و sale و rent، كل منها بطاقات عقار.",
             "auth": {
               "type": "noauth"
             }
@@ -3134,9 +3597,27 @@
                   "disabled": true
                 },
                 {
+                  "key": "featured_only",
+                  "value": "1",
+                  "description": "1 للعقارات المميّزة فقط.",
+                  "disabled": true
+                },
+                {
+                  "key": "attributes[has_lift]",
+                  "value": "1",
+                  "description": "خاصية قابلة للفلترة (is_filterable). select: رموز الخيارات مفصولة بفواصل، boolean: 1|0، numeric: attributes[code][min|max].",
+                  "disabled": true
+                },
+                {
+                  "key": "attributes[build_year][min]",
+                  "value": "2010",
+                  "description": "حد أدنى لخاصية رقمية قابلة للفلترة.",
+                  "disabled": true
+                },
+                {
                   "key": "sort",
                   "value": "price_asc",
-                  "description": "relevance|newest|price_asc|price_desc|area_desc"
+                  "description": "relevance|newest|price_asc|price_desc|area_asc|area_desc"
                 },
                 {
                   "key": "per_page",
@@ -3150,7 +3631,7 @@
                 }
               ]
             },
-            "description": "الشاشة: البحث مع الفلاتر. الفلاتر المفعّلة مثال واقعي؛ فعّل الباقي حسب الحاجة. فلاتر السعر بلا عملة تعيد 422 على price_currency، و status ممنوع.",
+            "description": "الشاشة: البحث مع الفلاتر. الفلاتر المفعّلة مثال واقعي؛ فعّل الباقي حسب الحاجة. فلاتر السعر بلا عملة تعيد 422 على price_currency، و status ممنوع.\n\nفلاتر attributes[<code>] حتى 15 خاصية، وتُقبل فقط الخصائص القابلة للفلترة للنوع المختار. استبدل رموز الأمثلة برموز من مجلد 08.",
             "auth": {
               "type": "noauth"
             }
@@ -3609,7 +4090,7 @@
     {
       "id": "7522cda9-0a72-51b9-8f75-914bc1d6cb11",
       "name": "11 المفضلة",
-      "description": "مفضلة الباحث (Bearer). الإضافة والإزالة متكررتان بأمان. العقار الذي أُخفي أو أُرشف يبقى في القائمة مع availability ولكن بلا سعر أو صور.",
+      "description": "مفضلة الباحث (Bearer). الإضافة والإزالة متكررتان بأمان. العقار الذي أُخفي أو أُرشف يبقى في القائمة مع availability وبلا سعر. العقار الذي بيع أو أُجّر يحتفظ بصورة غلافه.",
       "item": [
         {
           "id": "30d23a69-5ef9-5811-82cb-505bc3fa89f3",
@@ -3646,6 +4127,8 @@
                   "        pm.expect(data.items).to.be.an('array');",
                   "        pm.expect(data.pagination).to.be.an('object');",
                   "    });",
+                  "    const archived = (data.items || []).find((item) => item.availability !== 'available' && item.cover_image_url);",
+                  "    if (archived) { save('archived_favorite_id', archived.id); }",
                   "}"
                 ]
               }
@@ -3684,7 +4167,7 @@
                 }
               ]
             },
-            "description": "الشاشة: المفضلة. availability: available أو archived أو unavailable؛ cover_image_url تكون null لغير المتاح."
+            "description": "الشاشة: المفضلة. availability: available أو archived أو unavailable؛ للعقار الذي بيع أو أُجّر يشير cover_image_url إلى مسار الغلاف المحمي. يحفظ archived_favorite_id."
           }
         },
         {
@@ -3748,6 +4231,67 @@
               ]
             },
             "description": "زر القلب في صفحة العقار. 404 لعقار غير منشور. قبل تسجيل الدخول اعرض شاشة \"المفضلة - قبل تسجيل الدخول\"."
+          }
+        },
+        {
+          "id": "d406490b-f264-51cc-af19-9d215d9f0391",
+          "name": "صورة عقار محفوظ بيع أو أُجّر",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"archived_favorite_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('الاستجابة ملف (بايتات) وليست JSON', () => pm.expect(pm.response.headers.get('Content-Type') || '').not.to.include('application/json'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/favorites/{{archived_favorite_id}}/cover",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "favorites",
+                "{{archived_favorite_id}}",
+                "cover"
+              ]
+            },
+            "description": "§11.4. بايتات صورة الغلاف لصاحب المفضلة فقط. 404 إن لم يكن العقار محفوظاً أو لم يُؤرشف بالبيع أو التأجير."
           }
         },
         {
@@ -4004,6 +4548,148 @@
               "type": "noauth"
             }
           }
+        },
+        {
+          "id": "0afd3669-9602-5118-a656-daa433fe1e9f",
+          "name": "التواصل من صفحة المكتب",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"office_slug\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.contact', () => pm.expect(data).to.have.property('contact'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/offices/{{office_slug}}/contact",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "public",
+                "offices",
+                "{{office_slug}}",
+                "contact"
+              ]
+            },
+            "description": "§12.6. الشاشة: صفحة المكتب، زرّا الاتصال وواتساب. channel = call أو whatsapp. يعيد contact{channel, phone, whatsapp_message, whatsapp_url} ويحتسب النقرة. 60 طلباً/دقيقة.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"whatsapp\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/public/offices/{{office_slug}}/contact",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "public",
+                    "offices",
+                    "{{office_slug}}",
+                    "contact"
+                  ]
+                },
+                "description": "§12.6. الشاشة: صفحة المكتب، زرّا الاتصال وواتساب. channel = call أو whatsapp. يعيد contact{channel, phone, whatsapp_message, whatsapp_url} ويحتسب النقرة. 60 طلباً/دقيقة.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"channel\": \"whatsapp\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"contact\": {\n      \"channel\": \"whatsapp\",\n      \"phone\": \"+963955000222\",\n      \"whatsapp_message\": \"مرحبًا، أتواصل معكم عبر Inside https://inside.sy/offices/demo-office\",\n      \"whatsapp_url\": \"https://wa.me/963955000222?text=...\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
         },
         {
           "id": "0f1cd433-71ff-507a-816e-16bf27c35b03",
@@ -6280,7 +6966,7 @@
     {
       "id": "77bcca6d-3714-5a0d-9c52-e21d73b03521",
       "name": "17 الإتاحة والتمييز",
-      "description": "تأكيد إتاحة العقار المنشور، وتمييز عقارات المكتب من رصيد الباقة (Bearer). التمييز لعقار مكتب منشور فقط؛ أنشئ العقار في 16 بـ publisher_type=office لتجربته. لا دفع داخل التطبيق.",
+      "description": "تأكيد إتاحة العقار المنشور، وتمييز عقارات المكتب من رصيد الباقة (Bearer). التمييز لعقار مكتب منشور فقط؛ أنشئ العقار في 16 بـ publisher_type=office لتجربته. التمييز المدفوع في المجلد 23.",
       "item": [
         {
           "id": "d96f52b3-8d2c-5893-b8d5-33a1a37addae",
@@ -6571,7 +7257,7 @@
     {
       "id": "e916268d-6f34-5d5b-aefd-c51e2be16117",
       "name": "18 الباقات والاشتراك",
-      "description": "باقات المكتب والاشتراك الحالي والتجربة المجانية وعروض الخصم (Bearer). معظمها يتطلب مكتباً يملكه المستخدم (404 بدونه).\n\n⚠️ لا يوجد أي مسار دفع: تفعيل الباقات المدفوعة يتم من فريق INSIDE. المجلدان الفرعيان D2 مغلقان افتراضياً.",
+      "description": "باقات المكتب والاشتراك الحالي والتجربة المجانية وعروض الخصم (Bearer). معظمها يتطلب مكتباً يملكه المستخدم (404 بدونه).\n\n⚠️ دفع الباقات في المجلد 23 خلف بوابة الدفع؛ ما دامت مغلقة يفعّلها فريق INSIDE. المجلدان الفرعيان D2 مغلقان افتراضياً.",
       "item": [
         {
           "id": "01800a20-e92d-5f4c-a048-67cfe718bd93",
@@ -6854,7 +7540,7 @@
         {
           "id": "3efb6f86-6671-51a7-9720-c34699b61f23",
           "name": "D2 — تغيير الباقة (مغلق افتراضياً)",
-          "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nتسعير الترقية/التجديد/التخفيض وجدولة التخفيض للتجديد التالي. لا يوجد دفع؛ payment_required يُعرض فقط.",
+          "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nتسعير الترقية/التجديد/التخفيض وجدولة التخفيض للتجديد التالي. عند payment_required افتح الدفع من المجلد 23.",
           "item": [
             {
               "id": "ad08d918-6160-55f3-b533-d043e2032c4b",
@@ -11666,6 +12352,1558 @@
                 },
                 "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nتصبح pending_review حتى قرار الفريق من لوحة التحكم."
               }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "414974a5-5c6f-5fd2-aeb0-728c420aae48",
+      "name": "23 الدفع والإيصالات (D2 — مغلق افتراضياً)",
+      "description": "§23. ⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_PAYMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالتحويل اليدوي عبر شام كاش: طرق الدفع ← فتح دفعة ← مسح QR وتحويل المبلغ مع كتابة reference في ملاحظة التحويل ← رفع صورة الإيصال ← مراجعة الإدارة.\n\nقبل التجربة: ارفع رمز QR واضبط الأسعار من مجلد 31 في مجموعة لوحة التحكم، وتأكد من وجود سعر صرف.",
+      "item": [
+        {
+          "id": "0ba87688-8d3c-5515-af12-f3b631f414fc",
+          "name": "طرق الدفع",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    const method = (data.items || []).find((item) => item.available);",
+                  "    if (method) { save('payment_method', method.method); }",
+                  "    pm.test('data.items', () => pm.expect(data).to.have.property('items'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/methods",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "methods"
+              ]
+            },
+            "description": "§23.1. الطرق المفعّلة مع available و collection و qr_image_url و proof_window_minutes. يحفظ أول طريقة متاحة في payment_method."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/methods",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "methods"
+                  ]
+                },
+                "description": "§23.1. الطرق المفعّلة مع available و collection و qr_image_url و proof_window_minutes. يحفظ أول طريقة متاحة في payment_method."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"method\": \"sham_cash\",\n        \"name_ar\": \"شام كاش\",\n        \"name_en\": \"Sham Cash\",\n        \"available\": true,\n        \"collection\": \"manual_transfer\",\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"proof_window_minutes\": 1440\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "674d4834-553e-5c6d-ae60-c31cfeb50e9b",
+          "name": "رمز QR لطريقة الدفع",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"payment_method\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('الاستجابة ملف (بايتات) وليست JSON', () => pm.expect(pm.response.headers.get('Content-Type') || '').not.to.include('application/json'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/methods/{{payment_method}}/qr",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "methods",
+                "{{payment_method}}",
+                "qr"
+              ]
+            },
+            "description": "§23.1. بايتات صورة QR. تتطلب Bearer. 404 إن لم ترفع الإدارة رمزاً."
+          }
+        },
+        {
+          "id": "10a7456e-db76-596d-a7fc-74641d556d55",
+          "name": "فتح دفعة اشتراك",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"package_version_id\",\"payment_method\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [201];",
+                  "pm.test('الحالة المتوقعة: 201', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    save('payment_id', pick(() => data.payment.id));",
+                  "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/subscription-checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "subscription-checkout"
+              ]
+            },
+            "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"method\": \"{{payment_method}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 — مثال",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/subscription-checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "subscription-checkout"
+                  ]
+                },
+                "description": "§23.2. لصاحب مكتب موثّق ونشط. يحدد الخادم إن كانت اشتراكاً جديداً أو تجديداً أو ترقية. 403 OFFICE_REQUIRED، 422 PACKAGE_VERSION_NOT_PUBLISHED، 422 PACKAGE_CHANGE_NOT_PAYABLE، 409 ACTIVE_SUBSCRIPTION_EXISTS، 409 RENEWAL_ALREADY_SCHEDULED.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"method\": \"{{payment_method}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "e709574b-fae5-5fae-ad22-1f0ca35ba3a2",
+          "name": "خيارات التمييز المدفوع",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    save('featuring_days', pick(() => data.items[0].days));",
+                  "    pm.test('data.items', () => pm.expect(data).to.have.property('items'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/featuring-options",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "featuring-options"
+              ]
+            },
+            "description": "§23.3. المدد والأسعار التي ضبطتها الإدارة. يحفظ أول مدة في featuring_days."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/featuring-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "featuring-options"
+                  ]
+                },
+                "description": "§23.3. المدد والأسعار التي ضبطتها الإدارة. يحفظ أول مدة في featuring_days."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"days\": 7,\n        \"price\": {\n          \"amount\": \"5.00\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"65000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\"\n        }\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "ce0fa8ab-1c17-5837-a85c-c7af4c866a8b",
+          "name": "فتح دفعة تمييز عقار",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"my_listing_id\",\"featuring_days\",\"payment_method\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [201];",
+                  "pm.test('الحالة المتوقعة: 201', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    save('payment_id', pick(() => data.payment.id));",
+                  "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/featuring-checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "featuring-checkout"
+              ]
+            },
+            "description": "§23.3. لعقار منشور يخص المستخدم. 409 LISTING_NOT_FEATURABLE، 409 LISTING_ALREADY_FEATURED، 422 FEATURING_OPTION_UNKNOWN.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listing_id\": \"{{my_listing_id}}\",\n  \"days\": {{featuring_days}},\n  \"method\": \"{{payment_method}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 — مثال",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/featuring-checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "featuring-checkout"
+                  ]
+                },
+                "description": "§23.3. لعقار منشور يخص المستخدم. 409 LISTING_NOT_FEATURABLE، 409 LISTING_ALREADY_FEATURED، 422 FEATURING_OPTION_UNKNOWN.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"listing_id\": \"{{my_listing_id}}\",\n  \"days\": {{featuring_days}},\n  \"method\": \"{{payment_method}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"listing_featuring\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"تمييز العقار LST-00024017 لمدة 7 يوماً\",\n        \"en\": \"Featuring of listing LST-00024017 for 7 days\"\n      },\n      \"subject\": {\n        \"listing_id\": \"9b1f6c2e-4a7d-4f1e-9c3a-2d5e8f7a1b20\",\n        \"featuring_days\": 7\n      },\n      \"price\": {\n        \"price\": \"5.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"5.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"65000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"65000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "0e2cc52c-08d8-5b6b-a40a-3239ce7e950b",
+          "name": "D3 — الظهور المروّج المدفوع (مغلق افتراضياً)",
+          "description": "§23.4. ⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_PAID_PROMOTIONS=true مع INSIDE_FEATURE_PAYMENTS=true. يتطلب مكتباً موثّقاً بباقة فعّالة.",
+          "item": [
+            {
+              "id": "afbacea7-5031-5970-a08b-d89b59341e61",
+              "name": "خيارات الظهور المروّج",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                      "    const option = (data.items || []).find((item) => item.target_type === 'organization');",
+                      "    if (option) { save('promotion_placement', option.placement); save('promotion_target_type', option.target_type); save('promotion_days', option.days); }",
+                      "    pm.test('data.items', () => pm.expect(data).to.have.property('items'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/promotion-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "promotion-options"
+                  ]
+                },
+                "description": "§23.4. الخيارات المسعّرة. يحفظ أول خيار لصفحة المكتب."
+              },
+              "response": [
+                {
+                  "name": "200 — مثال",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Request-ID",
+                        "value": "{{correlation_id}}",
+                        "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/promotion-options",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "{{api_version}}",
+                        "mobile",
+                        "payments",
+                        "promotion-options"
+                      ]
+                    },
+                    "description": "§23.4. الخيارات المسعّرة. يحفظ أول خيار لصفحة المكتب."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"placement\": \"home\",\n        \"target_type\": \"organization\",\n        \"days\": 7,\n        \"price\": {\n          \"amount\": \"20.00\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"260000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\"\n        }\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "id": "7c5fc7ed-c8c5-5f6a-a212-f4873040e858",
+              "name": "عرض سعر الظهور المروّج",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"promotion_placement\",\"promotion_target_type\",\"promotion_days\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('data.quote', () => pm.expect(data).to.have.property('quote'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/promotion-quote?placement={{promotion_placement}}&target_type={{promotion_target_type}}&days={{promotion_days}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "promotion-quote"
+                  ],
+                  "query": [
+                    {
+                      "key": "placement",
+                      "value": "{{promotion_placement}}",
+                      "description": "home|search"
+                    },
+                    {
+                      "key": "target_type",
+                      "value": "{{promotion_target_type}}",
+                      "description": "organization|listing"
+                    },
+                    {
+                      "key": "target_id",
+                      "value": "{{my_listing_id}}",
+                      "description": "إلزامي مع listing.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "days",
+                      "value": "{{promotion_days}}",
+                      "description": "1–365 من الخيارات."
+                    },
+                    {
+                      "key": "starts_at",
+                      "value": "2027-01-10T10:00:00Z",
+                      "description": "اختياري: من الآن وحتى أقل من 365 يوماً.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "§23.4. إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
+              },
+              "response": [
+                {
+                  "name": "200 — مثال",
+                  "originalRequest": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Request-ID",
+                        "value": "{{correlation_id}}",
+                        "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/promotion-quote?placement={{promotion_placement}}&target_type={{promotion_target_type}}&days={{promotion_days}}",
+                      "host": [
+                        "{{base_url}}"
+                      ],
+                      "path": [
+                        "api",
+                        "{{api_version}}",
+                        "mobile",
+                        "payments",
+                        "promotion-quote"
+                      ],
+                      "query": [
+                        {
+                          "key": "placement",
+                          "value": "{{promotion_placement}}",
+                          "description": "home|search"
+                        },
+                        {
+                          "key": "target_type",
+                          "value": "{{promotion_target_type}}",
+                          "description": "organization|listing"
+                        },
+                        {
+                          "key": "target_id",
+                          "value": "{{my_listing_id}}",
+                          "description": "إلزامي مع listing.",
+                          "disabled": true
+                        },
+                        {
+                          "key": "days",
+                          "value": "{{promotion_days}}",
+                          "description": "1–365 من الخيارات."
+                        },
+                        {
+                          "key": "starts_at",
+                          "value": "2027-01-10T10:00:00Z",
+                          "description": "اختياري: من الآن وحتى أقل من 365 يوماً.",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "§23.4. إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "cookie": [],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"quote\": {\n      \"placement\": \"home\",\n      \"target_type\": \"organization\",\n      \"days\": 7,\n      \"price\": {\n        \"amount\": \"20.00\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"260000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\"\n      },\n      \"target_id\": \"8f2d1c3b-4a5e-4f6a-9b8c-7d6e5f4a3b2c\",\n      \"requested_starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"available\": true,\n      \"starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"ends_at\": \"2027-01-04T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "id": "6f4627e1-765e-53f9-a2e4-11734c44ee81",
+              "name": "فتح دفعة ظهور مروّج",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"promotion_placement\",\"promotion_target_type\",\"promotion_days\",\"payment_method\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [201];",
+                      "pm.test('الحالة المتوقعة: 201', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                      "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                      "    save('payment_id', pick(() => data.payment.id));",
+                      "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/promotion-checkout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "promotion-checkout"
+                  ]
+                },
+                "description": "§23.4. أضف target_id عند listing، و starts_at اختيارياً. 409 PROMOTION_SLOT_UNAVAILABLE مع details.earliest_starts_at.\n\nأخطاء مشتركة: 422 PAYMENT_METHOD_NOT_ENABLED، 503 PAYMENT_GATEWAY_UNAVAILABLE، 422 PAYMENT_NOTHING_TO_PAY، 422 EXCHANGE_RATE_MISSING، 409 PAYMENT_ALREADY_PENDING (details.payment_id).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"placement\": \"{{promotion_placement}}\",\n  \"target_type\": \"{{promotion_target_type}}\",\n  \"days\": {{promotion_days}},\n  \"method\": \"{{payment_method}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "e6f01419-42c5-5216-a527-e9db7c0dd2ed",
+          "name": "مدفوعاتي",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                  "    if (!String(pm.variables.get('payment_id') || '').trim()) { save('payment_id', pick(() => data.items[0].id)); }",
+                  "    pm.test('data.pagination', () => pm.expect(data).to.have.property('pagination'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "pending|under_review|succeeded|failed|cancelled|expired",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "رقم الصفحة.",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "description": "1–100، الافتراضي 20.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "§23.5. دفعات المستخدم، الأحدث أولاً. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "pending",
+                      "description": "pending|under_review|succeeded|failed|cancelled|expired",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "رقم الصفحة.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "1–100، الافتراضي 20.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "§23.5. دفعات المستخدم، الأحدث أولاً. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n        \"reference\": \"PAY-261228-000001\",\n        \"purpose\": \"subscription_new\",\n        \"status\": \"pending\",\n        \"description\": {\n          \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n          \"en\": \"Package subscription: Gold Office\"\n        },\n        \"subject\": {\n          \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n          \"subscription_id\": null,\n          \"special_discount_id\": null\n        },\n        \"price\": {\n          \"price\": \"50.0000\",\n          \"discount\": \"0.0000\",\n          \"amount\": \"50.0000\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\",\n          \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n        },\n        \"method\": \"sham_cash\",\n        \"collection\": \"manual_transfer\",\n        \"checkout_url\": null,\n        \"transfer\": {\n          \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n          \"amount\": {\n            \"amount\": \"650000.00\",\n            \"currency\": \"SYP\"\n          },\n          \"reference\": \"PAY-261228-000001\",\n          \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n        },\n        \"proof\": null,\n        \"review\": null,\n        \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n        \"paid_at\": null,\n        \"failure_reason\": null,\n        \"fulfilled\": false,\n        \"receipt\": null,\n        \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n      }\n    ],\n    \"pagination\": {\n      \"current_page\": 1,\n      \"per_page\": 20,\n      \"total\": 1,\n      \"last_page\": 1\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "1f3241ae-afe8-542b-ab4e-cfcb47f4573b",
+          "name": "تفاصيل دفعة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"payment_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "{{payment_id}}"
+              ]
+            },
+            "description": "§23.5. حالة الدفعة وتعليمات التحويل ونتيجة المراجعة والإيصال."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "{{payment_id}}"
+                  ]
+                },
+                "description": "§23.5. حالة الدفعة وتعليمات التحويل ونتيجة المراجعة والإيصال."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "76cf7557-1a51-5aa4-a80e-88ed2ef34076",
+          "name": "رفع إيصال التحويل",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"payment_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/proof",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "{{payment_id}}",
+                "proof"
+              ]
+            },
+            "description": "§23.6. ينقل الدفعة إلى under_review. يمكن استبداله أثناء المراجعة. 20 طلباً/دقيقة. 409 PAYMENT_NOT_MANUAL_TRANSFER، 409 PAYMENT_NOT_AWAITING_PROOF، 409 PAYMENT_PROOF_ALREADY_USED.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "description": "JPG/PNG/WebP حتى 5 ميغابايت.",
+                  "src": []
+                },
+                {
+                  "key": "note",
+                  "value": "تم التحويل عبر شام كاش",
+                  "type": "text",
+                  "description": "اختياري، حتى 500 حرف."
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/proof",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "{{payment_id}}",
+                    "proof"
+                  ]
+                },
+                "description": "§23.6. ينقل الدفعة إلى under_review. يمكن استبداله أثناء المراجعة. 20 طلباً/دقيقة. 409 PAYMENT_NOT_MANUAL_TRANSFER، 409 PAYMENT_NOT_AWAITING_PROOF، 409 PAYMENT_PROOF_ALREADY_USED.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "image",
+                      "type": "file",
+                      "description": "JPG/PNG/WebP حتى 5 ميغابايت.",
+                      "src": []
+                    },
+                    {
+                      "key": "note",
+                      "value": "تم التحويل عبر شام كاش",
+                      "type": "text",
+                      "description": "اختياري، حتى 500 حرف."
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"under_review\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": null\n      },\n      \"proof\": {\n        \"submitted_at\": \"2026-12-28T10:15:00.000000Z\",\n        \"note\": \"تم التحويل عبر شام كاش\"\n      },\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "c94f51c4-8d3b-5f1b-a6af-fbd6faaecfb7",
+          "name": "إيصال الدفعة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"payment_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.receipt', () => pm.expect(data).to.have.property('receipt'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/receipt",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "{{payment_id}}",
+                "receipt"
+              ]
+            },
+            "description": "§23.5. متاح بعد نجاح الدفع فقط، وإلا 404."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/receipt",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "{{payment_id}}",
+                    "receipt"
+                  ]
+                },
+                "description": "§23.5. متاح بعد نجاح الدفع فقط، وإلا 404."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"receipt\": {\n      \"number\": \"RCP-2026-000001\",\n      \"issued_at\": \"2026-12-28T11:00:00.000000Z\",\n      \"item\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"price_usd\": \"50.0000\",\n      \"discount_usd\": \"0.0000\",\n      \"amount_usd\": \"50.0000\",\n      \"exchange_rate\": \"13000\",\n      \"amount_collected\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\"\n      },\n      \"method\": \"sham_cash\",\n      \"gateway_reference\": \"SC-8841203\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "id": "3d726fb3-572a-587f-a14f-f7446b9fd50c",
+          "name": "إلغاء دفعة معلّقة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"payment_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.payment', () => pm.expect(data).to.have.property('payment'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "payments",
+                "{{payment_id}}",
+                "cancel"
+              ]
+            },
+            "description": "§23.5. لدفعة pending فقط، وإلا 409 PAYMENT_NOT_PENDING."
+          },
+          "response": [
+            {
+              "name": "200 — مثال",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/payments/{{payment_id}}/cancel",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "payments",
+                    "{{payment_id}}",
+                    "cancel"
+                  ]
+                },
+                "description": "§23.5. لدفعة pending فقط، وإلا 409 PAYMENT_NOT_PENDING."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"cancelled\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": null,\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": \"cancelled_by_payer\",\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         }

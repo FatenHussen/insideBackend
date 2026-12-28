@@ -7,16 +7,22 @@ use App\Shared\Http\PageSize;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Payments\Application\Services\ManualPaymentAccounts;
 use Modules\Payments\Application\Services\PaymentCheckout;
+use Modules\Payments\Application\Services\PaymentProofs;
 use Modules\Payments\Application\Services\PaymentSettlement;
+use Modules\Payments\Domain\Contracts\ManualPaymentGateway;
 use Modules\Payments\Http\Resources\PaymentResource;
 use Modules\Payments\Http\Resources\ReceiptResource;
 use Modules\Payments\Infrastructure\Gateways\PaymentGateways;
 use Modules\Payments\Infrastructure\Persistence\Models\Payment;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * D2 payment for the office and the owner (UC-26, UC-20): the methods on
@@ -26,22 +32,79 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotio
  *
  * The office's promoted placement (FR-OFC-09 / UC-28, D3) is bought here too,
  * behind its own gate.
+ *
+ * Sham Cash is paid by manual transfer: the payer scans the administration's
+ * QR code, pays in the Sham Cash app and uploads the receipt with a note, then
+ * staff confirm the payment.
  */
 final class CustomerPaymentController extends Controller
 {
-    public function __construct(private PaymentCheckout $checkout, private PaymentSettlement $settlement, private PaymentGateways $gateways) {}
+    /** Largest transfer receipt image accepted, in kilobytes. */
+    private const PROOF_MAX_KILOBYTES = 5120;
 
+    public function __construct(
+        private PaymentCheckout $checkout,
+        private PaymentSettlement $settlement,
+        private PaymentGateways $gateways,
+        private PaymentProofs $proofs,
+        private ManualPaymentAccounts $accounts,
+    ) {}
+
+    /**
+     * The enabled methods. A manual transfer method (Sham Cash) is available
+     * once the administration uploaded its QR code, and links that image.
+     */
     public function methods(Request $request): JsonResponse
     {
         $methods = collect($this->gateways->methods())->filter(fn (string $method): bool => $this->gateways->isEnabled($method))
-            ->map(fn (string $method): array => [
-                'method' => $method,
-                'name_ar' => (string) config('payments.methods.'.$method.'.name_ar', $method),
-                'name_en' => (string) config('payments.methods.'.$method.'.name_en', $method),
-                'available' => $this->gateways->for($method)->isAvailable(),
-            ])->values()->all();
+            ->map(function (string $method): array {
+                $gateway = $this->gateways->for($method);
+                $manual = $gateway instanceof ManualPaymentGateway;
+
+                return [
+                    'method' => $method,
+                    'name_ar' => (string) config('payments.methods.'.$method.'.name_ar', $method),
+                    'name_en' => (string) config('payments.methods.'.$method.'.name_en', $method),
+                    'available' => $gateway->isAvailable(),
+                    'collection' => $manual ? Payment::COLLECTION_MANUAL_TRANSFER : Payment::COLLECTION_GATEWAY,
+                    'qr_image_url' => $manual && $gateway->isAvailable() ? PaymentResource::qrImageUrl($method, $this->accounts->for($method)) : null,
+                    'proof_window_minutes' => $manual ? $gateway->proofWindowMinutes() : null,
+                ];
+            })->values()->all();
 
         return ApiResponse::success($request, ['items' => $methods]);
+    }
+
+    /** The administration's QR code for a manual transfer method, scanned in the provider's app. */
+    public function methodQr(string $method): StreamedResponse
+    {
+        abort_unless(in_array($method, $this->gateways->methods(), true) && $this->gateways->isEnabled($method), 404);
+        abort_unless($this->gateways->for($method) instanceof ManualPaymentGateway, 404);
+        $path = $this->accounts->for($method)['qr_path'];
+        abort_unless($path !== null && Storage::disk(ManualPaymentAccounts::DISK)->exists($path), 404);
+
+        return Storage::disk(ManualPaymentAccounts::DISK)->response($path, headers: [
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * After paying by the QR code, the payer uploads the transfer receipt
+     * with an optional note; the payment waits for staff review. While under
+     * review the receipt may be replaced.
+     */
+    public function submitProof(Request $request, string $payment): JsonResponse
+    {
+        $data = $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::PROOF_MAX_KILOBYTES],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $image = $request->file('image');
+        abort_unless($image instanceof UploadedFile, 422);
+        $updated = $this->proofs->submit($this->owned($request, $payment), $this->customer($request), $image, $data['note'] ?? null);
+
+        return ApiResponse::success($request, ['payment' => (new PaymentResource($updated))->resolve($request)]);
     }
 
     /** UC-20 step 2: featuring durations with their USD price and the gateway-currency equivalent. */

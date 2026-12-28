@@ -128,11 +128,46 @@ final class PublicListingController extends Controller
     }
 
     /**
+     * UC-07 alt. 1: a listing that is no longer available (its detail returns
+     * 404) is shown as «غير متاح» without contact buttons, with similar
+     * listings: same purpose and type, the same region first, then the
+     * closest price in the same currency, then the newest. Works for any
+     * listing that was published once; it reveals nothing but its reference
+     * and whether it is still available, which the app already knows.
+     */
+    public function similar(Request $request, string $listing): JsonResponse
+    {
+        $record = Listing::query()->whereNotNull('published_at')->find($listing);
+        abort_if($record === null, 404);
+
+        $items = Listing::query()->publiclyVisible()->with(ListingSearch::CARD_RELATIONS)
+            ->whereKeyNot($record->id)
+            ->where('purpose_id', $record->purpose_id)
+            ->where('property_type_id', $record->property_type_id)
+            ->orderByRaw('CASE WHEN region_id = ? THEN 0 ELSE 1 END', [$record->region_id])
+            ->orderByRaw('CASE WHEN price_currency = ? THEN 0 ELSE 1 END', [$record->price_currency])
+            ->orderByRaw('ABS(price_amount - ?)', [$record->price_amount ?? 0])
+            ->orderByDesc('published_at')->orderBy('id')
+            ->limit(10)->get();
+        $this->markFavorites($request, $items->all());
+
+        return ApiResponse::success($request, [
+            'listing' => [
+                'id' => $record->id,
+                'reference' => $record->reference,
+                'availability' => $record->isPubliclyVisible() ? 'available' : ($record->archived_at !== null ? 'archived' : 'unavailable'),
+            ],
+            'items' => PublicListingResource::collection($items)->resolve($request),
+        ]);
+    }
+
+    /**
      * FR-SRCH-04/07: the seeker's saved listings. A saved listing that was
      * later hidden or archived stays in the list with its state (FR-SRCH-07
      * AC-1), its title and catalog labels, but without its price, images or
-     * description. Its cover stays null because the image route serves
-     * publicly visible listings only.
+     * description. A listing that was sold or rented keeps its cover (screen
+     * 11 shows it), served to the customer who saved it by favoriteCover();
+     * a listing hidden for any reason shows none.
      */
     public function favorites(Request $request): JsonResponse
     {
@@ -158,7 +193,8 @@ final class PublicListingController extends Controller
                 'availability' => $listing?->archived_at !== null ? 'archived' : 'unavailable',
                 'is_favorited' => true,
                 'title' => $listing?->title_ar,
-                'cover_image_url' => null,
+                'cover_image_url' => $listing instanceof Listing && $this->archivedCover($listing) instanceof ListingImage
+                    ? route('api.v1.mobile.favorites.cover', $listing->id) : null,
                 'location' => $labels['location'] ?? null,
                 'property_type' => $labels['property_type'] ?? null,
                 'purpose' => $labels['purpose'] ?? null,
@@ -170,6 +206,26 @@ final class PublicListingController extends Controller
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
                 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
+    }
+
+    /**
+     * The cover of a saved listing that has since been sold or rented, for the
+     * favourites screen. Only the customer who saved it may read it, and only
+     * the served (watermarked for owners) variant, never the original.
+     */
+    public function favoriteCover(Request $request, string $listing): StreamedResponse
+    {
+        $user = $this->customer($request);
+        abort_unless(ListingFavorite::query()->where('user_id', $user->id)->where('listing_id', $listing)->exists(), 404);
+        $record = Listing::query()->find($listing);
+        $cover = $record instanceof Listing ? $this->archivedCover($record) : null;
+        abort_if($cover === null, 404);
+
+        $public = $cover->publicFile();
+        $disk = Storage::disk($public['disk']);
+        abort_unless($disk->exists($public['path']), 404);
+
+        return $disk->response($public['path'], null, ['Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /** Saving twice is idempotent thanks to the unique seeker/listing pair. */
@@ -193,6 +249,17 @@ final class PublicListingController extends Controller
         ListingFavorite::query()->where('user_id', $user->id)->where('listing_id', $listing)->delete();
 
         return ApiResponse::success($request, ['favorited' => false]);
+    }
+
+    /** The approved cover of a listing archived as sold or rented, if any. */
+    private function archivedCover(Listing $listing): ?ListingImage
+    {
+        if ($listing->archived_at === null || ! in_array($listing->archive_reason, [Listing::ARCHIVE_SOLD, Listing::ARCHIVE_RENTED], true)) {
+            return null;
+        }
+        $cover = $listing->images->first();
+
+        return $cover instanceof ListingImage ? $cover : null;
     }
 
     private function detail(Request $request, ?Listing $record): JsonResponse

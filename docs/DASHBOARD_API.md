@@ -1,6 +1,6 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-21 · **عدد المسارات:** 209
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-28 · **عدد المسارات:** 220
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
 
@@ -362,7 +362,7 @@ api.interceptors.response.use(
 | Services | `service_requests.view` / `service_requests.view_all` | طلبات الخدمات (غير المُسنَدة + المُسنَدة لك) / كلها (§24) |
 | | `service_requests.assign` / `service_requests.update` | الإسناد / الحجز وتغيير الحالة والملاحظات |
 | | `service_catalog.manage` | أنواع الخدمات |
-| Content | `content.view` / `content.manage` | البانرات (§25) |
+| Content | `content.view` / `content.manage` | البانرات وشاشات الافتتاح (§25) |
 | Notifications | `campaigns.view` / `campaigns.manage` / `campaigns.send` | الحملات: عرض / إنشاء وتعديل وإلغاء / إرسال وجدولة (§26) |
 | Analytics | `analytics.view` / `analytics.export` | لوحة المؤشرات / تصديرها (§27) |
 | Organizations | `organizations.capabilities.review` | توثيق قدرات المطوّر وشركة الاستثمار (§28، D3) |
@@ -612,7 +612,7 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 | `content` | `content.view` | `manage`←content.manage |
 | `analytics` | `analytics.view` | `export`←analytics.export |
 | `social_publications` | `social_publications.manage` · **بوابة D2** | `manage` |
-| `payments` | `payments.view` · **بوابة D2** | `export`←payments.export · `reconcile`←payments.reconcile · `manage_settings`←payments.manage |
+| `payments` | `payments.view` · **بوابة D2** | `export`←payments.export · `reconcile`←payments.reconcile · `review_transfers`←payments.reconcile · `manage_settings`←payments.manage |
 | `investments` | `investments.view` · **بوابة D3** | `review` · `publish_inside` · `export_interests`←investment_interests.export · `manage_disclaimer`←investment_disclaimer.manage · `review_capabilities`←organizations.capabilities.review |
 | `audit` | `audit.view` | `export`←audit.export |
 
@@ -1120,6 +1120,18 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 `GET /admin/catalog/{resource}` · **الصلاحية:** `catalog.view` · **ترقيم:** الشكل D (50/صفحة) · الترتيب `display_order` ثم `code` · تشمل غير النشط.
 
+| Query | ينطبق على | القواعد |
+| --- | --- | --- |
+| `search` | الكل | 2–100 حرفاً. جزئي على `code` والاسمين (`name_ar`/`name_en`، أو `label_ar`/`label_en` للخصائص وخياراتها). `%` و `_` حرفيان |
+| `is_active` | الكل | `1` \| `0` |
+| `parent_id` | `regions` | UUID |
+| `kind` | `regions` | `governorate` \| `region` \| `city` \| `district` |
+| `region_id` | `neighborhoods` | UUID |
+| `attribute_definition_id` | `attribute-options` | UUID |
+| `page`, `per_page` | الكل | ≤100 |
+
+فلتر لا يخص المورد يُتجاهل. قيمة غير صالحة تعيد 422.
+
 > `attributes` لا تملك `display_order` (ترتيبها يُحدَّد عند ربطها بنوع العقار، §12.4)، لذلك تُرتَّب بـ `code`.
 
 ### 12.2 الإنشاء
@@ -1204,10 +1216,12 @@ GET  /admin/dashboard/capabilities                              Authorization: B
   "includes_verified_badge": true, "includes_search_priority": false,
   "trial_available": true,
   "tagline_ar": null, "tagline_en": null,
-  "price_per_listing": "3.0000", "is_current": true,
+  "price_per_listing": { "amount": "3.00", "currency": "USD" }, "is_current": true,
   "status": "published", "published_at": "…"
 }
 ```
+
+- `price_per_listing`: كائن `{ amount, currency }` أو `null` إن كان `listing_limit` صفراً. `amount` = السعر ÷ الحد، مقرّباً نصفياً لأعلى إلى خانتين، ونص لا رقم.
 
 ### 13.1 القائمة
 
@@ -1495,6 +1509,11 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 ### 17.1 القائمة
 
 `GET /admin/brokerage-terms` · **الصلاحية:** `brokerage_terms.view` · **ترقيم:** الشكل C (25) · الأحدث رقماً أولاً
+
+| Query | القواعد |
+| --- | --- |
+| `status` | اختياري: `draft` \| `published` \| `retired` |
+| `page`, `per_page` | ≤100 |
 
 ### 17.2 إنشاء مسودة
 
@@ -3395,6 +3414,29 @@ new ──▶ contacted ──▶ scheduled ──▶ executed (نهائي)
 
 أحداث التدقيق: `banner.created`, `banner.updated`, `banner.image_replaced`, `banner.deleted`.
 
+### 25.8 شاشات الافتتاح (Splash وWelcome)
+
+شاشتان ثابتتان يقرأهما التطبيق قبل الدخول عبر `GET /api/v1/public/app-screens`. `{screen}` هو `splash` أو `welcome`. تُنشآن تلقائياً بنصوص التصميم المعتمد.
+
+| الطريقة | المسار | الصلاحية | الاستجابة |
+| --- | --- | --- | --- |
+| GET | `/admin/app-screens` | `content.view` | `{ "items": [AppScreen, AppScreen] }` |
+| GET | `/admin/app-screens/{screen}` | `content.view` | `{ "screen": AppScreen }` |
+| GET | `/admin/app-screens/{screen}/image` | `content.view` | بايتات الصورة (blob) |
+| PATCH | `/admin/app-screens/{screen}` | `content.manage` | `{ "screen": AppScreen }` |
+| POST | `/admin/app-screens/{screen}/image` | `content.manage` | `{ "screen": AppScreen }` |
+
+`AppScreen` يحمل `id`، `key`، `image_url` (null إن لم تُرفع صورة)، `updated_by`، `updated_at`، وكل الحقول النصية أدناه بنسختي `_ar` و`_en`.
+
+| الشاشة | الحقول القابلة للتعديل (كلها اختيارية وتقبل null) |
+| --- | --- |
+| `splash` | `tagline` (200)، `location` (120) |
+| `welcome` | `headline` (200)، `body` (300)، `primary_cta` (إنشاء الحساب، 60)، `secondary_cta` (تصفح كزائر، 60)، `tertiary_cta` (تسجيل الدخول، 60) |
+
+إرسال حقل من الشاشة الأخرى يعيد 422. الصورة تُرفع `multipart/form-data` بالحقل `image`: jpg/png/webp حتى 8192 KB.
+
+أحداث التدقيق: `app_screen.updated`, `app_screen.image_replaced`.
+
 ---
 
 ## 26. الحملات وإشعارات الموظفين
@@ -3554,6 +3596,7 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 | `offer.want_viewing` / `offer.not_suitable` | رد الباحث على عرض أرسلته | `request_id`, `reference`, `offer_id`, `listing_reference` |
 | `service_request.assigned` | أُسند إليك طلب خدمة (من غيرك) | `service_request_id`, `reference` |
 | `service_request.cancelled_by_customer` | العميل ألغى طلب خدمة مسنداً إليك | `service_request_id`, `reference` |
+| `payment.transfer_receipt_submitted` | (D2، مغلق افتراضياً) رفع دافع إيصال تحويل للمراجعة — لحاملي `payments.reconcile` | `payment_id`, `reference`, `amount`, `currency` |
 | `investment.interest_registered` | (D3، مغلق افتراضياً) اهتمام جديد بفرصة — لحاملي `investment_interests.export` | `target_id`, `title` |
 
 ### 26.8 قائمة إشعاراتي
@@ -3628,6 +3671,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `property_requests_no_response` | نفسه | طلبات مفتوحة ضمن نطاقك موسومة «لا رد» |
 | `service_requests_unassigned` | `service_requests.view` أو `service_requests.view_all` | طلبات خدمة `new` غير مسندة |
 | `service_requests_assigned_open` | نفسه | طلبات خدمة مفتوحة مسندة إليك |
+| `payments_under_review` | `payments.reconcile` + بوابة الدفع D2 مفتوحة | إيصالات تحويل بانتظار المراجعة |
 | `investment_reviews_pending` | `investments.review` + بوابة D3 مفتوحة | مهام مراجعة استثمار مفتوحة |
 | `capability_requests_pending` | `organizations.capabilities.review` + بوابة D3 مفتوحة | طلبات قدرات (مطوّر/شركة) معلّقة |
 
@@ -3832,7 +3876,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 
 ### 28.5 قائمة متطلبات المستندات
 
-`GET /admin/organizations/document-requirements` · **الصلاحية:** `organizations.capabilities.review` · **بلا ترقيم** ← `{ "items": [DocumentRequirement] }`
+`GET /admin/organizations/document-requirements` · **الصلاحية:** `organizations.capabilities.review` **أو** `organizations.manage` · **بلا ترقيم** ← `{ "items": [DocumentRequirement] }`
 
 | Query | القواعد |
 | --- | --- |
@@ -4493,11 +4537,22 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 
 > ⚠️ **مغلق افتراضياً.** كل مسارات هذا القسم خلف البوابة `INSIDE_FEATURE_PAYMENTS` (الافتراضي `false`) وتعيد 404 ما دامت مغلقة. قسم `payments` في `GET /admin/dashboard/capabilities` يغيب كذلك.
 >
-> ⚠️ **لا توجد بوابة دفع موصولة بعد.** شام كاش و Paymera لم يقدّما توثيقاً رسمياً ولا حساباً تجريبياً (GAP-012)، لذلك كل وسيلة تعمل بالمشغّل `unavailable`: فتح الدفع من التطبيق يعيد **503 `PAYMENT_GATEWAY_UNAVAILABLE`** ولا يُسجَّل شيء. كل ما عدا البوابة نفسها مبني ومختبَر: التسعير والتحويل، والإيصالات، وحركات الحسابات، وتأكيد البوابة، والمطابقة، والتصدير. عند وصول التوثيق يُكتب المشغّل (driver) فقط ويُضبط في `.env`.
+> **شام كاش يعمل بالتحويل اليدوي** (`collection: manual_transfer`): ترفع الإدارة رمز QR لحسابها (§31.8)، ويمسح الدافع الرمز ويحوّل المبلغ ثم يرفع صورة الإيصال، ويؤكد الموظف الدفعة أو يرفضها (§31.9). قبل رفع رمز QR تبقى الوسيلة `available: false`.
+>
+> Paymera معطّلة افتراضياً بمشغّل `unavailable` حتى يتوفر توثيقها الرسمي (GAP-012).
 
 **ما يُدفع إلكترونياً (FR-PAY-03):** اشتراك المكتب الجديد، وتجديده، وترقيته (فرق السعر عن المدة المتبقية)، وتمييز الإعلان (للمالك وللمكتب)، والترويج المدفوع للمكتب أو لعقاره (D3، خلف `INSIDE_FEATURE_PAID_PROMOTIONS` إضافة لبوابة الدفع). العمولات والخدمات المضافة لا تُدفع في التطبيق.
 
-**المسار:**
+**مسار التحويل اليدوي:**
+
+```
+التطبيق: checkout ← دفعة pending ← الدافع يمسح QR ويحوّل مع كتابة reference في ملاحظة التحويل
+       ← يرفع الإيصال ← under_review ← إشعار المراجعين ← الموظف يتحقق من وصول المبلغ إلى حساب الإدارة
+       ← approve: succeeded + إيصال + حركة حساب + تفعيل المشترى
+       ← reject: failed + إشعار الدافع بالسبب
+```
+
+**مسار البوابة الإلكترونية:**
 
 ```
 التطبيق: checkout ← دفعة pending + رابط البوابة ← الدافع يدفع ← البوابة ترسل تأكيداً (callback) للخادم
@@ -4505,7 +4560,8 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 ```
 
 - لا يُفعَّل أي شيء قبل تأكيد البوابة (FR-PAY-01 م.ق-1). التأكيد المكرر يُسجَّل ولا يُطبَّق مرتين (UC-26 ر2).
-- الدفعة غير المؤكدة خلال 30 دقيقة (`PAYMENT_CHECKOUT_EXPIRY_MINUTES`) تصبح `expired` بمهمة دورية كل 5 دقائق (`payments:expire-pending`)؛ إن أمكن سؤال البوابة يُسأل أولاً.
+- مهلة رفع إيصال التحويل اليدوي 1440 دقيقة افتراضياً (`PAYMENT_MANUAL_PROOF_WINDOW_MINUTES`، الحد الأدنى 10). الدفعة `under_review` لا تنتهي صلاحيتها.
+- الدفعة غير المؤكدة خلال مهلتها (30 دقيقة للبوابة، `PAYMENT_CHECKOUT_EXPIRY_MINUTES`) تصبح `expired` بمهمة دورية كل 5 دقائق (`payments:expire-pending`)؛ إن أمكن سؤال البوابة يُسأل أولاً.
 - نجاح يصل **بعد** انتهاء المهلة أو بعد فشل/إلغاء يُحترم (الدافع خُصم منه) ويُعلَّم `reconciliation_status: mismatch` للمراجعة.
 - الأسعار بالدولار وتُحصَّل بالليرة السورية بأحدث سعر صرف ساري (BR-31)، مقرَّبة لأقرب ليرة. بلا سعر صرف ← 422 `EXCHANGE_RATE_MISSING`.
 
@@ -4544,7 +4600,11 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
   "price": { "price": "100.0000", "discount": "20.0000", "amount": "80.0000", "currency": "USD" },
   "gateway_amount": { "amount": "1040000.00", "currency": "SYP", "rate": "13000", "rate_effective_at": "…" },
   "method": "sham_cash",
-  "checkout_url": "https://…",
+  "collection": "manual_transfer",
+  "checkout_url": null,
+  "transfer": null,
+  "proof": { "image_url": "https://…/api/v1/admin/payments/uuid/proof", "mime_type": "image/png", "size_bytes": 184320, "submitted_at": "…", "note": "حوّلت المبلغ" },
+  "review": { "decision": "approved", "note": null, "reviewed_by": "uuid", "reviewed_at": "…" },
   "expires_at": "…",
   "paid_at": "…",
   "failure_reason": null,
@@ -4565,7 +4625,9 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 }
 ```
 
-- `status`: `pending` \| `succeeded` \| `failed` \| `cancelled` \| `expired`.
+- `status`: `pending` \| `under_review` \| `succeeded` \| `failed` \| `cancelled` \| `expired`.
+- `collection`: `manual_transfer` \| `gateway`. `transfer` دائماً `null` في اللوحة.
+- `proof`: إيصال التحويل الذي رفعه الدافع، أو `null`. `review`: قرار الموظف (`approved` \| `rejected`)، أو `null`. `reviewed_by` معرّف الموظف.
 - `reconciliation_status`: `unmatched` (لم يُقارن بعد) \| `matched` (البوابة أكدت نفس المبلغ والعملة) \| `mismatch` (مبلغ/عملة مختلفة، أو نجاح متأخر).
 - `fulfillment_error`: سبب تعذّر تطبيق المشترى رغم نجاح الدفع (مثلاً حصل المكتب على باقة يدوية في الأثناء، أو أُرشف الإعلان). عالجه ثم §31.5.
 - `organization` = `null` لدفع مالك (تمييز عقار مالك).
@@ -4579,11 +4641,12 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | Query | القواعد |
 | --- | --- |
 | `organization_id`, `payer_user_id` | UUID |
-| `status` | `pending` \| `succeeded` \| `failed` \| `cancelled` \| `expired` |
+| `status` | `pending` \| `under_review` \| `succeeded` \| `failed` \| `cancelled` \| `expired` |
 | `method` | `sham_cash` \| `paymera` |
+| `collection` | `manual_transfer` \| `gateway` |
 | `purpose` | `subscription_new` \| `subscription_renewal` \| `subscription_upgrade` \| `listing_featuring` \| `promotion` |
 | `reconciliation_status` | `unmatched` \| `matched` \| `mismatch` |
-| `needs_attention` | `1`: غير المطابقة **أو** الناجحة التي لم يُطبَّق مشتراها |
+| `needs_attention` | `1`: غير المطابقة **أو** `under_review` **أو** الناجحة التي لم يُطبَّق مشتراها |
 | `search` | 2–120، جزئي في `reference` و `gateway_reference` |
 | `from`, `to` | تواريخ إنشاء (`to` ≥ `from`، شاملة لليوم) |
 
@@ -4606,18 +4669,21 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
     "gateway_events": [
       { "id": "uuid", "source": "callback", "reported_status": "succeeded", "reported_amount": "1040000.00", "reported_currency": "SYP", "duplicate": false, "outcome": "succeeded", "received_at": "…" }
     ],
-    "account_transactions": [AccountTransaction]
+    "account_transactions": [AccountTransaction],
+    "proof_matches": [{ "id": "uuid", "reference": "PAY-261220-000031", "status": "failed", "payer_user_id": "uuid" }]
   }
 }
 ```
 
-`gateway_events` = كل ما أبلغت به البوابة (تأكيد `callback` أو استعلام `status_query`)، الأحدث أولاً. `outcome`: `succeeded` \| `late_success` \| `already_succeeded` \| `failed` \| `cancelled` \| `pending` \| `unchanged` \| `duplicate`.
+`proof_matches` = حتى 20 دفعة أخرى رُفعت لها صورة الإيصال نفسها. اعرضها تحذيراً للمراجع.
+
+`gateway_events` = كل ما أبلغت به البوابة (تأكيد `callback` أو استعلام `status_query` أو اعتماد يدوي `manual_review`)، الأحدث أولاً. `outcome`: `succeeded` \| `late_success` \| `already_succeeded` \| `failed` \| `cancelled` \| `pending` \| `unchanged` \| `duplicate`.
 
 ### 31.4 مطابقة دفعة مع البوابة (UC-49 أ1)
 
 `POST /admin/payments/{payment}/reconcile` · **الصلاحية:** `payments.reconcile` · بلا جسم ← `{ "payment": StaffPayment }`
 
-يسأل البوابة عن حالة الدفعة ويطبّقها (قد تنجح دفعة معلّقة وتُفعَّل). **503 `PAYMENT_GATEWAY_UNAVAILABLE`** ما دام مشغّل الوسيلة غير متاح. يُسجَّل `payment.reconciled`.
+يسأل البوابة عن حالة الدفعة ويطبّقها (قد تنجح دفعة معلّقة وتُفعَّل). **503 `PAYMENT_GATEWAY_UNAVAILABLE`** ما دام مشغّل الوسيلة غير متاح. دفعات التحويل اليدوي تعيد **409 `PAYMENT_REVIEWED_MANUALLY`**؛ استخدم §31.9. يُسجَّل `payment.reconciled`.
 
 ### 31.5 إعادة تطبيق المشترى
 
@@ -4650,9 +4716,10 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
     "promotion_capacity": { "home": 5, "search": null },
     "gateway_currency": "SYP",
     "checkout_expiry_minutes": 30,
+    "manual_proof_window_minutes": 1440,
     "methods": [
-      { "method": "sham_cash", "enabled": true, "available": false, "driver": "unavailable" },
-      { "method": "paymera", "enabled": false, "available": false, "driver": "unavailable" }
+      { "method": "sham_cash", "enabled": true, "available": true, "driver": "manual_transfer", "collection": "manual_transfer", "qr_image_url": "https://…/api/v1/admin/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e", "qr_updated_at": "…" },
+      { "method": "paymera", "enabled": false, "available": false, "driver": "unavailable", "collection": "gateway", "qr_image_url": null, "qr_updated_at": null }
     ]
   }
 }
@@ -4677,9 +4744,51 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 - `methods` للقراءة فقط: التفعيل والمشغّل من `.env` (`PAYMENT_SHAM_CASH_ENABLED`, `PAYMENT_SHAM_CASH_DRIVER`, `PAYMENT_PAYMERA_ENABLED`, `PAYMENT_PAYMERA_DRIVER`). Paymera معطّلة افتراضياً حتى تؤكد دعم الدفع داخل التطبيقات (FR-PAY-02).
 - يُسجَّل `payment.settings_updated` بالقيم قبل/بعد.
 
-### 31.8 ما يراه التطبيق (للعلم)
+### 31.8 رمز QR للتحويل اليدوي
 
-مسارات التطبيق (`/mobile/payments/*`) موثقة في `FLUTTER_API.md`: الوسائل، خيارات التمييز، فتح الدفع للباقة أو التمييز، متابعة الحالة، الإيصال، إلغاء دفعة معلّقة. تأكيد البوابة `POST /api/v1/payments/callbacks/{method}` خادم-لخادم فقط.
+| المسار | الصلاحية | الاستجابة |
+| --- | --- | --- |
+| `GET /admin/payments/methods/{method}/qr` | `payments.view` | بايتات الصورة (`Cache-Control: no-store`) |
+| `POST /admin/payments/methods/{method}/qr` | `payments.manage` | `{ "method": PaymentMethod }` |
+| `DELETE /admin/payments/methods/{method}/qr` | `payments.manage` | `{ "method": PaymentMethod }` |
+
+- `POST` بجسم `multipart/form-data` وحقل `image`: jpg أو png أو webp حتى 2 ميغابايت. يستبدل الرمز السابق.
+- `DELETE` يسحب الرمز فتصبح الوسيلة غير متاحة في التطبيق.
+- `PaymentMethod` هو عنصر `methods` في §31.7.
+- 404 لوسيلة غير معروفة أو عند عرض رمز غير موجود. **409 `PAYMENT_METHOD_NOT_MANUAL`** لوسيلة تعمل ببوابة إلكترونية.
+- يُسجَّل `payment.method_qr_replaced` أو `payment.method_qr_removed`.
+
+### 31.9 مراجعة إيصال التحويل
+
+`GET /admin/payments/{payment}/proof` · **الصلاحية:** `payments.view`
+
+بايتات صورة الإيصال (`Cache-Control: no-store`). 404 إن لم يُرفع إيصال. حمّلها كـ blob مع `Authorization`.
+
+`POST /admin/payments/{payment}/approve` · **الصلاحية:** `payments.reconcile` ← `{ "payment": StaffPayment }`
+
+| الحقل | القواعد |
+| --- | --- |
+| `amount_received` | اختياري، رقم عشري حتى خانتين، >0، بعملة التحصيل. الافتراضي `gateway_amount.amount` |
+| `transaction_reference` | اختياري، ≤120. رقم عملية شام كاش، ويصبح `gateway_reference` |
+| `note` | اختياري، ≤500. ملاحظة داخلية |
+
+- اعتمد بعد التحقق من وصول المبلغ إلى حساب الإدارة.
+- يُقبل لأي دفعة يدوية غير ناجحة. المبلغ المختلف أو الدفعة المغلقة مسبقاً يُعلَّمان `reconciliation_status: mismatch`.
+- **409 `PAYMENT_NOT_MANUAL_TRANSFER`** لدفعة بوابة، **409 `PAYMENT_NOT_REVIEWABLE`** لدفعة ناجحة، **409 `PAYMENT_PROOF_ALREADY_USED`** إذا استُخدم `transaction_reference` في دفعة أخرى للوسيلة نفسها.
+- يُسجَّل `payment.transfer_approved` ويصل الدافع `payment.succeeded`.
+
+`POST /admin/payments/{payment}/reject` · **الصلاحية:** `payments.reconcile` ← `{ "payment": StaffPayment }`
+
+| الحقل | القواعد |
+| --- | --- |
+| `reason` | مطلوب، 3–500. يقرؤه الدافع |
+
+- لدفعة `under_review` فقط، وإلا **409 `PAYMENT_NOT_REVIEWABLE`**. **409 `PAYMENT_NOT_MANUAL_TRANSFER`** لدفعة بوابة.
+- تصبح الدفعة `failed` بـ `failure_reason: transfer_not_confirmed`، ويصل الدافع `payment.transfer_rejected`. يُسجَّل `payment.transfer_rejected`.
+
+### 31.10 ما يراه التطبيق (للعلم)
+
+مسارات التطبيق (`/mobile/payments/*`) موثقة في §23 من `FLUTTER_API.md`: الوسائل ورمز QR، خيارات التمييز والترويج، فتح الدفع، رفع إيصال التحويل، متابعة الحالة، الإيصال، وإلغاء دفعة معلّقة. تأكيد البوابة `POST /api/v1/payments/callbacks/{method}` خادم-لخادم فقط.
 
 ---
 
@@ -4696,11 +4805,14 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | Attribute `value_type` | `numeric`, `text`, `select`, `boolean` |
 | PackageVersion `status` | `draft`, `published`, `retired` |
 | Subscription `status` | `scheduled`, `active`, `expired`, `cancelled` |
-| Subscription `origin` | `trial`, `manual` |
+| Subscription `origin` | `trial`, `manual`, `paid` |
 | Discount `discount_type` | `percentage`, `fixed_amount` |
 | Promotion `placement` | `home`, `search` |
 | Promotion `status` | `scheduled`, `active`, `ended`, `cancelled` |
-| Promotion `target_type` | `organization` |
+| Promotion `target_type` / `source` | `organization`, `listing` / `manual`, `paid` |
+| Payment `status` | `pending`, `under_review`, `succeeded`, `failed`, `cancelled`, `expired` |
+| Payment `purpose` | `subscription_new`, `subscription_renewal`, `subscription_upgrade`, `listing_featuring`, `promotion` |
+| Payment `collection` / `reconciliation_status` | `manual_transfer`, `gateway` / `unmatched`, `matched`, `mismatch` |
 | TermsVersion `status` | `draft`, `published`, `retired` |
 | ReviewTask `queue` / `status` / `decision` | `new`, `edited` / `open`, `decided`, `cancelled` / `approve`, `reject`, `request_changes` |
 | DuplicateCandidate `status` | `open`, `confirmed`, `dismissed` |
@@ -4721,7 +4833,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | Offer `response` | `want_viewing`, `not_suitable` |
 | Inquiry `stage` | `new`, `contacted`, `viewing`, `negotiation`, `deal`, `closed_without_deal` (الأخيرتان نهائيتان) |
 | Inquiry `channel` | `call`, `whatsapp` |
-| Commission `status` | `due`, `collected` |
+| Commission `status` | `due`, `partially_collected`, `collected` |
 | العملات (طلبات، صفقات، عمولات، استثمار) | `SYP`, `USD` |
 | ServiceRequest `status` | `new`, `contacted`, `scheduled`, `executed`, `cancelled` |
 | Banner `placement` | `home_top`, `home_middle`, `search_top` |
@@ -4758,10 +4870,11 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | الاستفسارات | `inquiry.created`, `inquiry.assigned`, `inquiry.auto_assigned`, `inquiry.stage_changed`, `deal.recorded`, `commission.recorded`, `commission.collected`, `commission.adjusted`, `commission.collection_reversed`, `inquiry.seeker_phone_revealed`, `inquiry.owner_phone_revealed`, `brokerage_report.exported` |
 | الخدمات | `service_request.claimed`, `service_request.assigned`, `service_request.status_changed`, `service_request.rescheduled`, `service_request.note_added`, `service_request.requester_phone_revealed`, `service_type.created`, `service_type.updated`, `service_type.deleted` |
 | البانرات | `banner.created`, `banner.updated`, `banner.image_replaced`, `banner.deleted` |
+| شاشات الافتتاح | `app_screen.updated`, `app_screen.image_replaced` |
 | الحملات والمؤشرات | `campaign.created`, `campaign.updated`, `campaign.scheduled`, `campaign.cancelled`, `analytics.exported` |
 | القدرات (D3) | `organization.capability_decided`, `organization.capability_document_accessed`, `organization.document_requirement_created`, `organization.document_requirement_updated` |
 | السوشال (D2) | `social_publication.requested`, `social_publication.scheduled`, `social_publication.published` |
-| الدفعات (D2) | `payment.succeeded`, `payment.exported`, `payment.reconciled`, `payment.fulfilment_failed`, `payment.fulfilment_retried`, `payment.settings_updated` |
+| الدفعات (D2) | `payment.succeeded`, `payment.exported`, `payment.reconciled`, `payment.fulfilment_failed`, `payment.fulfilment_retried`, `payment.settings_updated`, `payment.method_qr_replaced`, `payment.method_qr_removed`, `payment.transfer_receipt_submitted`, `payment.transfer_approved`, `payment.transfer_rejected` |
 | الاستثمار (D3) | `investment.project_draft_created`, `investment.project_draft_updated`, `investment.project_media_added`, `investment.project_media_removed`, `investment.project_published_as_inside`, `investment.project_unit_availability_changed`, `investment.progress_update_published`, `investment.opportunity_draft_created`, `investment.opportunity_draft_updated`, `investment.opportunity_file_added`, `investment.opportunity_file_removed`, `investment.opportunity_published_as_inside`, `investment.review_decided`, `investment.interests_exported`, `investment.interest_phone_revealed`, `investment.disclaimer_published` |
 
 ## ملحق ج: ملاحظات وقيود معروفة
@@ -4770,21 +4883,21 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 
 1. ~~`GET /admin/catalog/attributes` يفشل بـ 500 على MySQL/MariaDB~~ — **أُصلح (2026-12-14):** القائمة تُرتَّب الآن بـ `code`.
 2. ~~هيدرات غير مكشوفة عبر CORS~~ — **أُصلح (2026-12-14):** صارت `Content-Disposition` و `Retry-After` و `X-Export-Row-Count` و `X-Export-Truncated` مكشوفة مع `X-Request-ID` (§2.3).
-3. **أشكال ترقيم غير موحّدة** (§4). ~~حجم صفحة ثابت~~ — **أُصلح (2026-12-21):** كل قائمة مرقّمة تقبل `per_page` (1–100) مع حجمها الافتراضي، وقائمة العقارات تقبل بحثاً جزئياً `search` (§21.1)، وسجل الموافقات يُبحث بالمالك أو بالعقار (§17.8). يبقى: أربعة أشكال لجسم القائمة (اكتب adapter واحداً)، والكتالوج وأسعار الصرف وقائمة نسخ الشروط بلا فلاتر بحث.
+3. **أشكال ترقيم غير موحّدة** (§4). ~~حجم صفحة ثابت~~ — **أُصلح (2026-12-21):** كل قائمة مرقّمة تقبل `per_page` (1–100) مع حجمها الافتراضي، وقائمة العقارات تقبل بحثاً جزئياً `search` (§21.1)، وسجل الموافقات يُبحث بالمالك أو بالعقار (§17.8). يبقى: أربعة أشكال لجسم القائمة (اكتب adapter واحداً). ~~الكتالوج وقائمة نسخ الشروط بلا فلاتر~~ — **أُصلح (2026-12-22):** الكتالوج يقبل `search` و `is_active` وفلتر الأب لكل مورد (§12.1)، ونسخ الشروط تقبل `status` (§17.1). أسعار الصرف تقبل `base_currency` و `quote_currency` (§18.3).
 4. ~~409 بدون كود تجاري~~ — **أُصلح (2026-12-15):** لم يبقَ أي `abort(409)` عام؛ كل تعارض حالة يحمل كوداً ثابتاً (§3.3).
 5. ~~مخرجات خام~~ — **أُصلح (2026-12-21):** الكتالوج وأسعار الصرف وقرار التوثيق تُعاد بحقول ثابتة (§12، §18.3، §11.6).
 6. ~~أقسام مخفية عن أصحاب صلاحيات صحيحة~~ — **أُصلح (2026-12-14):** أقسام `requests` و `inquiries` و `service_requests` تظهر الآن بكل صلاحية يقبلها مسار قائمتها (`*.view_all` و `inquiries.assign`). يبقى أن صلاحية «إجراء» وحدها لا تُظهر القسم: `analytics.export` بدون `analytics.view`، و `organizations.capabilities.review` بدون `investments.view`، و `brokerage_reports.view` بدون `inquiries.view`. أعطِ هذه الأدوار صلاحية العرض أيضاً.
 7. ~~الطلبات الجديدة غير المسندة محجوبة عن من لا يملك `view_all`~~ — **أُصلح (2026-12-21):** أصحاب `requests.accept`/`reject`/`merge` يرون الجديدة غير المسندة، والقبول يسندها إليهم (§22.0، §22.6). يبقى أن إغلاق الطلب محكوم بـ `offers.send` ولا صلاحية خاصة له.
 8. ~~تسريب عدد في `GET /reviews/summary`~~ — **أُصلح (2026-12-14):** `queues.offices` يتطلب `organizations.review`، و `queues.reported` يتطلب `listing_reports.manage`. المفتاح يغيب كلياً عمّن لا يملك الصلاحية (§20.1).
 9. ~~مهام مراجعة عالقة~~ — **أُصلح (2026-12-14):** أرشفة الإعلان (من الناشر أو بحذف الحساب) تنقل مهمته المفتوحة إلى `cancelled` وتلغي حجزها، فتخرج من الطابور والعدّادات (§20.2).
-10. **أذونات غير متوقعة:** رفض مرشح تكرار (`dismissed`) يتطلب `listings.reject`. وعرض متطلبات المستندات يتطلب `organizations.capabilities.review` بينما تعديلها يتطلب `organizations.manage`.
+10. **أذونات غير متوقعة:** رفض مرشح تكرار (`dismissed`) يتطلب `listings.reject`. ~~وعرض متطلبات المستندات يتطلب `organizations.capabilities.review` بينما تعديلها يتطلب `organizations.manage`~~ — **أُصلح (2026-12-22):** القائمة تقبل أياً من الصلاحيتين (§28.5)، والتعديل يبقى لـ `organizations.manage`.
 11. **المبالغ نصوص:** `deal_value` ومبلغ العمولة يجب إرسالهما كسلاسل JSON (`"1500.00"`). الرقم المجرّد يُرفض بـ 422.
 12. ~~عدّ مزدوج على حدّ الفترة في المؤشرات~~ — **أُصلح (2026-12-14):** كل المؤشرات تستخدم فترة نصف مفتوحة `[from, to)` (§27).
 13. ~~**الحملات (§26):** `statistics.recipients` يشمل مستلمين لم يُسلَّم لهم، والإرسال الفوري يعالج كل الحملات المستحقة~~ — **أُصلح:** الإحصاءات تفصل `delivered` عن `skipped` (2026-12-15)، والإرسال الفوري يرسل حملته وحدها وتبقى المستحقة الأخرى للمهمة الدورية (2026-12-21).
 14. **ملفات محمية:** صور البانرات والعقارات الأصلية ومستندات التوثيق وملفات الاستثمار تتطلب `Authorization`. حمّلها كـ blob ثم `URL.createObjectURL`، ولا تضعها في `<img src>` مباشرة. وفي `multipart` أرسل القيم المنطقية كـ `1`/`0`.
 15. ~~تصدير تسجيلات الاهتمام مقطوع بصمت~~ — **أُصلح (2026-12-14):** التصدير يحمل `X-Export-Row-Count` و `X-Export-Truncated` (§30).
 16. ~~صلاحيات غير منفصلة~~ — **أُصلح (2026-12-21):** تصدير التقرير الشهري يتطلب `brokerage_reports.export` (§23.11).
-17. **الدفع الإلكتروني (§31):** مبني ومختبَر خلف بوابة D2، لكن لا مشغّل لأي بوابة بعد (GAP-012)؛ فتح الدفع يعيد 503 حتى يُكتب مشغّل شام كاش أو Paymera من توثيقهما الرسمي. قرارات التسعير في §31 بانتظار الاعتماد (GAP-011).
+17. **الدفع (§31):** خلف بوابة D2. شام كاش يعمل بالتحويل اليدوي بعد رفع رمز QR، وPaymera بلا مشغّل بعد (GAP-012). قرارات التسعير في §31 بانتظار الاعتماد (GAP-011).
 18. **رابط لوحة التحكم:** روابط دعوات الموظفين تُبنى من `INSIDE_DASHBOARD_URL`؛ اضبطه لكل بيئة وأنشئ صفحة `/accept-invitation` في اللوحة (§6.8).
 
 ## ملحق د: جدول مرجعي سريع
@@ -4958,7 +5071,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 165 | GET | `/organizations/capability-requests/{id}` | `organizations.capabilities.review` · D3 |
 | 166 | POST | `/organizations/capability-requests/{id}/decision` | `organizations.capabilities.review` · D3 |
 | 167 | GET | `/organizations/capability-documents/{id}` | `organizations.capabilities.review` · D3 |
-| 168 | GET | `/organizations/document-requirements` | `organizations.capabilities.review` · D3 |
+| 168 | GET | `/organizations/document-requirements` | `organizations.capabilities.review` أو `organizations.manage` · D3 |
 | 169 | POST | `/organizations/document-requirements` | `organizations.manage` · D3 |
 | 170 | PATCH | `/organizations/document-requirements/{id}` | `organizations.manage` · D3 |
 | 171 | GET | `/social-publications` | `social_publications.manage` · D2 |
@@ -5000,6 +5113,17 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 207 | POST | `/payments/{id}/reconcile` | `payments.reconcile` · D2 |
 | 208 | POST | `/payments/{id}/fulfil` | `payments.reconcile` · D2 |
 | 209 | GET | `/account-transactions` | `payments.view` · D2 |
+| 210 | GET | `/app-screens` | `content.view` |
+| 211 | GET | `/app-screens/{screen}` | `content.view` |
+| 212 | GET | `/app-screens/{screen}/image` | `content.view` |
+| 213 | PATCH | `/app-screens/{screen}` | `content.manage` |
+| 214 | POST | `/app-screens/{screen}/image` | `content.manage` |
+| 215 | GET | `/payments/methods/{method}/qr` | `payments.view` · D2 |
+| 216 | POST | `/payments/methods/{method}/qr` | `payments.manage` · D2 |
+| 217 | DELETE | `/payments/methods/{method}/qr` | `payments.manage` · D2 |
+| 218 | GET | `/payments/{id}/proof` | `payments.view` · D2 |
+| 219 | POST | `/payments/{id}/approve` | `payments.reconcile` · D2 |
+| 220 | POST | `/payments/{id}/reject` | `payments.reconcile` · D2 |
 
 > **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة.
 

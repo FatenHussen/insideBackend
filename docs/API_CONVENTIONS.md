@@ -90,6 +90,8 @@ A domain rule violation implements `App\Shared\Contracts\BusinessRuleViolation`,
 | `PROMOTION_NOT_CANCELLABLE` | 409 | Cancelling a promotion that has already ended or been cancelled |
 | `CUSTOMER_NOT_ACTIVE` | 409 | Identity: suspending a customer account that is not active |
 | `CUSTOMER_NOT_SUSPENDED` | 409 | Identity: reactivating an account that is not suspended, including one pending deletion |
+| `PHONE_ALREADY_REGISTERED` | 409 | Identity: register OTP requested or verified for a phone that already has an account; the app must switch to login |
+| `PHONE_NOT_REGISTERED` | 404 | Identity: login OTP requested or verified for a phone with no account; the app must register first |
 | `ORGANIZATION_ALREADY_REGISTERED` | 409 | Organizations: the customer already owns an office |
 | `ORGANIZATION_REGISTRATION_NUMBER_REQUIRED` | 422 | Organizations: submitting for verification without a commercial registration number; `details.field` |
 | `ORGANIZATION_NOT_EDITABLE` | 409 | Organizations: changing the profile, evidence or submission while verification is pending or approved; `details.verification_status` |

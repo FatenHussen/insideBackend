@@ -43,7 +43,8 @@ final class OtpAuthentication
         $ipHash = $this->digest('ip:'.$ip);
         $settings = $this->settings->all();
         $demoCode = $this->demoAccounts->fixedCodeFor($phone);
-        $code = $demoCode ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $fixedCode = $demoCode ?? $this->temporaryFixedCode();
+        $code = $fixedCode ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $challengeId = (string) Str::uuid();
         $result = $this->transaction(function () use ($phone, $phoneHash, $deviceHash, $ipHash, $purpose, $owner, $settings, $code, $challengeId): array {
             $keys = [$phoneHash, $deviceHash, $ipHash];
@@ -90,9 +91,9 @@ final class OtpAuthentication
             $this->audit->record('otp.rate_limit_exceeded', $owner, metadata: ['retry_after' => $result['retry']]);
             throw new HttpException(429, headers: ['Retry-After' => (string) $result['retry']]);
         }
-        if ($demoCode !== null) {
+        if ($fixedCode !== null) {
             OtpChallenge::whereKey($challengeId)->update(['delivery_status' => 'sent']);
-            $this->audit->record('otp.demo_code_issued', $owner, metadata: ['purpose' => $purpose]);
+            $this->audit->record($demoCode !== null ? 'otp.demo_code_issued' : 'otp.fixed_code_issued', $owner, metadata: ['purpose' => $purpose]);
 
             return ['challenge_id' => $challengeId, 'expires_in' => $settings['otp_expiration_seconds'], 'resend_after' => $settings['otp_resend_cooldown_seconds']];
         }
@@ -106,6 +107,17 @@ final class OtpAuthentication
         }
 
         return ['challenge_id' => $challengeId, 'expires_in' => $settings['otp_expiration_seconds'], 'resend_after' => $settings['otp_resend_cooldown_seconds']];
+    }
+
+    /** Local/dev bootstrap code. Production always returns null. */
+    private function temporaryFixedCode(): ?string
+    {
+        if (app()->isProduction()) {
+            return null;
+        }
+        $code = config('identity.fixed_otp_code');
+
+        return is_string($code) && preg_match('/^\d{6}$/', $code) === 1 ? $code : null;
     }
 
     /**

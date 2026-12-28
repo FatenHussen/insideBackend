@@ -177,6 +177,17 @@ class CapabilityVerificationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'organization.document_requirement_updated', 'target_id' => $id]);
     }
 
+    public function test_whoever_edits_the_requirements_can_read_them_and_nobody_else(): void
+    {
+        $editor = StaffUser::factory()->create(['mfa_confirmed_at' => now()]);
+        $editor->givePermissionTo('organizations.manage');
+        $this->actingAsStaff($editor);
+        $this->getJson('/api/v1/admin/organizations/document-requirements?organization_type=property_developer')->assertOk()->assertJsonCount(3, 'data.items');
+
+        $this->signIn('sales');
+        $this->getJson('/api/v1/admin/organizations/document-requirements')->assertForbidden();
+    }
+
     /** @return array{0: User, 1: string} */
     private function organization(): array
     {

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Listings\Application\Services\ListingPublishing;
 use Modules\Listings\Application\Services\ListingReviewOutcomes;
 use Modules\Listings\Application\Services\ListingSettings;
 use Modules\Listings\Application\Services\ListingVisibility;
@@ -35,6 +36,7 @@ final class StaffListingController extends Controller
         private ListingReviewOutcomes $outcomes,
         private ListingVisibility $visibility,
         private ListingSettings $settings,
+        private ListingPublishing $publishing,
         private AuditRecorder $audit,
     ) {}
 
@@ -193,6 +195,7 @@ final class StaffListingController extends Controller
                 'listing' => ['id' => $task->listing_id, 'reference' => $task->listing?->reference, 'owner_user_id' => $task->listing?->owner_user_id],
                 'assigned_staff_id' => $task->assigned_staff_id,
                 'resolution_note' => $task->resolution_note,
+                'outcome' => $task->outcome,
                 'created_at' => $task->created_at->toISOString(),
                 'resolved_at' => $task->resolved_at?->toISOString(),
             ])->values()->all(),
@@ -200,23 +203,43 @@ final class StaffListingController extends Controller
         ]);
     }
 
+    /**
+     * FR-LST-06 AC-3: closes the call with its result. `available`, `sold`
+     * and `rented` answer the availability question for the owner, so the
+     * count restarts or the listing moves to the archive in the same step;
+     * `no_answer` (or no outcome) only records the note.
+     */
     public function resolveContactTask(Request $request, ListingContactTask $task): JsonResponse
     {
         $staff = $this->staff($request);
-        $data = $request->validate(['note' => ['required', 'string', 'min:3', 'max:1000']]);
+        $data = $request->validate([
+            'note' => ['required', 'string', 'min:3', 'max:1000'],
+            'outcome' => ['sometimes', 'nullable', Rule::in(ListingContactTask::OUTCOMES)],
+        ]);
+        $outcome = $data['outcome'] ?? null;
 
-        $resolved = DB::transaction(function () use ($task, $staff, $data): ListingContactTask {
+        $resolved = DB::transaction(function () use ($task, $staff, $data, $outcome): ListingContactTask {
             $locked = ListingContactTask::query()->whereKey($task->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== ListingContactTask::STATUS_OPEN) {
                 throw ListingException::invalidTransition();
             }
-            $locked->forceFill(['status' => ListingContactTask::STATUS_DONE, 'resolution_note' => $data['note'], 'resolved_at' => now(), 'resolved_by' => $staff->id, 'assigned_staff_id' => $locked->assigned_staff_id ?? $staff->id])->save();
+            if ($outcome !== null && $outcome !== ListingContactTask::OUTCOME_NO_ANSWER) {
+                $this->publishing->respondToAvailability(Listing::query()->findOrFail($locked->listing_id), $staff, $outcome);
+            }
+            $locked->forceFill([
+                'status' => ListingContactTask::STATUS_DONE,
+                'outcome' => $outcome,
+                'resolution_note' => $data['note'],
+                'resolved_at' => now(),
+                'resolved_by' => $staff->id,
+                'assigned_staff_id' => $locked->assigned_staff_id ?? $staff->id,
+            ])->save();
 
             return $locked;
         });
-        $this->audit->record('listing.contact_task_resolved', $staff, 'listing_contact_task', $resolved->id);
+        $this->audit->record('listing.contact_task_resolved', $staff, 'listing_contact_task', $resolved->id, ['outcome' => $outcome]);
 
-        return ApiResponse::success($request, ['task' => ['id' => $resolved->id, 'status' => $resolved->status]]);
+        return ApiResponse::success($request, ['task' => ['id' => $resolved->id, 'status' => $resolved->status, 'outcome' => $resolved->outcome]]);
     }
 
     private function staff(Request $request): StaffUser

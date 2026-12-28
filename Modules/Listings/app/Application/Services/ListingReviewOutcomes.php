@@ -6,6 +6,7 @@ use App\Shared\Contracts\AnalyticsRecorder;
 use App\Shared\Contracts\NotificationDispatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Listings\Domain\Events\ListingPublished;
 use Modules\Listings\Domain\Exceptions\ListingException;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
@@ -169,10 +170,30 @@ final class ListingReviewOutcomes
         });
 
         $this->notifications->toCustomer($listing->owner_user_id, $notification, [
-            'listing_id' => $listing->id, 'reference' => $listing->reference, 'reason' => $note ?? $reasonCode,
+            'listing_id' => $listing->id, 'reference' => $listing->reference,
+            'reason' => $note ?? $reasonCode,
+            ...$this->reasonText($reasonCode, $note),
         ], $notification.':'.$revisionId);
 
         return $listing;
+    }
+
+    /**
+     * The reason as the publisher reads it: the administrator's label for the
+     * code, followed by the reviewer's note when there is one. The note is
+     * shortened in the text so the message fits its column; the full note
+     * stays on the listing's last review.
+     *
+     * @return array{reason_code: string, reason_ar: string, reason_en: string}
+     */
+    private function reasonText(string $reasonCode, ?string $note): array
+    {
+        $label = DB::table('moderation_rejection_reasons')->where('code', $reasonCode)->first(['label_ar', 'label_en']);
+        $labelAr = $label === null ? $reasonCode : (string) $label->label_ar;
+        $labelEn = $label === null ? $reasonCode : (string) $label->label_en;
+        $suffix = $note === null || trim($note) === '' ? '' : ' — '.Str::limit(trim($note), 300);
+
+        return ['reason_code' => $reasonCode, 'reason_ar' => $labelAr.$suffix, 'reason_en' => $labelEn.$suffix];
     }
 
     /** @return array{0: Listing, 1: ListingRevision} */

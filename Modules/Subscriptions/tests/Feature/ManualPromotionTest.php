@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
@@ -123,6 +124,11 @@ class ManualPromotionTest extends TestCase
         $this->postJson('/api/v1/admin/promotions/'.$promotionId.'/cancel', ['reason' => 'Campaign pulled'])
             ->assertOk()->assertJsonPath('data.promotion.status', 'cancelled');
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'promotion.cancelled', 'target_id' => $promotionId]);
+        $cancelled = AuditLog::query()->where('event_type', 'promotion.cancelled')->where('target_id', $promotionId)->firstOrFail();
+        $this->assertContains($cancelled->before_values['status'], ['scheduled', 'active']);
+        $this->assertNull($cancelled->before_values['cancelled_at']);
+        $this->assertSame('cancelled', $cancelled->after_values['status']);
+        $this->assertSame('manual', $cancelled->metadata['source']);
 
         // A retry must not record a second cancellation.
         $this->postJson('/api/v1/admin/promotions/'.$promotionId.'/cancel', ['reason' => 'Duplicate attempt'])->assertStatus(409)

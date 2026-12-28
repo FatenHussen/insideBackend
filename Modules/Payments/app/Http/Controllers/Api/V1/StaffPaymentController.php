@@ -9,13 +9,20 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Payments\Application\Services\ManualPaymentAccounts;
+use Modules\Payments\Application\Services\PaymentProofs;
 use Modules\Payments\Application\Services\PaymentSettings;
 use Modules\Payments\Application\Services\PaymentSettlement;
+use Modules\Payments\Domain\Contracts\ManualPaymentGateway;
+use Modules\Payments\Domain\Exceptions\PaymentException;
 use Modules\Payments\Http\Resources\AccountTransactionResource;
+use Modules\Payments\Http\Resources\PaymentResource;
 use Modules\Payments\Http\Resources\StaffPaymentResource;
 use Modules\Payments\Infrastructure\Gateways\PaymentGateways;
 use Modules\Payments\Infrastructure\Persistence\Models\AccountTransaction;
@@ -28,6 +35,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * FR-ADM-13 / UC-49: payments, receipts and account transactions in the
  * dashboard, searched by office, date, status and method, exported as a
  * table, and reconciled with the gateway. Featuring prices are set here.
+ *
+ * Manual transfer (Sham Cash by QR code): the administration uploads the QR
+ * code the payers scan, and staff approve or reject each uploaded transfer
+ * receipt after checking the money arrived.
  */
 final class StaffPaymentController extends Controller
 {
@@ -39,7 +50,17 @@ final class StaffPaymentController extends Controller
         'gateway_reference', 'receipt_number', 'reconciliation_status', 'created_at', 'paid_at',
     ];
 
-    public function __construct(private PaymentSettlement $settlement, private PaymentSettings $settings, private PaymentGateways $gateways, private AuditRecorder $audit) {}
+    /** Largest QR code image accepted, in kilobytes. */
+    private const QR_MAX_KILOBYTES = 2048;
+
+    public function __construct(
+        private PaymentSettlement $settlement,
+        private PaymentSettings $settings,
+        private PaymentGateways $gateways,
+        private AuditRecorder $audit,
+        private ManualPaymentAccounts $accounts,
+        private PaymentProofs $proofs,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -108,7 +129,111 @@ final class StaffPaymentController extends Controller
                     'received_at' => $event->received_at->toISOString(),
                 ])->values()->all(),
             'account_transactions' => AccountTransactionResource::collection(AccountTransaction::query()->where('payment_id', $payment->id)->get())->resolve($request),
+            'proof_matches' => $this->proofs->matches($payment),
         ]);
+    }
+
+    /** The transfer receipt the payer uploaded (manual transfer). */
+    public function proof(Payment $payment): StreamedResponse
+    {
+        abort_unless($payment->proof_path !== null && Storage::disk(Payment::PROOF_DISK)->exists($payment->proof_path), 404);
+
+        return Storage::disk(Payment::PROOF_DISK)->response($payment->proof_path, headers: [
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * The money is in the administration's account: confirm the transfer.
+     * The receipt is issued and the purchase applied as for a gateway success.
+     */
+    public function approve(Request $request, Payment $payment): JsonResponse
+    {
+        $data = $request->validate([
+            'amount_received' => ['nullable', 'decimal:0,2', 'gt:0', 'max:9999999999999999'],
+            'transaction_reference' => ['nullable', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $approved = $this->settlement->approveTransfer($payment, $this->staff($request),
+            isset($data['amount_received']) ? (string) $data['amount_received'] : null, $data['transaction_reference'] ?? null, $data['note'] ?? null);
+
+        return ApiResponse::success($request, ['payment' => (new StaffPaymentResource($approved->load('receipt')))->resolve($request)]);
+    }
+
+    /** No matching transfer arrived: the payment fails and the payer reads the reason. */
+    public function reject(Request $request, Payment $payment): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $rejected = $this->settlement->rejectTransfer($payment, $this->staff($request), $data['reason']);
+
+        return ApiResponse::success($request, ['payment' => (new StaffPaymentResource($rejected->load('receipt')))->resolve($request)]);
+    }
+
+    /** Upload or replace the QR code payers scan for a manual transfer method. */
+    public function replaceMethodQr(Request $request, string $method): JsonResponse
+    {
+        $this->manualMethod($method);
+        $request->validate(['image' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::QR_MAX_KILOBYTES]]);
+        $image = $request->file('image');
+        abort_unless($image instanceof UploadedFile, 422);
+        $staff = $this->staff($request);
+        $change = $this->accounts->replaceQr($method, $image, $staff->id);
+        $this->audit->record('payment.method_qr_replaced', $staff, 'payment_settings', null, ['method' => $method],
+            ['qr_path' => $change['before']], ['qr_path' => $change['after']]);
+
+        return ApiResponse::success($request, ['method' => $this->methodPayload($method)]);
+    }
+
+    /** Withdraw the QR code: the method is no longer offered until a new one is uploaded. */
+    public function removeMethodQr(Request $request, string $method): JsonResponse
+    {
+        $this->manualMethod($method);
+        $staff = $this->staff($request);
+        $removed = $this->accounts->removeQr($method, $staff->id);
+        $this->audit->record('payment.method_qr_removed', $staff, 'payment_settings', null, ['method' => $method], ['qr_path' => $removed], ['qr_path' => null]);
+
+        return ApiResponse::success($request, ['method' => $this->methodPayload($method)]);
+    }
+
+    /** The QR code as payers see it, for the settings screen. */
+    public function methodQr(string $method): StreamedResponse
+    {
+        $this->manualMethod($method);
+        $path = $this->accounts->for($method)['qr_path'];
+        abort_unless($path !== null && Storage::disk(ManualPaymentAccounts::DISK)->exists($path), 404);
+
+        return Storage::disk(ManualPaymentAccounts::DISK)->response($path, headers: [
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @throws PaymentException when the method is collected by a gateway */
+    private function manualMethod(string $method): void
+    {
+        abort_unless(in_array($method, $this->gateways->methods(), true), 404);
+        if (! $this->gateways->for($method) instanceof ManualPaymentGateway) {
+            throw PaymentException::methodNotManual($method);
+        }
+    }
+
+    /** @return array{method: string, enabled: bool, available: bool, driver: string, collection: string, qr_image_url: string|null, qr_updated_at: string|null} */
+    private function methodPayload(string $method): array
+    {
+        $gateway = $this->gateways->for($method);
+        $manual = $gateway instanceof ManualPaymentGateway;
+        $account = $manual ? $this->accounts->for($method) : null;
+
+        return [
+            'method' => $method,
+            'enabled' => $this->gateways->isEnabled($method),
+            'available' => $gateway->isAvailable(),
+            'driver' => (string) config('payments.methods.'.$method.'.driver'),
+            'collection' => $manual ? Payment::COLLECTION_MANUAL_TRANSFER : Payment::COLLECTION_GATEWAY,
+            'qr_image_url' => $account === null ? null : PaymentResource::qrImageUrl($method, $account, 'api.v1.admin.payments.methods.qr.show'),
+            'qr_updated_at' => $account['updated_at'] ?? null,
+        ];
     }
 
     /** UC-49 A1: ask the gateway for the status of a payment and apply it. */
@@ -221,12 +346,8 @@ final class StaffPaymentController extends Controller
             'promotion_capacity' => $this->settings->promotionCapacity(),
             'gateway_currency' => (string) config('payments.gateway_currency'),
             'checkout_expiry_minutes' => (int) config('payments.checkout_expiry_minutes'),
-            'methods' => collect($this->gateways->methods())->map(fn (string $method): array => [
-                'method' => $method,
-                'enabled' => $this->gateways->isEnabled($method),
-                'available' => $this->gateways->for($method)->isAvailable(),
-                'driver' => (string) config('payments.methods.'.$method.'.driver'),
-            ])->values()->all(),
+            'manual_proof_window_minutes' => max(10, (int) config('payments.manual_transfer.proof_window_minutes', 1440)),
+            'methods' => collect($this->gateways->methods())->map(fn (string $method): array => $this->methodPayload($method))->values()->all(),
         ];
     }
 
@@ -238,6 +359,7 @@ final class StaffPaymentController extends Controller
             'payer_user_id' => ['sometimes', 'uuid'],
             'status' => ['sometimes', Rule::in(Payment::STATUSES)],
             'method' => ['sometimes', 'string', 'max:30'],
+            'collection' => ['sometimes', Rule::in([Payment::COLLECTION_GATEWAY, Payment::COLLECTION_MANUAL_TRANSFER])],
             'purpose' => ['sometimes', 'string', 'max:40'],
             'reconciliation_status' => ['sometimes', Rule::in(Payment::RECONCILIATION_STATUSES)],
             'needs_attention' => ['sometimes', 'boolean'],
@@ -248,13 +370,14 @@ final class StaffPaymentController extends Controller
         ]);
 
         $query = Payment::query()->latest('created_at')->orderByDesc('id');
-        foreach (['organization_id', 'payer_user_id', 'status', 'method', 'purpose', 'reconciliation_status'] as $column) {
+        foreach (['organization_id', 'payer_user_id', 'status', 'method', 'collection', 'purpose', 'reconciliation_status'] as $column) {
             if (isset($filters[$column])) {
                 $query->where($column, $filters[$column]);
             }
         }
         if (filter_var($filters['needs_attention'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $query->where(fn (Builder $attention) => $attention->where('reconciliation_status', Payment::RECONCILIATION_MISMATCH)
+                ->orWhere('status', Payment::STATUS_UNDER_REVIEW)
                 ->orWhere(fn (Builder $unfulfilled) => $unfulfilled->where('status', Payment::STATUS_SUCCEEDED)->whereNull('fulfilled_at')));
         }
         if (isset($filters['search'])) {

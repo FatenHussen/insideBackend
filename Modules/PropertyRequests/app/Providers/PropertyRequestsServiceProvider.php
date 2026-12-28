@@ -74,8 +74,8 @@ class PropertyRequestsServiceProvider extends ServiceProvider
             ],
             'offer.received' => [
                 'category' => 'operational', 'screen' => 'property_request_offers',
-                'title_ar' => 'وصلتك عروض من Inside', 'title_en' => 'New offers from INSIDE',
-                'body_ar' => 'وصلك :count عرض جديد لطلبك رقم :reference.', 'body_en' => ':count new offer(s) for request :reference.',
+                'title_ar' => ':offers_ar على طلبك', 'title_en' => ':offers_en for your request',
+                'body_ar' => ':summary_ar', 'body_en' => ':summary_en',
             ],
             'request.matches_digest' => [
                 'category' => 'operational', 'screen' => 'my_requests',

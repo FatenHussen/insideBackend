@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $body_en
  * @property string $status
  * @property string $body_hash
+ * @property CarbonImmutable|null $effective_on UC-47: the day the version comes into force
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $retired_at
  */
@@ -49,6 +50,7 @@ final class BrokerageTermsVersion extends Model
     {
         return [
             'version_number' => 'integer',
+            'effective_on' => 'immutable_date',
             'published_at' => 'immutable_datetime',
             'retired_at' => 'immutable_datetime',
         ];

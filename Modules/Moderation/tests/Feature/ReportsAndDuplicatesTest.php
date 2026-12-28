@@ -4,6 +4,7 @@ namespace Modules\Moderation\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingImage;
@@ -42,6 +43,10 @@ class ReportsAndDuplicatesTest extends TestCase
         $reportId = $this->getJson('/api/v1/admin/reviews/reports')->assertOk()->json('data.items.0.id');
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'listing_hidden', 'note' => 'سعر مضلل'])->assertOk();
         $this->postJson('/api/v1/admin/reviews/reports/'.$reportId.'/resolve', ['action' => 'dismissed', 'note' => 'again'])->assertConflict();
+        $resolved = AuditLog::query()->where('event_type', 'listing.reports_resolved')->firstOrFail();
+        $this->assertSame(['reports_status' => 'open'], $resolved->before_values);
+        $this->assertSame('listing_hidden', $resolved->after_values['resolution']);
+        $this->assertTrue($resolved->after_values['listing_hidden_for_moderation']);
 
         $this->getJson('/api/v1/public/listings/'.$id)->assertNotFound();
 
@@ -86,6 +91,9 @@ class ReportsAndDuplicatesTest extends TestCase
         $candidateId = $this->getJson('/api/v1/admin/reviews/duplicates')->assertOk()->json('data.items.0.id');
         $this->postJson('/api/v1/admin/reviews/duplicates/'.$candidateId.'/decision', ['decision' => 'dismissed'])->assertOk();
         $this->postJson('/api/v1/admin/reviews/duplicates/'.$candidateId.'/decision', ['decision' => 'confirmed'])->assertConflict();
+        $decided = AuditLog::query()->where('event_type', 'listing.duplicate_decided')->firstOrFail();
+        $this->assertSame(['candidate_status' => 'open'], $decided->before_values);
+        $this->assertSame(['candidate_status' => 'dismissed', 'listing_hidden_for_moderation' => false], $decided->after_values);
     }
 
     public function test_rejection_reasons_are_managed_by_the_administrator_only(): void

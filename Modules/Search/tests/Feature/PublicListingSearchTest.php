@@ -4,15 +4,19 @@ namespace Modules\Search\Tests\Feature;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
+use Modules\Catalog\Database\Seeders\PropertyAttributeSeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Listings\Infrastructure\Persistence\Models\ListingAttributeValue;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
 use Tests\TestCase;
 
@@ -179,14 +183,86 @@ class PublicListingSearchTest extends TestCase
             ->assertJsonPath('data.items.0.id', $expensiveFeatured->id)
             ->assertJsonPath('data.items.0.is_featured', true)
             ->assertJsonPath('data.items.1.id', $cheapRecent->id);
+        // «عرض الكل» under the home screen's featured section pages through featured listings only.
+        $this->getJson('/api/v1/public/listings?featured_only=1')->assertOk()
+            ->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.items.0.id', $expensiveFeatured->id);
+        $this->getJson('/api/v1/public/listings?featured_only=0')->assertOk()->assertJsonPath('data.pagination.total', 2);
+        $this->getJson('/api/v1/public/listings?featured_only=maybe')->assertUnprocessable();
 
         // An elapsed feature window stops leading.
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2027-01-02T10:00:00Z'));
         $this->getJson('/api/v1/public/listings?sort=price_asc')->assertOk()
             ->assertJsonPath('data.items.0.id', $cheapRecent->id)
             ->assertJsonPath('data.items.0.is_featured', false);
+        $this->getJson('/api/v1/public/listings?featured_only=1')->assertOk()->assertJsonPath('data.pagination.total', 0);
 
         CarbonImmutable::setTestNow();
+    }
+
+    public function test_results_can_be_ordered_by_area_in_either_direction(): void
+    {
+        $small = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'area_sqm' => 80]);
+        $large = $this->listing(['status' => Listing::STATUS_PUBLISHED, 'area_sqm' => 300]);
+
+        $this->getJson('/api/v1/public/listings?sort=area_asc')->assertOk()
+            ->assertJsonPath('data.items.0.id', $small->id)->assertJsonPath('data.items.1.id', $large->id);
+        $this->getJson('/api/v1/public/listings?sort=area_desc')->assertOk()
+            ->assertJsonPath('data.items.0.id', $large->id)->assertJsonPath('data.items.1.id', $small->id);
+    }
+
+    /** FR-SRCH-02: an attribute the dashboard marks filterable for a type becomes a search filter. */
+    public function test_attributes_marked_filterable_for_a_type_filter_the_search(): void
+    {
+        $this->seed(PropertyAttributeSeeder::class);
+        $apartment = PropertyType::query()->where('code', 'apartment')->firstOrFail();
+        $finishing = AttributeDefinition::query()->where('code', 'finishing')->firstOrFail();
+        $pool = AttributeDefinition::query()->where('code', 'has_pool')->firstOrFail();
+        $acUnits = AttributeDefinition::query()->where('code', 'ac_units')->firstOrFail();
+
+        $deluxe = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $this->attributeValue($deluxe, $finishing, ['option_id' => $finishing->options()->where('code', 'deluxe')->value('id')]);
+        $this->attributeValue($deluxe, $pool, ['boolean_value' => true]);
+        $this->attributeValue($deluxe, $acUnits, ['numeric_value' => '4']);
+        $unfinished = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+        $this->attributeValue($unfinished, $finishing, ['option_id' => $finishing->options()->where('code', 'unfinished')->value('id')]);
+        $this->attributeValue($unfinished, $acUnits, ['numeric_value' => '1']);
+        $unstated = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
+
+        // Not yet marked filterable in the dashboard: rejected, not silently ignored.
+        $this->getJson('/api/v1/public/listings?attributes[finishing]=deluxe')->assertUnprocessable()
+            ->assertJsonValidationErrors(['attributes.finishing'], 'error.details');
+
+        foreach ([$finishing, $pool, $acUnits] as $definition) {
+            DB::table('catalog_property_type_attributes')
+                ->where(['property_type_id' => $apartment->id, 'attribute_definition_id' => $definition->id])
+                ->update(['is_filterable' => true]);
+        }
+
+        $ids = fn (string $query): array => array_column($this->getJson('/api/v1/public/listings?'.$query)->assertOk()->json('data.items'), 'id');
+        $this->assertSame([$deluxe->id], $ids('attributes[finishing]=deluxe'));
+        $this->assertEqualsCanonicalizing([$deluxe->id, $unfinished->id], $ids('attributes[finishing]=deluxe,unfinished'));
+        $this->assertEqualsCanonicalizing([$deluxe->id, $unfinished->id], $ids('attributes[finishing][]=deluxe&attributes[finishing][]=unfinished'));
+        $this->assertSame([$deluxe->id], $ids('attributes[has_pool]=1'));
+        $this->assertEqualsCanonicalizing([$unfinished->id, $unstated->id], $ids('attributes[has_pool]=0'));
+        $this->assertSame([$deluxe->id], $ids('attributes[ac_units][min]=2'));
+        $this->assertSame([$unfinished->id], $ids('attributes[ac_units][max]=2&property_type_id='.$apartment->id));
+        // Filters combine with each other and with the fixed filters.
+        $this->assertSame([], $ids('attributes[finishing]=unfinished&attributes[has_pool]=1'));
+
+        // Unknown codes, mismatched values and types the attribute is not a filter for are rejected.
+        $land = PropertyType::query()->where('code', 'land')->firstOrFail();
+        $this->getJson('/api/v1/public/listings?attributes[finishing]=marble')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?attributes[has_pool]=maybe')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?attributes[ac_units]=3')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?attributes[ac_units][min]=5&attributes[ac_units][max]=2')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?attributes[owner_phone]=1')->assertUnprocessable();
+        $this->getJson('/api/v1/public/listings?attributes[finishing]=deluxe&property_type_id='.$land->id)->assertUnprocessable()
+            ->assertJsonValidationErrors(['attributes.finishing'], 'error.details');
+
+        // A deactivated attribute stops being a filter.
+        $finishing->forceFill(['is_active' => false])->save();
+        $this->getJson('/api/v1/public/listings?attributes[finishing]=deluxe')->assertUnprocessable();
     }
 
     public function test_text_search_treats_wildcards_literally(): void
@@ -307,6 +383,13 @@ class PublicListingSearchTest extends TestCase
             ->assertJsonMissingPath('data.items.0.is_favorited');
         $this->getJson('/api/v1/public/listings/'.$listing->id, ['Authorization' => 'Bearer '.$suspendedToken])->assertOk()
             ->assertJsonMissingPath('data.listing.is_favorited');
+    }
+
+    /** @param  array<string, mixed>  $value */
+    private function attributeValue(Listing $listing, AttributeDefinition $definition, array $value): void
+    {
+        $record = new ListingAttributeValue;
+        $record->forceFill(['listing_id' => $listing->id, 'attribute_definition_id' => $definition->id] + $value)->save();
     }
 
     /** @param array<string, mixed> $overrides */

@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Modules\Identity\Domain\Exceptions\CustomerAuthException;
 use Modules\Identity\Infrastructure\Persistence\Models\OtpChallenge;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -36,12 +37,63 @@ final class CustomerIdentity
         return $values;
     }
 
+    /**
+     * Register is only for a new phone; login is only for a phone that already
+     * has an account. Used before an SMS is sent so the two flows stay separate.
+     */
+    public function assertPhoneIntent(string $phone, string $intent): void
+    {
+        $exists = User::query()->where('phone', $phone)->exists();
+        if ($intent === 'register' && $exists) {
+            throw CustomerAuthException::phoneAlreadyRegistered();
+        }
+        if ($intent === 'login' && ! $exists) {
+            throw CustomerAuthException::phoneNotRegistered();
+        }
+    }
+
     /** @param array<string, mixed> $input
      * @return array{user: User, token: string, expires_at: string|null, is_new_user: bool}
      */
     public function login(OtpChallenge $challenge, array $input): array
     {
+        return $this->authenticate($challenge, $input, 'unified');
+    }
+
+    /**
+     * Creates the account for a verified register challenge. Never signs in an existing phone.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{user: User, token: string, expires_at: string|null, is_new_user: bool}
+     */
+    public function register(OtpChallenge $challenge, array $input): array
+    {
+        return $this->authenticate($challenge, $input, 'register');
+    }
+
+    /**
+     * Signs in an existing account. Never creates a user for a new phone.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{user: User, token: string, expires_at: string|null, is_new_user: bool}
+     */
+    public function loginExisting(OtpChallenge $challenge, array $input): array
+    {
+        return $this->authenticate($challenge, $input, 'login');
+    }
+
+    /** @param array<string, mixed> $input
+     * @return array{user: User, token: string, expires_at: string|null, is_new_user: bool}
+     */
+    private function authenticate(OtpChallenge $challenge, array $input, string $intent): array
+    {
         $user = User::query()->where('phone', $challenge->phone)->lockForUpdate()->first();
+        if ($intent === 'register' && $user !== null) {
+            throw CustomerAuthException::phoneAlreadyRegistered();
+        }
+        if ($intent === 'login' && $user === null) {
+            throw CustomerAuthException::phoneNotRegistered();
+        }
         $isNew = $user === null;
         if ($isNew) {
             $legal = $this->legalDocuments();
@@ -98,7 +150,7 @@ final class CustomerIdentity
     public function requestDeletion(User $user): array
     {
         $id = (string) Str::uuid();
-        $pending = ['property_requests.close', 'listings.archive', 'notifications.deregister', 'financial_records.anonymize', 'privacy_policy.retention'];
+        $pending = ['property_requests.close', 'listings.archive', 'subscriptions.end_owned', 'organizations.close_owned', 'notifications.deregister', 'financial_records.anonymize', 'privacy_policy.retention'];
         $user->forceFill(['status' => 'deletion_pending'])->save();
         $user->tokens()->delete();
         DB::table('user_devices')->where('user_id', $user->id)->update(['revoked_at' => now(), 'token_id' => null, 'updated_at' => now()]);

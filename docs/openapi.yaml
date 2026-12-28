@@ -131,6 +131,12 @@ paths:
       x-required-permissions: [catalog.view]
       parameters:
         - {$ref: '#/components/parameters/CatalogResource'}
+        - {name: search, in: query, required: false, description: Partial match on code and both names or labels, schema: {type: string, minLength: 2, maxLength: 100}}
+        - {name: is_active, in: query, required: false, schema: {type: integer, enum: [0, 1]}}
+        - {name: parent_id, in: query, required: false, description: regions only, schema: {type: string, format: uuid}}
+        - {name: kind, in: query, required: false, description: regions only, schema: {type: string, enum: [governorate, region, city, district]}}
+        - {name: region_id, in: query, required: false, description: neighborhoods only, schema: {type: string, format: uuid}}
+        - {name: attribute_definition_id, in: query, required: false, description: attribute-options only, schema: {type: string, format: uuid}}
       responses: {'200': {description: Paginated records}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       summary: Create a validated catalog record
@@ -256,6 +262,62 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExchangeRateWrite'}}}}
       responses: {'201': {description: Historical rate appended}, '422': {description: Invalid pair/rate/effective date}, default: {$ref: '#/components/responses/ApiError'}}
   # --- Phase 04 D1 operations (generated from the route table; see module tests for behaviour) ---
+  /api/v1/admin/app-screens:
+    get:
+      operationId: api.v1.admin.app-screens.index
+      summary: Admin app screens index
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/app-screens/{screen}:
+    get:
+      operationId: api.v1.admin.app-screens.show
+      summary: Admin app screens show
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [splash, welcome]}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.app-screens.update
+      summary: Admin app screens update
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [splash, welcome]}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/app-screens/{screen}/image:
+    get:
+      operationId: api.v1.admin.app-screens.image
+      summary: Admin app screens image
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [splash, welcome]}}
+      responses: {'200': {description: Image bytes}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.app-screens.image.replace
+      summary: Admin app screens image replace
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [splash, welcome]}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/banners:
     get:
       operationId: api.v1.admin.banners.index
@@ -361,6 +423,8 @@ paths:
       x-requirements: [FR-SRCH-06, FR-ADM-03, FR-ADM-11]
       x-delivery-phase: D1
       x-required-permissions: [brokerage_terms.view]
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [draft, published, retired]}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       operationId: api.v1.admin.brokerage-terms.store
@@ -895,6 +959,17 @@ paths:
         - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/packages/{package}:
+    get:
+      operationId: api.v1.admin.packages.show
+      summary: Admin packages show
+      tags: [Subscriptions]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
+      x-delivery-phase: D1
+      x-required-permissions: [packages.view]
+      parameters:
+        - {name: package, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
     patch:
       operationId: api.v1.admin.packages.update
       summary: Admin packages update
@@ -1402,6 +1477,18 @@ paths:
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/favorites/{listing}/cover:
+    get:
+      operationId: api.v1.mobile.favorites.cover
+      summary: Cover image of a saved listing that was since sold or rented (favourites screen)
+      tags: [Search]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-SRCH-07]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: The image file (private cache)}, '404': {description: 'Not saved by this customer, not sold or rented, or no image'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/inquiries:
     get:
       operationId: api.v1.mobile.inquiries.index
@@ -1853,6 +1940,28 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/app-screens:
+    get:
+      operationId: api.v1.public.app-screens.index
+      summary: Public app screens index
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/app-screens/{screen}/image:
+    get:
+      operationId: api.v1.public.app-screens.image
+      summary: Public app screens image
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: screen, in: path, required: true, schema: {type: string, enum: [splash, welcome]}}
+      responses: {'200': {description: Image bytes}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/public/banners:
     get:
       operationId: api.v1.public.banners.index
@@ -1929,6 +2038,22 @@ paths:
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/listings/{listing}/similar:
+    get:
+      operationId: api.v1.public.listings.similar
+      summary: Similar listings for a listing that is no longer available (UC-07 alt. 1)
+      description: >-
+        Works for any listing that was published once. Returns its reference and availability
+        (available, archived or unavailable) and up to 10 public listings of the same purpose and type,
+        same region first, then the closest price in the same currency, then the newest.
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-04, UC-07]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/public/listings/{listing}/images/{image}:
     get:
       operationId: api.v1.public.listings.images.show
@@ -1953,6 +2078,18 @@ paths:
       x-required-permissions: []
       parameters:
         - {name: slug, in: path, required: true, schema: {type: string}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/offices/{slug}/contact:
+    post:
+      operationId: api.v1.public.offices.contact
+      summary: Public offices contact
+      tags: [Search]
+      security: []
+      x-requirements: [FR-SRCH-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9-]{1,191}$'}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/public/promotions:
     get:
@@ -2472,7 +2609,7 @@ paths:
       security: [{StaffBearer: []}]
       x-requirements: [FR-INV-01, FR-OFC-01]
       x-delivery-phase: "D3 (gate inside.features.investments)"
-      x-required-permissions: [organizations.capabilities.review]
+      x-required-permissions: [organizations.capabilities.review|organizations.manage]
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
     post:
       operationId: api.v1.admin.organizations.document-requirements.store
@@ -2867,6 +3004,26 @@ paths:
       x-delivery-phase: "D1"
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/login/otp/request:
+    post:
+      operationId: api.v1.mobile.auth.login.otp.request
+      summary: Mobile auth login otp request
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/login/otp/verify:
+    post:
+      operationId: api.v1.mobile.auth.login.otp.verify
+      summary: Mobile auth login otp verify
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: PHONE_NOT_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/request:
     post:
       operationId: api.v1.mobile.auth.otp.request
@@ -2887,6 +3044,26 @@ paths:
       x-delivery-phase: "D1"
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/register/otp/request:
+    post:
+      operationId: api.v1.mobile.auth.register.otp.request
+      summary: Mobile auth register otp request
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/auth/register/otp/verify:
+    post:
+      operationId: api.v1.mobile.auth.register.otp.verify
+      summary: Mobile auth register otp verify
+      tags: [Identity]
+      security: []
+      x-requirements: [FR-ADM-12]
+      x-delivery-phase: "D1"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '409': {description: PHONE_ALREADY_REGISTERED}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/company/opportunities:
     get:
       operationId: api.v1.mobile.investments.company.opportunities.index
@@ -3426,18 +3603,6 @@ paths:
       parameters:
         - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
-  /api/v1/admin/packages/{package}:
-    get:
-      operationId: api.v1.admin.packages.show
-      summary: Admin packages show
-      tags: [Subscriptions]
-      security: [{StaffBearer: []}]
-      x-requirements: [FR-ADM-05..07, FR-OFC-02/03]
-      x-delivery-phase: D1
-      x-required-permissions: [packages.view]
-      parameters:
-        - {name: package, in: path, required: true, schema: {type: string, format: uuid}}
-      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/promotions/{promotion}:
     get:
       operationId: api.v1.admin.promotions.show
@@ -3658,6 +3823,19 @@ paths:
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/methods/{method}/qr:
+    get:
+      operationId: api.v1.mobile.payments.methods.qr
+      summary: QR code image of a manual transfer method (Sham Cash), uploaded by the administration
+      description: Streams the image. 404 unless the method is enabled, collected by manual transfer and has a QR code. The URL carries a version (v) that changes when the QR is replaced.
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {name: method, in: path, required: true, schema: {type: string, enum: [sham_cash, paymera]}}
+      x-requirements: [FR-PAY-01, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: 'Image stream (image/png, image/jpeg or image/webp), Cache-Control private, max-age=300'}, '404': {description: 'No QR, method not manual or disabled, or phase gate closed'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/payments/featuring-options:
     get:
       operationId: api.v1.mobile.payments.featuring-options
@@ -3677,7 +3855,7 @@ paths:
       x-requirements: [FR-OFC-07, FR-PAY-01..04, FR-ADM-06]
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: []
-      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: Pending twin, renewal already scheduled or existing subscription}, '422': {description: Downgrade, method not enabled, nothing to pay or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'201': {description: 'Pending payment: checkout_url for a gateway, or the transfer block (QR image, amount, reference, upload_before) for a manual transfer'}, '409': {description: 'Pending twin, renewal already scheduled or existing subscription'}, '422': {description: 'Downgrade, method not enabled, nothing to pay or missing rate'}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/payments/featuring-checkout:
     post:
       operationId: api.v1.mobile.payments.featuring-checkout
@@ -3687,7 +3865,7 @@ paths:
       x-requirements: [FR-LST-09, FR-PAY-03, FR-PAY-04]
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: []
-      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: Listing not featurable, already featured or pending twin}, '422': {description: Unknown featuring option, method not enabled or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'201': {description: 'Pending payment: checkout_url for a gateway, or the transfer block (QR image, amount, reference, upload_before) for a manual transfer'}, '409': {description: 'Listing not featurable, already featured or pending twin'}, '422': {description: 'Unknown featuring option, method not enabled or missing rate'}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/payments/promotion-options:
     get:
       operationId: api.v1.mobile.payments.promotion-options
@@ -3723,7 +3901,7 @@ paths:
       x-requirements: [FR-OFC-09, FR-PAY-03, FR-PAY-04]
       x-delivery-phase: "D3 (gates inside.features.payments and inside.features.paid_promotions)"
       x-required-permissions: []
-      responses: {'201': {description: Pending payment with the gateway checkout URL}, '409': {description: PROMOTION_SLOT_UNAVAILABLE (details.earliest_starts_at), ACTIVE_SUBSCRIPTION_REQUIRED, PROMOTION_TARGET_NOT_PROMOTABLE or pending twin}, '422': {description: PROMOTION_OPTION_UNKNOWN, method not enabled or missing rate}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'201': {description: 'Pending payment: checkout_url for a gateway, or the transfer block (QR image, amount, reference, upload_before) for a manual transfer'}, '409': {description: 'PROMOTION_SLOT_UNAVAILABLE (details.earliest_starts_at), ACTIVE_SUBSCRIPTION_REQUIRED, PROMOTION_TARGET_NOT_PROMOTABLE or pending twin'}, '422': {description: 'PROMOTION_OPTION_UNKNOWN, method not enabled or missing rate'}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/payments/{payment}:
     get:
       operationId: api.v1.mobile.payments.show
@@ -3760,6 +3938,29 @@ paths:
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: []
       responses: {'200': {description: Cancelled}, '409': {description: PAYMENT_NOT_PENDING}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/payments/{payment}/proof:
+    post:
+      operationId: api.v1.mobile.payments.proof
+      summary: Upload the transfer receipt image (with an optional note) for a manual transfer payment
+      description: Accepted while the payment is pending inside its upload window, or under review (the new receipt replaces the old one). The payment moves to under_review and staff with payments.reconcile are notified. One receipt image backs one payment.
+      tags: [Payments]
+      security: [{CustomerBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: {type: string, format: binary, description: 'jpg, jpeg, png or webp, at most 5 MB'}
+                note: {type: string, maxLength: 500, nullable: true}
+      x-requirements: [FR-PAY-01, FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: []
+      responses: {'200': {description: Payment now under_review with proof}, '409': {description: 'PAYMENT_NOT_MANUAL_TRANSFER, PAYMENT_NOT_AWAITING_PROOF or PAYMENT_PROOF_ALREADY_USED'}, '422': {description: Validation}, '429': {description: Too many uploads}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/payments:
     get:
       operationId: api.v1.admin.payments.index
@@ -3799,6 +4000,50 @@ paths:
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: [payments.manage]
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/methods/{method}/qr:
+    get:
+      operationId: api.v1.admin.payments.methods.qr.show
+      summary: Admin view the QR code image of a manual transfer method
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: method, in: path, required: true, schema: {type: string, enum: [sham_cash, paymera]}}
+      x-requirements: [FR-ADM-13, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: Image stream}, '409': {description: PAYMENT_METHOD_NOT_MANUAL}, '404': {description: 'Unknown method, no QR uploaded or phase gate closed'}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.payments.methods.qr.store
+      summary: Admin upload or replace the QR code image of a manual transfer method (Sham Cash)
+      description: The method becomes available to payers once its QR code is uploaded. The previous image is deleted. Audited as payment.method_qr_replaced.
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: method, in: path, required: true, schema: {type: string, enum: [sham_cash, paymera]}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: {type: string, format: binary, description: 'jpg, jpeg, png or webp, at most 2 MB'}
+      x-requirements: [FR-ADM-13, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.manage]
+      responses: {'200': {description: 'Method payload (method, enabled, available, driver, collection, qr_image_url, qr_updated_at)'}, '409': {description: PAYMENT_METHOD_NOT_MANUAL}, '422': {description: Validation}, '404': {description: Unknown method or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.payments.methods.qr.destroy
+      summary: Admin remove the QR code image; the method stops being offered to payers
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: method, in: path, required: true, schema: {type: string, enum: [sham_cash, paymera]}}
+      x-requirements: [FR-ADM-13, FR-PAY-02]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.manage]
+      responses: {'200': {description: Method payload with qr_image_url null}, '409': {description: PAYMENT_METHOD_NOT_MANUAL}, '404': {description: Unknown method or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/payments/{payment}:
     get:
       operationId: api.v1.admin.payments.show
@@ -3822,7 +4067,7 @@ paths:
       x-requirements: [FR-ADM-13, FR-PAY-01]
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: [payments.reconcile]
-      responses: {'200': {description: Payment after applying the gateway status}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Payment after applying the gateway status}, '409': {description: PAYMENT_REVIEWED_MANUALLY (manual transfers are approved or rejected instead)}, '503': {description: PAYMENT_GATEWAY_UNAVAILABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/payments/{payment}/fulfil:
     post:
       operationId: api.v1.admin.payments.fulfil
@@ -3835,6 +4080,62 @@ paths:
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: [payments.reconcile]
       responses: {'200': {description: Payment after the retry}, '409': {description: PAYMENT_NOT_FULFILLABLE}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}/proof:
+    get:
+      operationId: api.v1.admin.payments.proof
+      summary: Admin view the transfer receipt image uploaded by the payer
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      x-requirements: [FR-ADM-13, FR-PAY-01]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.view]
+      responses: {'200': {description: 'Image stream, Cache-Control no-store'}, '404': {description: 'No receipt uploaded, not found or phase gate closed'}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}/approve:
+    post:
+      operationId: api.v1.admin.payments.approve
+      summary: Admin approve a manual transfer after checking the receipt; issues the receipt and applies the purchase
+      description: Allowed from any state but succeeded. A different amount_received, or an approval after expiry, is accepted and flagged reconciliation_status mismatch.
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount_received: {type: string, example: '650000.00', description: Amount seen in the Sham Cash account when it differs from the amount asked}
+                transaction_reference: {type: string, maxLength: 120, description: Sham Cash transaction number; one number backs one payment}
+                note: {type: string, maxLength: 500}
+      x-requirements: [FR-ADM-13, FR-PAY-01, FR-PAY-04]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.reconcile]
+      responses: {'200': {description: Payment succeeded with receipt}, '409': {description: 'PAYMENT_NOT_MANUAL_TRANSFER, PAYMENT_NOT_REVIEWABLE or PAYMENT_PROOF_ALREADY_USED'}, '422': {description: Validation}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/payments/{payment}/reject:
+    post:
+      operationId: api.v1.admin.payments.reject
+      summary: Admin reject a transfer receipt under review; the payment fails and the payer is told the reason
+      tags: [Payments]
+      security: [{StaffBearer: []}]
+      parameters:
+        - {name: payment, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+      x-requirements: [FR-ADM-13, FR-PAY-01]
+      x-delivery-phase: "D2 (gate inside.features.payments)"
+      x-required-permissions: [payments.reconcile]
+      responses: {'200': {description: Payment failed (transfer_not_confirmed)}, '409': {description: 'PAYMENT_NOT_MANUAL_TRANSFER or PAYMENT_NOT_REVIEWABLE'}, '422': {description: Validation}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/account-transactions:
     get:
       operationId: api.v1.admin.account-transactions.index

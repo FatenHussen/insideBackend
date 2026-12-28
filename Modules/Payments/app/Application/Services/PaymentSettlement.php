@@ -14,6 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Payments\Domain\Exceptions\PaymentException;
 use Modules\Payments\Domain\GatewayReport;
 use Modules\Payments\Infrastructure\Gateways\PaymentGateways;
@@ -80,6 +81,9 @@ final class PaymentSettlement
      */
     public function reconcile(Payment $payment): Payment
     {
+        if ($payment->isManualTransfer()) {
+            throw PaymentException::reviewedManually();
+        }
         $gateway = $this->gateways->for($payment->method);
         if (! $gateway->isAvailable()) {
             throw PaymentException::gatewayUnavailable($payment->method);
@@ -97,6 +101,8 @@ final class PaymentSettlement
     /**
      * Close checkouts that were never confirmed in time (UC-20 ر2). Where the
      * gateway can be asked, its answer wins; otherwise the checkout expires.
+     * A manual transfer expires when its receipt was not uploaded in time; a
+     * receipt under review never expires.
      */
     public function expireOverdue(?CarbonImmutable $now = null): int
     {
@@ -105,7 +111,7 @@ final class PaymentSettlement
 
         Payment::query()->where('status', Payment::STATUS_PENDING)->where('expires_at', '<=', $now)->orderBy('expires_at')
             ->each(function (Payment $payment) use ($now, &$expired): void {
-                if ($this->gateways->for($payment->method)->isAvailable()) {
+                if (! $payment->isManualTransfer() && $this->gateways->for($payment->method)->isAvailable()) {
                     try {
                         $payment = $this->reconcile($payment);
                     } catch (Throwable $exception) {
@@ -162,17 +168,127 @@ final class PaymentSettlement
         return $payment->refresh();
     }
 
-    private function apply(Payment $payment, GatewayReport $report): string
+    /**
+     * Staff confirm a manual transfer after finding the money in the
+     * administration's account (the payer's receipt is a hint, the account is
+     * the proof). It then follows the gateway path: receipt, account
+     * transaction, the purchase applied, the payer told. An amount other than
+     * the one asked for, or a payment that had already closed, is flagged for
+     * reconciliation. The provider's transfer number, when staff record it,
+     * becomes the payment's gateway reference and can back one payment only.
+     *
+     * @throws PaymentException
+     */
+    public function approveTransfer(Payment $payment, StaffUser $staff, ?string $amountReceived, ?string $transactionReference, ?string $note): Payment
+    {
+        if (! $payment->isManualTransfer()) {
+            throw PaymentException::notManualTransfer();
+        }
+        if ($payment->status === Payment::STATUS_SUCCEEDED) {
+            throw PaymentException::notReviewable();
+        }
+        $transactionReference = $transactionReference === null || trim($transactionReference) === '' ? null : trim($transactionReference);
+        $referenceTaken = $transactionReference !== null && Payment::query()->where('method', $payment->method)->whereKeyNot($payment->id)
+            ->where('gateway_reference', $transactionReference)->exists();
+        if ($referenceTaken) {
+            throw PaymentException::proofAlreadyUsed();
+        }
+
+        $now = CarbonImmutable::now();
+        $amount = $amountReceived === null ? (string) $payment->amount_gateway : bcadd($amountReceived, '0', 2);
+        $report = new GatewayReport((string) $payment->gateway_reference, GatewayReport::SUCCEEDED, $amount, $payment->gateway_currency, [
+            'decision' => Payment::REVIEW_APPROVED,
+            'staff_id' => $staff->id,
+            'amount_received' => $amount,
+            'transaction_reference' => $transactionReference,
+            'reviewed_at' => $now->toISOString(),
+        ]);
+        $event = $this->log($payment->method, PaymentGatewayEvent::SOURCE_MANUAL_REVIEW, $report, $payment);
+
+        try {
+            $outcome = $this->apply($payment, $report, [
+                'gateway_reference' => $transactionReference ?? $payment->gateway_reference,
+                'review_decision' => Payment::REVIEW_APPROVED,
+                'reviewed_by' => $staff->id,
+                'reviewed_at' => $now,
+                'review_note' => $note === null ? null : mb_substr($note, 0, 500),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            $event->forceFill(['outcome' => 'unchanged'])->save();
+            throw PaymentException::proofAlreadyUsed();
+        }
+        $event->forceFill(['outcome' => $outcome])->save();
+        if ($outcome === 'already_succeeded') {
+            throw PaymentException::notReviewable();
+        }
+
+        $payment->refresh();
+        $this->audit->record('payment.transfer_approved', $staff, 'payment', $payment->id, [
+            'reference' => $payment->reference,
+            'amount_received' => $amount,
+            'currency' => $payment->gateway_currency,
+            'transaction_reference' => $transactionReference,
+            'reconciliation_status' => $payment->reconciliation_status,
+            'note' => $payment->review_note,
+        ]);
+
+        return $payment;
+    }
+
+    /**
+     * Staff found no matching transfer: the payment fails with the reason the
+     * payer reads. The receipt stays on file. The payer may start a new
+     * payment; nothing was activated.
+     *
+     * @throws PaymentException
+     */
+    public function rejectTransfer(Payment $payment, StaffUser $staff, string $reason): Payment
+    {
+        if (! $payment->isManualTransfer()) {
+            throw PaymentException::notManualTransfer();
+        }
+        $now = CarbonImmutable::now();
+
+        $rejected = DB::transaction(function () use ($payment, $staff, $reason, $now): Payment {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Payment::STATUS_UNDER_REVIEW) {
+                throw PaymentException::notReviewable();
+            }
+            $locked->forceFill([
+                'status' => Payment::STATUS_FAILED,
+                'failed_at' => $now,
+                'failure_reason' => 'transfer_not_confirmed',
+                'review_decision' => Payment::REVIEW_REJECTED,
+                'reviewed_by' => $staff->id,
+                'reviewed_at' => $now,
+                'review_note' => mb_substr($reason, 0, 500),
+            ])->save();
+
+            return $locked;
+        });
+
+        $this->notifications->toCustomer($rejected->payer_user_id, 'payment.transfer_rejected', [
+            'payment_id' => $rejected->id, 'reference' => $rejected->reference, 'purpose' => $rejected->purpose, 'reason' => $rejected->review_note,
+        ], 'payment.transfer_rejected:'.$rejected->id);
+        $this->audit->record('payment.transfer_rejected', $staff, 'payment', $rejected->id, [
+            'reference' => $rejected->reference, 'reason' => $rejected->review_note,
+        ]);
+
+        return $rejected;
+    }
+
+    /** @param array<string, mixed> $onSuccess further columns written in the same locked update as the success */
+    private function apply(Payment $payment, GatewayReport $report, array $onSuccess = []): string
     {
         $now = CarbonImmutable::now();
 
         if ($report->status === GatewayReport::SUCCEEDED) {
-            $outcome = DB::transaction(function () use ($payment, $report, $now): string {
+            $outcome = DB::transaction(function () use ($payment, $report, $onSuccess, $now): string {
                 $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status === Payment::STATUS_SUCCEEDED) {
                     return 'already_succeeded';
                 }
-                $late = ! $locked->isPending();
+                $late = ! $locked->isOpen();
                 $matches = $report->amount !== null && $report->currency !== null
                     && bccomp($report->amount, (string) $locked->amount_gateway, 2) === 0
                     && mb_strtoupper($report->currency) === $locked->gateway_currency;
@@ -185,7 +301,7 @@ final class PaymentSettlement
                     'gateway_amount_received' => $report->amount,
                     'reconciliation_status' => $matches && ! $late ? Payment::RECONCILIATION_MATCHED : Payment::RECONCILIATION_MISMATCH,
                     'reconciled_at' => $now,
-                ])->save();
+                ] + $onSuccess)->save();
                 $this->issueReceipt($locked, $now);
 
                 return $late ? 'late_success' : 'succeeded';

@@ -51,6 +51,12 @@ class RequestOffersTest extends TestCase
             ->assertJsonPath('data.request.status', PropertyRequest::STATUS_OFFERS_RECEIVED);
 
         $this->assertSame(1, $this->notificationCount($seeker->id, 'offer.received'));
+        $notice = DB::table('notifications_inbox')->where('recipient_id', $seeker->id)->where('type', 'offer.received')->first();
+        $this->assertNotNull($notice);
+        $this->assertSame('وصلك عرضان جديدان على طلبك', $notice->title_ar);
+        $this->assertSame('2 new offers for your request', $notice->title_en);
+        $this->assertSame('شقة للشراء في المزة', $notice->body_ar);
+        $this->assertSame('Apartment to buy in Mazzeh', $notice->body_en);
         $this->assertSame(2, $this->analyticsCount('offer.sent'));
         $this->assertSame(1, $this->analyticsCount('request.first_offer_sent', $id));
         $latency = json_decode((string) DB::table('analytics_events')->where('event_type', 'request.first_offer_sent')->value('dimensions'), true);

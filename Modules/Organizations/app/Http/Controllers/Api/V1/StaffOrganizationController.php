@@ -84,7 +84,7 @@ final class StaffOrganizationController extends Controller
                 ->orderBy('document_type')->orderByDesc('version')->get()),
             'verifications' => $verifications->map(fn (VerificationRequest $verification): array => [
                 ...(new VerificationRequestResource($verification))->resolve($request),
-                'decision' => $this->decision($decisions->get($verification->id)),
+                'decision' => VerificationRequestResource::decision($decisions->get($verification->id)),
             ])->all(),
         ]);
     }
@@ -126,7 +126,7 @@ final class StaffOrganizationController extends Controller
         return ApiResponse::success($request, [
             'verification' => [
                 ...(new VerificationRequestResource($verification))->resolve($request),
-                'decision' => $this->decision($decision),
+                'decision' => VerificationRequestResource::decision($decision),
             ],
             'organization' => (new StaffOrganizationResource($organization))->resolve($request),
             'documents' => $this->documents(OrganizationDocument::query()->whereIn('id', array_keys($versions))
@@ -207,21 +207,6 @@ final class StaffOrganizationController extends Controller
             'is_current' => $document->getAttribute('replaced_at') === null,
             'uploaded_at' => $document->getAttribute('created_at')?->toISOString(),
         ])->values()->all();
-    }
-
-    /** @return array<string, mixed>|null */
-    private function decision(?object $decision): ?array
-    {
-        if ($decision === null) {
-            return null;
-        }
-
-        return [
-            'decision' => $decision->decision ?? null,
-            'reason' => $decision->reason ?? null,
-            'reviewer_id' => $decision->reviewer_id ?? null,
-            'decided_at' => $decision->created_at ?? null,
-        ];
     }
 
     /**

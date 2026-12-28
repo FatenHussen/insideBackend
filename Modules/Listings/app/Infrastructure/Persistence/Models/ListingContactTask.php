@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $status
  * @property string|null $assigned_staff_id
  * @property string|null $resolution_note
+ * @property string|null $outcome
  * @property CarbonImmutable|null $resolved_at
  * @property string|null $resolved_by
  * @property CarbonImmutable $created_at
@@ -28,6 +29,17 @@ final class ListingContactTask extends Model
     public const STATUS_OPEN = 'open';
 
     public const STATUS_DONE = 'done';
+
+    public const OUTCOME_AVAILABLE = 'available';
+
+    public const OUTCOME_SOLD = 'sold';
+
+    public const OUTCOME_RENTED = 'rented';
+
+    public const OUTCOME_NO_ANSWER = 'no_answer';
+
+    /** @var list<string> */
+    public const OUTCOMES = [self::OUTCOME_AVAILABLE, self::OUTCOME_SOLD, self::OUTCOME_RENTED, self::OUTCOME_NO_ANSWER];
 
     protected $guarded = ['id'];
 

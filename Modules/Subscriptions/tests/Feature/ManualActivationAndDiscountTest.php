@@ -4,6 +4,7 @@ namespace Modules\Subscriptions\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Tests\TestCase;
 
@@ -186,6 +187,9 @@ class ManualActivationAndDiscountTest extends TestCase
         $this->postJson('/api/v1/admin/discounts/'.$activeId.'/revoke')->assertOk()
             ->assertJsonPath('data.special_discount.is_redeemable', false);
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'special_discount.revoked']);
+        $revoked = AuditLog::query()->where('event_type', 'special_discount.revoked')->where('target_id', $activeId)->firstOrFail();
+        $this->assertSame(['revoked_at' => null], $revoked->before_values);
+        $this->assertNotNull($revoked->after_values['revoked_at']);
         $this->getJson('/api/v1/admin/discounts/'.$activeId)->assertOk()->assertJsonPath('data.special_discount.is_redeemable', false);
 
         $this->actingAsCustomer($owner);

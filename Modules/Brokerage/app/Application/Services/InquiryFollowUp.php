@@ -16,6 +16,9 @@ use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageDeal;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiryActivity;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Listings\Application\Services\ListingPublishing;
+use Modules\Listings\Domain\Exceptions\ListingException;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 
 /**
  * UC-39 / FR-ADM-03 follow-up: assignment, stage changes, notes, the deal and
@@ -38,6 +41,7 @@ final class InquiryFollowUp
         private AuditRecorder $audit,
         private AnalyticsRecorder $analytics,
         private NotificationDispatcher $notifications,
+        private ListingPublishing $listings,
     ) {}
 
     /**
@@ -188,8 +192,28 @@ final class InquiryFollowUp
         }
 
         $this->analytics->record('deal.recorded', 'deal:'.$deal->id, ['currency' => $deal->currency], $deal->id, $now);
+        $this->archiveDealtListing($actor, $deal);
 
         return $deal->refresh();
+    }
+
+    /**
+     * UC-39 step 7: the listing of a recorded deal leaves the market, archived
+     * as rented when it was offered for rent and as sold otherwise. A listing
+     * its owner already archived, or one no longer published, stays as it is.
+     */
+    private function archiveDealtListing(StaffUser $actor, BrokerageDeal $deal): void
+    {
+        $listing = Listing::query()->with('purpose')->find($deal->listing_id);
+        if ($listing === null || $listing->archived_at !== null || $listing->status !== Listing::STATUS_PUBLISHED) {
+            return;
+        }
+
+        try {
+            $this->listings->archive($listing, $actor, $listing->purpose?->code === 'rent' ? Listing::ARCHIVE_RENTED : Listing::ARCHIVE_SOLD);
+        } catch (ListingException) {
+            // The owner archived it in the same moment; the deal stands either way.
+        }
     }
 
     /**

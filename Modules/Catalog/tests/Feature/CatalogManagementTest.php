@@ -4,6 +4,7 @@ namespace Modules\Catalog\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Tests\TestCase;
 
@@ -45,6 +46,13 @@ class CatalogManagementTest extends TestCase
         $type = $this->postJson('/api/v1/admin/catalog/property-types', ['code' => 'apartment', 'name_ar' => 'شقة', 'name_en' => 'Apartment'])->json('data.item.id');
         $attribute = $this->postJson('/api/v1/admin/catalog/attributes', ['code' => 'area', 'label_ar' => 'المساحة', 'label_en' => 'Area', 'value_type' => 'numeric', 'unit' => 'm2'])->json('data.item.id');
         $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $attribute, 'is_required' => true, 'is_filterable' => true, 'display_order' => 1])->assertOk();
+        $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $attribute, 'is_required' => false, 'is_filterable' => true, 'display_order' => 2])->assertOk();
+        $remapped = AuditLog::query()->where('event_type', 'catalog.attribute_mapping_changed')->get()->firstWhere('metadata.created', false);
+        $this->assertInstanceOf(AuditLog::class, $remapped);
+        $this->assertTrue($remapped->before_values['is_required']);
+        $this->assertFalse($remapped->after_values['is_required']);
+        $this->assertSame(2, $remapped->after_values['display_order']);
+        $this->assertSame('Area', AuditLog::query()->where('event_type', 'catalog.created')->where('target_id', $attribute)->firstOrFail()->after_values['label_en']);
 
         $this->getJson('/api/v1/public/catalog/property-types/'.$type.'/attributes')->assertOk()->assertJsonPath('data.attributes.0.code', 'area')->assertJsonPath('data.attributes.0.pivot.is_filterable', true);
         $this->patchJson('/api/v1/admin/catalog/attributes/'.$attribute, ['value_type' => 'text'])->assertUnprocessable();
@@ -66,6 +74,26 @@ class CatalogManagementTest extends TestCase
             ->assertJsonPath('data.items.total', 2)
             ->assertJsonPath('data.items.data.0.code', 'area')
             ->assertJsonPath('data.items.data.1.code', 'rooms');
+    }
+
+    public function test_staff_list_filters_by_search_state_and_parent(): void
+    {
+        $this->signInAdmin();
+        $damascus = $this->postJson('/api/v1/admin/catalog/regions', ['code' => 'damascus', 'name_ar' => 'دمشق', 'name_en' => 'Damascus', 'kind' => 'region'])->json('data.item.id');
+        $aleppo = $this->postJson('/api/v1/admin/catalog/regions', ['code' => 'aleppo', 'name_ar' => 'حلب', 'name_en' => 'Aleppo', 'kind' => 'city', 'is_active' => false])->json('data.item.id');
+        $this->postJson('/api/v1/admin/catalog/neighborhoods', ['region_id' => $damascus, 'code' => 'mazzeh', 'name_ar' => 'المزة', 'name_en' => 'Mazzeh'])->assertCreated();
+        $this->postJson('/api/v1/admin/catalog/neighborhoods', ['region_id' => $aleppo, 'code' => 'aziziyeh', 'name_ar' => 'العزيزية', 'name_en' => 'Aziziyeh'])->assertCreated();
+
+        $this->getJson('/api/v1/admin/catalog/regions?search=dam')->assertOk()
+            ->assertJsonPath('data.items.total', 1)->assertJsonPath('data.items.data.0.id', $damascus);
+        $this->getJson('/api/v1/admin/catalog/regions?search='.urlencode('حلب'))->assertJsonPath('data.items.data.0.id', $aleppo);
+        $this->getJson('/api/v1/admin/catalog/regions?is_active=0')->assertJsonPath('data.items.total', 1)->assertJsonPath('data.items.data.0.id', $aleppo);
+        $this->getJson('/api/v1/admin/catalog/regions?kind=city')->assertJsonPath('data.items.total', 1)->assertJsonPath('data.items.data.0.id', $aleppo);
+        $this->getJson('/api/v1/admin/catalog/neighborhoods?region_id='.$aleppo)
+            ->assertJsonPath('data.items.total', 1)->assertJsonPath('data.items.data.0.code', 'aziziyeh');
+        $this->getJson('/api/v1/admin/catalog/regions?search=%25')->assertUnprocessable();
+        $this->getJson('/api/v1/admin/catalog/regions?search=%25%25')->assertOk()->assertJsonPath('data.items.total', 0);
+        $this->getJson('/api/v1/admin/catalog/regions?kind=planet')->assertUnprocessable()->assertJsonValidationErrors('kind', 'error.details');
     }
 
     public function test_unauthorized_staff_cannot_change_catalog(): void

@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageConsent;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageTermsVersion;
+use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Tests\TestCase;
@@ -166,6 +168,31 @@ class InquiryFollowUpTest extends TestCase
         $this->assertDatabaseCount('brokerage_deals', 1);
         $this->assertSame(1, DB::table('analytics_events')->where('event_type', 'deal.recorded')->count());
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'deal.recorded', 'actor_id' => $followUp->id]);
+        // UC-39 step 7: a listing with no rent purpose leaves the market as sold.
+        $this->assertDatabaseHas('listings', ['id' => $listing->id, 'archive_reason' => 'sold']);
+        $this->assertNotNull($listing->fresh()?->archived_at);
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'listing.archived', 'target_id' => $listing->id, 'actor_id' => $followUp->id]);
+    }
+
+    public function test_a_deal_on_a_rental_archives_it_as_rented_and_leaves_an_archived_listing_alone(): void
+    {
+        $this->seed(PropertyReferenceSeeder::class);
+        $rental = $this->ownerListing(['purpose_id' => PropertyPurpose::query()->where('code', 'rent')->value('id')]);
+        $rentalInquiry = $this->inquiryFor(User::factory()->create(), $rental);
+        $alreadySold = $this->ownerListing();
+        $soldInquiry = $this->inquiryFor(User::factory()->create(), $alreadySold);
+        $this->signInAdmin();
+
+        $this->advanceToNegotiation($rentalInquiry);
+        $this->recordDeal($rentalInquiry);
+        $this->assertDatabaseHas('listings', ['id' => $rental->id, 'archive_reason' => 'rented']);
+
+        // The owner archived it after the inquiry; the deal is still recorded and the archive kept.
+        $this->advanceToNegotiation($soldInquiry);
+        $alreadySold->forceFill(['archived_at' => now()->subHour(), 'archive_reason' => 'sold'])->save();
+        $this->recordDeal($soldInquiry);
+        $this->assertDatabaseHas('listings', ['id' => $alreadySold->id, 'archive_reason' => 'sold']);
+        $this->assertSame(0, DB::table('audit_logs')->where('event_type', 'listing.archived')->where('target_id', $alreadySold->id)->count());
     }
 
     public function test_deal_without_owner_consent_records_no_terms_version(): void

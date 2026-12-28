@@ -8,6 +8,12 @@ Route::controller(CustomerAuthController::class)->group(function (): void {
     Route::prefix('mobile')->name('mobile.')->group(function (): void {
         Route::post('auth/otp/request', 'requestOtp')->name('auth.otp.request');
         Route::post('auth/otp/verify', 'verify')->name('auth.otp.verify');
+        Route::middleware('throttle:20,1')->group(function (): void {
+            Route::post('auth/register/otp/request', 'requestRegisterOtp')->name('auth.register.otp.request');
+            Route::post('auth/register/otp/verify', 'verifyRegister')->name('auth.register.otp.verify');
+            Route::post('auth/login/otp/request', 'requestLoginOtp')->name('auth.login.otp.request');
+            Route::post('auth/login/otp/verify', 'verifyLogin')->name('auth.login.otp.verify');
+        });
         Route::middleware(['auth:sanctum', 'customer.auth'])->group(function (): void {
             Route::get('auth/me', 'me')->name('auth.me');
             Route::post('auth/logout', 'logout')->name('auth.logout');

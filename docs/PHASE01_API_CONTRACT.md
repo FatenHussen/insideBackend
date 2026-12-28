@@ -4,8 +4,12 @@ Defined before controller implementation; final schemas appear in openapi.yaml. 
 
 | Method/path under /api/v1 | Request | Response |
 | --- | --- | --- |
-| POST mobile/auth/otp/request | phone, device_id UUID | 202 challenge_id, expires_in, resend_after; never code |
-| POST mobile/auth/otp/verify | challenge_id, code six-digit string, device_id; display_name and accepted_privacy_version/accepted_terms_version for new account | 200 token shown once, user, is_new_user |
+| POST mobile/auth/register/otp/request | phone, device_id UUID; phone must be new | 202 challenge_id, expires_in, resend_after; 409 PHONE_ALREADY_REGISTERED |
+| POST mobile/auth/register/otp/verify | challenge_id, code, device_id, accepted_privacy_version, accepted_terms_version; optional display_name | 200 token shown once, user, is_new_user=true |
+| POST mobile/auth/login/otp/request | phone, device_id UUID; phone must already be registered | 202 challenge_id, expires_in, resend_after; 404 PHONE_NOT_REGISTERED |
+| POST mobile/auth/login/otp/verify | challenge_id, code six-digit string, device_id | 200 token shown once, user, is_new_user=false |
+| POST mobile/auth/otp/request | phone, device_id UUID | Legacy unified OTP: 202 challenge_id, expires_in, resend_after; never code |
+| POST mobile/auth/otp/verify | challenge_id, code six-digit string, device_id; display_name and accepted_privacy_version/accepted_terms_version for new account | Legacy unified OTP: 200 token shown once, user, is_new_user |
 | GET mobile/auth/me; GET mobile/profile | Customer bearer | 200 own safe profile with masked phone |
 | POST mobile/auth/logout | Customer bearer | 200 revoke current token/device |
 | GET mobile/auth/devices | Customer bearer | Own devices only |

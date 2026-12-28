@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
@@ -166,6 +167,12 @@ class ListingPublicationWorkflowTest extends TestCase
             ->assertJsonPath('data.listing.status', Listing::STATUS_REJECTED)
             ->assertJsonPath('data.listing.last_review.reason_code', 'incorrect_price');
         $this->assertDatabaseHas('notifications_inbox', ['recipient_id' => $owner->id, 'type' => 'listing.rejected']);
+        // The publisher reads the administrator's label for the reason, not its code.
+        $notice = DB::table('notifications_inbox')->where('recipient_id', $owner->id)->where('type', 'listing.rejected')->first();
+        $this->assertStringContainsString('السعر غير صحيح — السعر غير واقعي', (string) $notice->body_ar);
+        $this->assertStringContainsString('Incorrect price', (string) $notice->body_en);
+        $this->assertStringNotContainsString('incorrect_price', (string) $notice->body_ar);
+        $this->assertSame('incorrect_price', json_decode((string) $notice->data, true)['reason_code']);
 
         // FR-LST-04 AC-1: corrected and sent again.
         $this->patchJson('/api/v1/mobile/listings/'.$id.'/draft', ['price_amount' => '80000'])->assertOk();
@@ -246,6 +253,7 @@ class ListingPublicationWorkflowTest extends TestCase
         $question = InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'listing.availability_question')->firstOrFail();
         $this->assertSame(Listing::query()->findOrFail($id)->title_ar, $question->data['title']);
         $this->assertNotEmpty($question->data['title']);
+        $this->assertSame('هل ما زال «'.$question->data['title'].'» متاحًا؟', $question->title_ar);
 
         $this->travel(8)->days();
         Artisan::call('listings:run-lifecycle');
@@ -257,7 +265,37 @@ class ListingPublicationWorkflowTest extends TestCase
 
         $this->signInStaff('follow_up');
         $taskId = $this->getJson('/api/v1/admin/listings/contact-tasks')->assertOk()->json('data.items.0.id');
-        $this->postJson('/api/v1/admin/listings/contact-tasks/'.$taskId.'/resolve', ['note' => 'تم الاتصال والعقار متاح'])->assertOk();
+        $this->postJson('/api/v1/admin/listings/contact-tasks/'.$taskId.'/resolve', ['note' => 'تم الاتصال', 'outcome' => 'unknown'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['outcome'], 'error.details');
+        $this->postJson('/api/v1/admin/listings/contact-tasks/'.$taskId.'/resolve', ['note' => 'تم الاتصال والعقار متاح', 'outcome' => 'available'])->assertOk()
+            ->assertJsonPath('data.task.outcome', 'available');
+
+        // The owner's answer given by phone restarts the count like an answer in the app.
+        $due = Listing::query()->findOrFail($id)->availability_due_at;
+        $this->assertTrue($due !== null && $due->greaterThan(CarbonImmutable::now()->addDays(29)));
+        $this->assertSame(0, DB::table('listing_availability_checks')->where('listing_id', $id)->whereNull('responded_at')->count());
+        $this->getJson('/api/v1/admin/listings/contact-tasks?status=done')->assertOk()
+            ->assertJsonPath('data.items.0.outcome', 'available');
+    }
+
+    public function test_a_contact_task_closed_as_sold_archives_the_owner_listing(): void
+    {
+        $owner = User::factory()->create();
+        $id = $this->submitListing($owner);
+        $this->approve($id);
+        $this->travel(31)->days();
+        Artisan::call('listings:run-lifecycle');
+        $this->travel(8)->days();
+        Artisan::call('listings:run-lifecycle');
+
+        $this->signInStaff('follow_up');
+        $taskId = $this->getJson('/api/v1/admin/listings/contact-tasks')->assertOk()->json('data.items.0.id');
+        $this->postJson('/api/v1/admin/listings/contact-tasks/'.$taskId.'/resolve', ['note' => 'المالك أكد البيع', 'outcome' => 'sold'])->assertOk()
+            ->assertJsonPath('data.task.status', 'done');
+
+        $this->assertDatabaseHas('listings', ['id' => $id, 'archive_reason' => 'sold']);
+        $this->getJson('/api/v1/public/listings/'.$id)->assertNotFound();
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'listing.archived', 'target_id' => $id]);
     }
 
     public function test_answering_available_restarts_the_cycle_and_sold_archives(): void

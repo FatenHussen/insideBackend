@@ -113,17 +113,21 @@ final class PackageController extends Controller
     {
         $staff = $this->staff($request);
 
-        $updated = DB::transaction(function () use ($version, $request): SubscriptionPackageVersion {
+        $changes = $request->validated();
+        $before = [];
+        $updated = DB::transaction(function () use ($version, $changes, &$before): SubscriptionPackageVersion {
             $locked = SubscriptionPackageVersion::query()->whereKey($version->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status !== SubscriptionPackageVersion::STATUS_DRAFT) {
                 throw SubscriptionException::packageVersionNotDraft();
             }
-            $locked->forceFill($request->validated())->save();
+            $before = $locked->only(array_keys($changes));
+            $locked->forceFill($changes)->save();
 
             return $locked;
         });
 
-        $this->audit->record('subscription_package_version.updated', $staff, 'subscription_package_version', (string) $updated->id, ['version_number' => $updated->version_number]);
+        $this->audit->record('subscription_package_version.updated', $staff, 'subscription_package_version', (string) $updated->id,
+            ['version_number' => $updated->version_number], $before, $updated->only(array_keys($changes)));
 
         return ApiResponse::success($request, ['package_version' => (new PackageVersionResource($updated))->resolve($request)]);
     }
@@ -136,23 +140,28 @@ final class PackageController extends Controller
     {
         $staff = $this->staff($request);
 
-        $published = DB::transaction(function () use ($version): SubscriptionPackageVersion {
+        $retired = [];
+        $published = DB::transaction(function () use ($version, &$retired): SubscriptionPackageVersion {
             $locked = SubscriptionPackageVersion::query()->whereKey($version->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->status !== SubscriptionPackageVersion::STATUS_DRAFT) {
                 throw SubscriptionException::packageVersionNotDraft();
             }
 
-            SubscriptionPackageVersion::query()
+            $previous = SubscriptionPackageVersion::query()
                 ->where('package_id', $locked->package_id)
-                ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
-                ->update(['status' => SubscriptionPackageVersion::STATUS_RETIRED]);
+                ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED);
+            $retired = $previous->clone()->pluck('id')->map(fn (mixed $id): string => (string) $id)->all();
+            $previous->update(['status' => SubscriptionPackageVersion::STATUS_RETIRED]);
 
             $locked->forceFill(['status' => SubscriptionPackageVersion::STATUS_PUBLISHED, 'published_at' => now()])->save();
 
             return $locked;
         });
 
-        $this->audit->record('subscription_package_version.published', $staff, 'subscription_package_version', (string) $published->id, ['version_number' => $published->version_number]);
+        $this->audit->record('subscription_package_version.published', $staff, 'subscription_package_version', (string) $published->id,
+            ['version_number' => $published->version_number, 'retired_version_ids' => $retired],
+            ['status' => SubscriptionPackageVersion::STATUS_DRAFT, 'published_at' => null],
+            ['status' => $published->status, 'published_at' => $published->published_at?->toISOString()]);
 
         return ApiResponse::success($request, ['package_version' => (new PackageVersionResource($published))->resolve($request)]);
     }

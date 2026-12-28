@@ -5,6 +5,7 @@ namespace Modules\Subscriptions\Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Tests\TestCase;
@@ -44,6 +45,10 @@ class PackageAdministrationTest extends TestCase
 
         $this->assertDatabaseHas('subscription_package_versions', ['id' => $firstVersionId, 'status' => 'retired']);
         $this->assertDatabaseHas('subscription_package_versions', ['id' => $secondVersionId, 'status' => 'published']);
+        $published = AuditLog::query()->where('event_type', 'subscription_package_version.published')->where('target_id', $secondVersionId)->firstOrFail();
+        $this->assertSame([$firstVersionId], $published->metadata['retired_version_ids']);
+        $this->assertSame(['status' => 'draft', 'published_at' => null], $published->before_values);
+        $this->assertSame('published', $published->after_values['status']);
 
         $this->getJson('/api/v1/admin/packages/'.$packageId)->assertOk()
             ->assertJsonPath('data.package.id', $packageId)

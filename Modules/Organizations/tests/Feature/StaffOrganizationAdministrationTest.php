@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
@@ -49,7 +50,15 @@ class StaffOrganizationAdministrationTest extends TestCase
         [$owner, $organizationId] = $this->submittedOffice();
         $this->signInAs('reviewer');
         $verificationId = $this->getJson('/api/v1/admin/organizations/verifications')->assertOk()->json('data.items.0.id');
-        $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'rejected', 'reason' => 'Unreadable scan'])->assertOk();
+        $decidedAt = $this->postJson('/api/v1/admin/organizations/verifications/'.$verificationId.'/decision', ['decision' => 'rejected', 'reason' => 'Unreadable scan'])
+            ->assertOk()->json('data.verification.decision.decided_at');
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/', $decidedAt);
+        $this->getJson('/api/v1/admin/organizations/verifications/'.$verificationId)->assertOk()
+            ->assertJsonPath('data.verification.decision.decided_at', $decidedAt);
+        $decided = AuditLog::query()->where('event_type', 'organization.verification_decided')->where('target_id', $verificationId)->firstOrFail();
+        $this->assertSame(['status' => 'pending', 'organization_verification_status' => 'pending'], $decided->before_values);
+        $this->assertSame(['status' => 'rejected', 'organization_verification_status' => 'rejected'], $decided->after_values);
+        $this->assertSame('Unreadable scan', $decided->metadata['reason']);
 
         $response = $this->getJson('/api/v1/admin/organizations/'.$organizationId)->assertOk()
             ->assertJsonPath('data.organization.id', $organizationId)

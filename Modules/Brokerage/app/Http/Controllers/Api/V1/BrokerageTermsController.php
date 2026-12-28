@@ -8,6 +8,7 @@ use App\Shared\Http\PageSize;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
 use Modules\Brokerage\Application\Services\BrokerageTermsService;
 use Modules\Brokerage\Http\Requests\BrokerageTermsVersionRequest;
 use Modules\Brokerage\Http\Resources\BrokerageConsentResource;
@@ -30,9 +31,14 @@ final class BrokerageTermsController extends Controller
         return ApiResponse::success($request, ['terms_version' => (new BrokerageTermsVersionResource($current))->resolve($request)]);
     }
 
+    /** Terms versions, newest first, optionally narrowed to one `status`. */
     public function adminIndex(Request $request): JsonResponse
     {
+        $filters = $request->validate(['status' => ['sometimes', Rule::in([
+            BrokerageTermsVersion::STATUS_DRAFT, BrokerageTermsVersion::STATUS_PUBLISHED, BrokerageTermsVersion::STATUS_RETIRED,
+        ])]]);
         $versions = BrokerageTermsVersion::query()
+            ->when(isset($filters['status']), fn ($query) => $query->where('status', $filters['status']))
             ->withCount('consents')
             ->orderByDesc('version_number')
             ->paginate(PageSize::from($request, 25));
@@ -50,10 +56,11 @@ final class BrokerageTermsController extends Controller
     public function store(BrokerageTermsVersionRequest $request): JsonResponse
     {
         $staff = $this->staff($request);
-        /** @var array{title_ar: string, title_en: string, body_ar: string, body_en: string} $attributes */
+        /** @var array{title_ar: string, title_en: string, body_ar: string, body_en: string, effective_on?: string|null} $attributes */
         $attributes = $request->validated();
         $version = $this->terms->draft($attributes, (string) $staff->id);
-        $this->audit->record('brokerage_terms.drafted', $staff, 'brokerage_terms_version', (string) $version->id, ['version_number' => $version->version_number]);
+        $this->audit->record('brokerage_terms.drafted', $staff, 'brokerage_terms_version', (string) $version->id,
+            ['version_number' => $version->version_number], [], $this->auditState($version));
 
         return ApiResponse::success($request, ['terms_version' => (new BrokerageTermsVersionResource($version))->resolve($request)], 201);
     }
@@ -61,10 +68,12 @@ final class BrokerageTermsController extends Controller
     public function update(BrokerageTermsVersionRequest $request, BrokerageTermsVersion $version): JsonResponse
     {
         $staff = $this->staff($request);
-        /** @var array<string, string> $attributes */
+        /** @var array<string, string|null> $attributes */
         $attributes = $request->validated();
+        $before = $this->auditState($version);
         $updated = $this->terms->updateDraft($version, $attributes);
-        $this->audit->record('brokerage_terms.updated', $staff, 'brokerage_terms_version', (string) $updated->id, ['version_number' => $updated->version_number]);
+        $this->audit->record('brokerage_terms.updated', $staff, 'brokerage_terms_version', (string) $updated->id,
+            ['version_number' => $updated->version_number], $before, $this->auditState($updated));
 
         return ApiResponse::success($request, ['terms_version' => (new BrokerageTermsVersionResource($updated))->resolve($request)]);
     }
@@ -72,8 +81,12 @@ final class BrokerageTermsController extends Controller
     public function publish(Request $request, BrokerageTermsVersion $version): JsonResponse
     {
         $staff = $this->staff($request);
+        $previous = $this->terms->currentPublished();
         $published = $this->terms->publish($version, (string) $staff->id);
-        $this->audit->record('brokerage_terms.published', $staff, 'brokerage_terms_version', (string) $published->id, ['version_number' => $published->version_number]);
+        $this->audit->record('brokerage_terms.published', $staff, 'brokerage_terms_version', (string) $published->id,
+            ['version_number' => $published->version_number, 'retired_version_id' => $previous?->id],
+            ['status' => BrokerageTermsVersion::STATUS_DRAFT, 'published_at' => null],
+            ['status' => $published->status, 'published_at' => $published->published_at?->toISOString(), 'effective_on' => $published->effective_on?->toDateString()]);
 
         return ApiResponse::success($request, ['terms_version' => (new BrokerageTermsVersionResource($published))->resolve($request)]);
     }
@@ -136,6 +149,21 @@ final class BrokerageTermsController extends Controller
             'current_version_number' => $current?->version_number,
             'consent' => $consent === null ? null : (new BrokerageConsentResource($consent))->resolve($request),
         ]);
+    }
+
+    /**
+     * What an audit entry keeps of a version: the titles, the effective day and
+     * the body hash. The hash identifies the exact text without copying both
+     * bodies into every entry; the version itself keeps the text.
+     *
+     * @return array{title_ar: string, title_en: string, effective_on: string|null, body_hash: string}
+     */
+    private function auditState(BrokerageTermsVersion $version): array
+    {
+        return [
+            'title_ar' => $version->title_ar, 'title_en' => $version->title_en,
+            'effective_on' => $version->effective_on?->toDateString(), 'body_hash' => $version->body_hash,
+        ];
     }
 
     private function staff(Request $request): StaffUser

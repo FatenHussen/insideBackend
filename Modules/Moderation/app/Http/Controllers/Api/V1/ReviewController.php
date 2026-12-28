@@ -130,10 +130,13 @@ final class ReviewController extends Controller
         ]);
         abort_unless($staff->can($data['decision'] === ReviewTask::DECISION_APPROVE ? 'listings.approve' : 'listings.reject'), 403);
 
+        $statusBefore = $task->status;
         $decided = $this->queue->decide($task, $staff, $data['claim_token'], $data['decision'], $data['reason_code'] ?? null, $data['note'] ?? null);
         $this->audit->record('listing.review_decided', $staff, 'moderation_review_task', $decided->id, [
             'listing_id' => $decided->listing_id, 'revision_id' => $decided->subject_id,
             'decision' => $decided->decision, 'reason_code' => $decided->reason_code,
+        ], ['status' => $statusBefore, 'decision' => null], [
+            'status' => $decided->status, 'decision' => $decided->decision, 'reason_code' => $decided->reason_code, 'note' => $data['note'] ?? null,
         ]);
         $this->analytics->record('listing.reviewed', 'listing.reviewed:'.$decided->id, [
             'decision' => $decided->decision, 'queue' => $decided->queue, 'review_seconds' => $decided->review_seconds,

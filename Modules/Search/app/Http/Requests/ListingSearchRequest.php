@@ -6,6 +6,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
+use Modules\Search\Application\Services\AttributeFilters;
 use Modules\Search\Application\Services\ListingSearch;
 
 /**
@@ -50,6 +51,10 @@ class ListingSearchRequest extends FormRequest
             'price_currency' => ['sometimes', 'string', 'regex:/^[A-Za-z]{3}$/'],
 
             'query' => ['sometimes', 'string', 'min:2', 'max:120'],
+            // «عرض الكل» under the home screen's featured section.
+            'featured_only' => ['sometimes', 'boolean'],
+            // FR-SRCH-02: attributes[<code>] for the attributes marked filterable for the type.
+            'attributes' => ['sometimes', 'array', 'max:'.AttributeFilters::MAX_FILTERS],
             'sort' => ['sometimes', 'string', Rule::in(ListingSearch::SORTS)],
             'per_page' => ['sometimes', 'integer', 'between:1,50'],
             'page' => ['sometimes', 'integer', 'min:1'],
@@ -71,6 +76,14 @@ class ListingSearchRequest extends FormRequest
             if ($this->filled('price_min') && $this->filled('price_max')
                 && (float) $this->input('price_max') < (float) $this->input('price_min')) {
                 $validator->errors()->add('price_max', 'The maximum price must not be below the minimum price.');
+            }
+
+            $attributes = $this->input('attributes');
+            if (is_array($attributes) && $attributes !== [] && ! $validator->errors()->hasAny(['attributes', 'property_type_id', 'property_type_ids', 'property_type_ids.*'])) {
+                $typeIds = ListingSearch::chosenTypeIds($this->only(['property_type_id', 'property_type_ids']));
+                foreach (app(AttributeFilters::class)->resolve($attributes, $typeIds)['errors'] as $key => $message) {
+                    $validator->errors()->add($key, $message);
+                }
             }
         });
     }

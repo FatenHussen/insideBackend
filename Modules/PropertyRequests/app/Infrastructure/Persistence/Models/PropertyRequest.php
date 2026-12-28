@@ -136,7 +136,7 @@ final class PropertyRequest extends Model
      *
      * @var list<string>
      */
-    public const REJECTION_REASONS = ['not_serious', 'incomplete_data', 'out_of_coverage', 'duplicate', 'other'];
+    public const REJECTION_REASONS = ['not_serious', 'incomplete_data', 'out_of_coverage', 'duplicate', 'unrealistic_budget', 'other'];
 
     /**
      * The wording the seeker sees for each rejection reason, in the
@@ -149,6 +149,7 @@ final class PropertyRequest extends Model
         'incomplete_data' => ['ar' => 'بيانات ناقصة', 'en' => 'Incomplete details'],
         'out_of_coverage' => ['ar' => 'خارج النطاق الجغرافي', 'en' => 'Outside our coverage area'],
         'duplicate' => ['ar' => 'طلب مكرر', 'en' => 'Duplicate request'],
+        'unrealistic_budget' => ['ar' => 'الميزانية أقل بكثير من أسعار المنطقة', 'en' => 'Budget far below prices in the area'],
         'other' => ['ar' => 'سبب آخر', 'en' => 'Other reason'],
     ];
 

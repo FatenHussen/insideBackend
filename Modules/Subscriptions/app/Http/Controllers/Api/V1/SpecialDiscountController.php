@@ -68,7 +68,8 @@ final class SpecialDiscountController extends Controller
         $staff = $this->staff($request);
         if ($discount->revoked_at === null) {
             $discount->forceFill(['revoked_at' => now()])->save();
-            $this->audit->record('special_discount.revoked', $staff, 'special_discount', (string) $discount->id);
+            $this->audit->record('special_discount.revoked', $staff, 'special_discount', (string) $discount->id, [],
+                ['revoked_at' => null], ['revoked_at' => $discount->revoked_at?->toISOString()]);
         }
 
         return ApiResponse::success($request, ['special_discount' => (new SpecialDiscountResource($discount->refresh()))->resolve($request)]);

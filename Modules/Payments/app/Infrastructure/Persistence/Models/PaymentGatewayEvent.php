@@ -34,6 +34,9 @@ final class PaymentGatewayEvent extends Model
 
     public const SOURCE_STATUS_QUERY = 'status_query';
 
+    /** A staff member confirmed a manual transfer from the payer's receipt. */
+    public const SOURCE_MANUAL_REVIEW = 'manual_review';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

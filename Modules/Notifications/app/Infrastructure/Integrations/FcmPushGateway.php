@@ -179,11 +179,21 @@ final class FcmPushGateway implements PushGateway
             $message['data'] = $data;
         }
 
+        /*
+         * FR-NTF-02 AC-1: a notification with inline answers names its type as
+         * the APNs category, so iOS shows the buttons the app registered for
+         * it. Android reads `type` and `actions` from the data.
+         */
+        $aps = ['sound' => 'default'];
+        if (($data['actions'] ?? '') !== '' && ($data['type'] ?? '') !== '') {
+            $aps['category'] = $data['type'];
+        }
+
         return $message + match ($device['platform']) {
             'android' => ['android' => ['priority' => 'HIGH', 'notification' => ['sound' => 'default']]],
             'ios' => ['apns' => [
                 'headers' => ['apns-priority' => '10', 'apns-push-type' => 'alert'],
-                'payload' => ['aps' => ['sound' => 'default']],
+                'payload' => ['aps' => $aps],
             ]],
             'web' => ['webpush' => ['headers' => ['Urgency' => 'high']]],
             default => [],

@@ -9,6 +9,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFeaturing;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Payments\Domain\Contracts\ManualPaymentGateway;
 use Modules\Payments\Domain\Contracts\PaymentGateway;
 use Modules\Payments\Domain\Exceptions\PaymentException;
 use Modules\Payments\Infrastructure\Gateways\PaymentGateways;
@@ -281,8 +282,10 @@ final class PaymentCheckout
         }
         $this->assertNoPendingTwin($payer->id, $purpose, $subject, $now);
         $converted = $this->conversion->convert($amount, $currency, $now);
+        $manual = $gateway instanceof ManualPaymentGateway;
+        $window = $manual ? $gateway->proofWindowMinutes() : (int) config('payments.checkout_expiry_minutes', 30);
 
-        $payment = DB::transaction(function () use ($payer, $organizationId, $purpose, $subject, $descriptionAr, $descriptionEn, $price, $discount, $amount, $currency, $converted, $method, $now): Payment {
+        $payment = DB::transaction(function () use ($payer, $organizationId, $purpose, $subject, $descriptionAr, $descriptionEn, $price, $discount, $amount, $currency, $converted, $method, $manual, $window, $now): Payment {
             $payment = new Payment;
             $payment->forceFill([
                 'reference' => $this->numbers->paymentReference($now),
@@ -301,8 +304,9 @@ final class PaymentCheckout
                 'amount_gateway' => $converted['amount'],
                 'gateway_currency' => $converted['currency'],
                 'method' => $method,
+                'collection' => $manual ? Payment::COLLECTION_MANUAL_TRANSFER : Payment::COLLECTION_GATEWAY,
                 'status' => Payment::STATUS_PENDING,
-                'expires_at' => $now->addMinutes((int) config('payments.checkout_expiry_minutes', 30)),
+                'expires_at' => $now->addMinutes($window),
             ])->save();
 
             return $payment;
@@ -378,7 +382,8 @@ final class PaymentCheckout
 
     /**
      * One live checkout per purchase: a second tap while the first checkout is
-     * still open points the payer back to it instead of charging twice.
+     * still open, or while its transfer receipt waits for review, points the
+     * payer back to it instead of charging twice.
      *
      * @param  array<string, string|int|null>  $subject
      *
@@ -388,7 +393,8 @@ final class PaymentCheckout
     {
         $key = self::twinKey($subject);
         $twin = Payment::query()->where('payer_user_id', $payerId)->where('purpose', $purpose)
-            ->where('status', Payment::STATUS_PENDING)->where('expires_at', '>', $now)->get()
+            ->where(fn ($open) => $open->where(fn ($pending) => $pending->where('status', Payment::STATUS_PENDING)->where('expires_at', '>', $now))
+                ->orWhere('status', Payment::STATUS_UNDER_REVIEW))->get()
             ->first(fn (Payment $payment): bool => self::twinKey($payment->subject) === $key);
         if ($twin instanceof Payment) {
             throw PaymentException::checkoutPending($twin->id);

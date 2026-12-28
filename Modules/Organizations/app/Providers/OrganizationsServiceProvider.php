@@ -7,6 +7,7 @@ use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Entitlements\NoOrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Integrations\CapabilityWorkloadCounter;
+use Modules\Organizations\Infrastructure\Integrations\CloseOrganizationsOnDeletion;
 
 class OrganizationsServiceProvider extends ServiceProvider
 {
@@ -19,6 +20,7 @@ class OrganizationsServiceProvider extends ServiceProvider
          */
         $this->app->bindIf(OrganizationEntitlements::class, NoOrganizationEntitlements::class);
         $this->app->tag([CapabilityWorkloadCounter::class], 'inside.staff_workload_counters');
+        $this->app->tag([CloseOrganizationsOnDeletion::class], 'inside.customer_deletion_participants');
     }
 
     public function boot(): void

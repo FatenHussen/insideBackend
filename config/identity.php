@@ -68,6 +68,13 @@ return [
      * content come from database/seeders/DemoAccountSeeder.php, which never
      * runs in production.
      */
+    /**
+     * Temporary bootstrap OTP while the SMS gateway is not connected.
+     * A six-digit value (for example 000000) is used for every phone and no
+     * SMS is sent. Ignored in production even if the env var is set.
+     */
+    'fixed_otp_code' => env('INSIDE_FIXED_OTP_CODE'),
+
     'demo_accounts' => [
         'enabled' => (bool) env('INSIDE_DEMO_ACCOUNTS_ENABLED', false),
         'code' => env('INSIDE_DEMO_OTP_CODE'),

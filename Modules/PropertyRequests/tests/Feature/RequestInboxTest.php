@@ -71,6 +71,22 @@ class RequestInboxTest extends TestCase
         $this->postJson('/api/v1/admin/requests/'.$id.'/accept')->assertStatus(409);
     }
 
+    public function test_an_unrealistic_budget_is_a_rejection_reason_with_its_own_wording(): void
+    {
+        $seeker = $this->seeker();
+        $id = $this->submitRequest($seeker);
+        $this->signInAs('admin');
+
+        $this->postJson('/api/v1/admin/requests/'.$id.'/reject', ['reason_code' => 'unrealistic_budget'])->assertOk()
+            ->assertJsonPath('data.request.status', PropertyRequest::STATUS_REJECTED)
+            ->assertJsonPath('data.request.rejection.reason_code', 'unrealistic_budget');
+
+        $notification = DB::table('notifications_inbox')->where('recipient_id', $seeker->id)->where('type', 'request.rejected')->first();
+        $this->assertNotNull($notification);
+        $this->assertStringContainsString('الميزانية أقل بكثير من أسعار المنطقة', (string) $notification->body_ar);
+        $this->assertStringContainsString('Budget far below prices in the area', (string) $notification->body_en);
+    }
+
     public function test_merge_joins_a_pending_duplicate_of_the_same_seeker_and_keeps_both_timelines(): void
     {
         $seeker = $this->seeker();

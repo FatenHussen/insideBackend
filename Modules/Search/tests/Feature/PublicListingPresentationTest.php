@@ -175,6 +175,31 @@ class PublicListingPresentationTest extends TestCase
         }
     }
 
+    public function test_an_unavailable_listing_suggests_similar_ones_same_region_and_closest_price_first(): void
+    {
+        $sold = $this->listing(['archived_at' => now(), 'archive_reason' => Listing::ARCHIVE_SOLD]);
+        $far = $this->listing(['price_amount' => '500000.0000']);
+        $close = $this->listing(['price_amount' => '110000.0000']);
+        $otherRegion = $this->listing(['region_id' => Region::query()->where('code', 'damascus-malki')->value('id')]);
+        $syp = $this->listing(['price_amount' => '100000.0000', 'price_currency' => 'SYP']);
+        $this->listing(['purpose_id' => $this->purpose('rent')->id]);
+        $this->listing(['property_type_id' => $this->type('villa')->id]);
+        $this->listing(['hidden_at' => now(), 'hidden_reason' => 'moderation']);
+
+        $this->getJson('/api/v1/public/listings/'.$sold->id)->assertNotFound();
+        $response = $this->getJson('/api/v1/public/listings/'.$sold->id.'/similar')->assertOk()
+            ->assertJsonPath('data.listing.reference', $sold->reference)
+            ->assertJsonPath('data.listing.availability', 'archived');
+        $this->assertSame([$close->id, $far->id, $syp->id, $otherRegion->id], array_column($response->json('data.items'), 'id'));
+        $this->assertSame('عقار للاختبار', $response->json('data.items.0.title'));
+
+        $this->getJson('/api/v1/public/listings/'.$close->id.'/similar')->assertOk()
+            ->assertJsonPath('data.listing.availability', 'available');
+        $neverPublished = $this->listing(['status' => Listing::STATUS_DRAFT, 'published_at' => null]);
+        $this->getJson('/api/v1/public/listings/'.$neverPublished->id.'/similar')->assertNotFound();
+        $this->getJson('/api/v1/public/listings/'.Str::uuid().'/similar')->assertNotFound();
+    }
+
     public function test_home_adds_newest_sale_and_rent_sections(): void
     {
         $oldSale = $this->listing(['published_at' => now()->subDays(3)]);
@@ -193,7 +218,7 @@ class PublicListingPresentationTest extends TestCase
             ->assertJsonCount(1, 'data.sale')->assertJsonPath('data.sale.0.id', $newSale->id);
     }
 
-    public function test_a_saved_archived_listing_keeps_its_title_and_labels_but_no_price_or_cover(): void
+    public function test_a_saved_archived_listing_keeps_its_title_labels_and_cover_but_no_price(): void
     {
         $owner = User::factory()->create();
         $id = $this->submitListing($owner, details: ['title_ar' => 'شقة في مشروع دمر']);
@@ -213,8 +238,13 @@ class PublicListingPresentationTest extends TestCase
         $this->assertSame('archived', $item['availability']);
         $this->assertSame('شقة في مشروع دمر', $item['title']);
         $this->assertTrue($item['is_favorited']);
-        // The image route serves public listings only, so no cover is offered.
-        $this->assertNull($item['cover_image_url']);
+        // A sold listing keeps its photo for the customer who saved it, and for nobody else.
+        $this->assertSame(route('api.v1.mobile.favorites.cover', $id), $item['cover_image_url']);
+        $this->get($item['cover_image_url'])->assertOk()->assertHeader('Cache-Control', 'max-age=86400, private');
+        $this->getJson('/api/v1/public/listings/'.$id)->assertNotFound();
+        $this->actingAsCustomer(User::factory()->create());
+        $this->get($item['cover_image_url'])->assertNotFound();
+        $this->actingAsCustomer($seeker);
         $this->assertSame('المزة', $item['location']['region']['name_ar']);
         $this->assertSame('دمشق', $item['location']['governorate']['name_ar']);
         $this->assertSame('apartment', $item['property_type']['code']);
@@ -251,6 +281,28 @@ class PublicListingPresentationTest extends TestCase
         $this->getJson('/api/v1/public/listings/'.$id)->assertOk()->assertJsonPath('data.listing.publisher.contact.whatsapp', null);
         $url = $this->postJson('/api/v1/public/listings/'.$id.'/contact', ['channel' => 'whatsapp'])->assertOk()->json('data.contact.whatsapp_url');
         $this->assertStringStartsWith('https://wa.me/963944000111?text=', (string) $url);
+
+        // The office page's own buttons (FR-SRCH-10) are counted the same way, without a listing.
+        $slug = (string) Organization::query()->findOrFail($organization->id)->slug;
+        $clicks = fn (): int => DB::table('analytics_events')->where('event_type', 'listing.contact_clicked')->count();
+        $before = $clicks();
+        $office = $this->postJson('/api/v1/public/offices/'.$slug.'/contact', ['channel' => 'whatsapp'])->assertOk()->json('data.contact');
+        $this->assertStringStartsWith('https://wa.me/963944000111?text=', (string) $office['whatsapp_url']);
+        $this->assertStringContainsString('/offices/'.$slug, (string) $office['whatsapp_message']);
+        $this->postJson('/api/v1/public/offices/'.$slug.'/contact', ['channel' => 'call'])->assertOk()
+            ->assertJsonPath('data.contact.phone', '+963944000111')->assertJsonPath('data.contact.whatsapp_url', null);
+        $this->assertSame($before + 2, $clicks());
+        $officePageClicks = DB::table('analytics_events')->where('event_type', 'listing.contact_clicked')
+            ->where('dimensions', 'like', '%"office_page"%')->pluck('dimensions')
+            ->map(fn (mixed $json): array => (array) json_decode((string) $json, true));
+        $this->assertCount(2, $officePageClicks);
+        $this->assertNull($officePageClicks->first()['listing_id']);
+        $this->assertSame($organization->id, $officePageClicks->first()['organization_id']);
+
+        $this->postJson('/api/v1/public/offices/'.$slug.'/contact', ['channel' => 'sms'])->assertUnprocessable();
+        $this->postJson('/api/v1/public/offices/no-such-office/contact', ['channel' => 'call'])->assertNotFound();
+        Organization::query()->whereKey($organization->id)->update(['account_status' => 'suspended']);
+        $this->postJson('/api/v1/public/offices/'.$slug.'/contact', ['channel' => 'call'])->assertNotFound();
     }
 
     /** @param array<string, mixed> $overrides */

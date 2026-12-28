@@ -218,6 +218,7 @@ final class DashboardCatalog
                 'actions' => [
                     'export' => ['payments.export'],
                     'reconcile' => ['payments.reconcile'],
+                    'review_transfers' => ['payments.reconcile'],
                     'manage_settings' => ['payments.manage'],
                 ],
             ],

@@ -111,4 +111,39 @@ final class PaymentException extends RuntimeException implements BusinessRuleVio
     {
         return new self('PAYMENT_CALLBACK_INVALID', 'The gateway notification could not be verified.', 400);
     }
+
+    /** A manual transfer is confirmed by staff from the payer's receipt; no gateway can be asked. */
+    public static function reviewedManually(): self
+    {
+        return new self('PAYMENT_REVIEWED_MANUALLY', 'This payment is confirmed by reviewing the transfer receipt, not by the gateway.', 409);
+    }
+
+    /** A receipt upload or a staff review on a payment the gateway confirms by itself. */
+    public static function notManualTransfer(): self
+    {
+        return new self('PAYMENT_NOT_MANUAL_TRANSFER', 'This payment is confirmed by its gateway; no transfer receipt is reviewed.', 409);
+    }
+
+    /** The QR code and account belong to manual transfer methods only. */
+    public static function methodNotManual(string $method): self
+    {
+        return new self('PAYMENT_METHOD_NOT_MANUAL', 'This payment method is collected by its gateway and has no QR code.', 409, ['method' => $method]);
+    }
+
+    /** The receipt is uploaded while the payment waits for it or for review, never after it closed. */
+    public static function notAwaitingProof(): self
+    {
+        return new self('PAYMENT_NOT_AWAITING_PROOF', 'This payment no longer accepts a transfer receipt. Start a new payment if you still need to pay.', 409);
+    }
+
+    /** The same receipt image or transfer number already backs another payment. */
+    public static function proofAlreadyUsed(): self
+    {
+        return new self('PAYMENT_PROOF_ALREADY_USED', 'This transfer receipt is already used for another payment.', 409);
+    }
+
+    public static function notReviewable(): self
+    {
+        return new self('PAYMENT_NOT_REVIEWABLE', 'This payment cannot be approved or rejected in its current state.', 409);
+    }
 }

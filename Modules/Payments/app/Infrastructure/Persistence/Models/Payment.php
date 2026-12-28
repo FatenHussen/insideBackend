@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $amount_gateway
  * @property string $gateway_currency
  * @property string $method
+ * @property string $collection
  * @property string $status
  * @property string|null $gateway_reference
  * @property string|null $checkout_url
@@ -45,6 +46,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $reconciliation_status
  * @property CarbonImmutable|null $reconciled_at
  * @property CarbonImmutable|null $last_gateway_check_at
+ * @property string|null $proof_path
+ * @property string|null $proof_mime
+ * @property int|null $proof_size_bytes
+ * @property string|null $proof_hash
+ * @property string|null $proof_note
+ * @property CarbonImmutable|null $proof_submitted_at
+ * @property string|null $review_decision
+ * @property string|null $reviewed_by
+ * @property CarbonImmutable|null $reviewed_at
+ * @property string|null $review_note
  * @property CarbonImmutable|null $created_at
  */
 final class Payment extends Model
@@ -52,6 +63,9 @@ final class Payment extends Model
     use HasUuids;
 
     public const STATUS_PENDING = 'pending';
+
+    /** A manual transfer whose receipt the payer uploaded, waiting for staff to confirm it. */
+    public const STATUS_UNDER_REVIEW = 'under_review';
 
     public const STATUS_SUCCEEDED = 'succeeded';
 
@@ -61,7 +75,7 @@ final class Payment extends Model
 
     public const STATUS_EXPIRED = 'expired';
 
-    public const STATUSES = [self::STATUS_PENDING, self::STATUS_SUCCEEDED, self::STATUS_FAILED, self::STATUS_CANCELLED, self::STATUS_EXPIRED];
+    public const STATUSES = [self::STATUS_PENDING, self::STATUS_UNDER_REVIEW, self::STATUS_SUCCEEDED, self::STATUS_FAILED, self::STATUS_CANCELLED, self::STATUS_EXPIRED];
 
     /** Not yet compared with the gateway. */
     public const RECONCILIATION_UNMATCHED = 'unmatched';
@@ -74,11 +88,37 @@ final class Payment extends Model
 
     public const RECONCILIATION_STATUSES = [self::RECONCILIATION_UNMATCHED, self::RECONCILIATION_MATCHED, self::RECONCILIATION_MISMATCH];
 
+    /** Confirmed by the provider's callback or status query. */
+    public const COLLECTION_GATEWAY = 'gateway';
+
+    /** Paid by scanning the administration's QR code, confirmed by staff from the payer's receipt. */
+    public const COLLECTION_MANUAL_TRANSFER = 'manual_transfer';
+
+    public const REVIEW_APPROVED = 'approved';
+
+    public const REVIEW_REJECTED = 'rejected';
+
+    /** Private disk and folder of the payers' transfer receipts, served to staff only. */
+    public const PROOF_DISK = 'local';
+
+    public const PROOF_DIRECTORY = 'payments/proofs';
+
     protected $guarded = ['id'];
 
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;
+    }
+
+    public function isManualTransfer(): bool
+    {
+        return $this->collection === self::COLLECTION_MANUAL_TRANSFER;
+    }
+
+    /** Still open: waiting for the gateway, for the payer's receipt, or for staff to check it. */
+    public function isOpen(): bool
+    {
+        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_UNDER_REVIEW], true);
     }
 
     /** @return HasOne<PaymentReceipt, $this> */
@@ -111,6 +151,9 @@ final class Payment extends Model
             'fulfilled_at' => 'immutable_datetime',
             'reconciled_at' => 'immutable_datetime',
             'last_gateway_check_at' => 'immutable_datetime',
+            'proof_size_bytes' => 'integer',
+            'proof_submitted_at' => 'immutable_datetime',
+            'reviewed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

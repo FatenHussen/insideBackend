@@ -122,29 +122,59 @@ final class PublicOfficeController extends Controller
         abort_if($record === null || ! $record->isOfficeListing(), 404);
 
         $organization = Organization::query()->findOrFail($record->organization_id);
-        $numbers = is_array($organization->contact_numbers) ? array_values($organization->contact_numbers) : [];
-        $whatsappNumber = $organization->getAttribute('whatsapp_number');
-        // WhatsApp goes to the office's WhatsApp line when it has one.
-        $phone = $data['channel'] === 'whatsapp' && is_string($whatsappNumber) && $whatsappNumber !== ''
-            ? $whatsappNumber
-            : ($numbers[0] ?? null);
         $shareUrl = rtrim((string) config('inside.share_base_url'), '/').'/listings/'.$record->reference;
         // AC-2: the WhatsApp message carries the listing number and link.
-        $message = $data['channel'] === 'whatsapp' ? 'مرحبًا، أستفسر عن العقار رقم '.$record->reference.' '.$shareUrl : null;
+        $message = 'مرحبًا، أستفسر عن العقار رقم '.$record->reference.' '.$shareUrl;
+
+        return ApiResponse::success($request, ['contact' => $this->contactFor($organization, $data['channel'], $message, $record->id)]);
+    }
+
+    /**
+     * FR-SRCH-05 / FR-SRCH-10: the call and WhatsApp buttons on the office page
+     * itself. The click is counted with the same metric as a listing's buttons,
+     * without a listing, and the WhatsApp message carries the office page link.
+     */
+    public function officeContact(Request $request, string $slug): JsonResponse
+    {
+        $data = $request->validate(['channel' => ['required', Rule::in(['call', 'whatsapp'])]]);
+        $organization = $this->publicOffices()->where('slug', $slug)->first();
+        abort_if($organization === null, 404);
+
+        $shareUrl = rtrim((string) config('inside.share_base_url'), '/').'/offices/'.$organization->slug;
+        $message = 'مرحبًا، أتواصل معكم عبر Inside '.$shareUrl;
+
+        return ApiResponse::success($request, ['contact' => $this->contactFor($organization, $data['channel'], $message, null)]);
+    }
+
+    /**
+     * The number to dial or message, counted as one contact click. WhatsApp
+     * goes to the office's WhatsApp line when it has one.
+     *
+     * @return array{channel: string, phone: string|null, whatsapp_message: string|null, whatsapp_url: string|null}
+     */
+    private function contactFor(Organization $organization, string $channel, string $whatsappMessage, ?string $listingId): array
+    {
+        $numbers = is_array($organization->contact_numbers) ? array_values($organization->contact_numbers) : [];
+        $whatsappNumber = $organization->getAttribute('whatsapp_number');
+        $phone = $channel === 'whatsapp' && is_string($whatsappNumber) && $whatsappNumber !== ''
+            ? $whatsappNumber
+            : ($numbers[0] ?? null);
+        $message = $channel === 'whatsapp' ? $whatsappMessage : null;
         $digits = $phone !== null ? (string) preg_replace('/\D+/', '', $phone) : '';
 
         $this->analytics->record('listing.contact_clicked', 'contact:'.Str::uuid(), [
-            'channel' => $data['channel'],
+            'channel' => $channel,
             'organization_id' => $organization->id,
-            'listing_id' => $record->id,
-        ], $record->id);
+            'listing_id' => $listingId,
+            'source' => $listingId === null ? 'office_page' : 'listing',
+        ], $listingId ?? $organization->id);
 
-        return ApiResponse::success($request, ['contact' => [
-            'channel' => $data['channel'],
+        return [
+            'channel' => $channel,
             'phone' => $phone,
             'whatsapp_message' => $message,
             'whatsapp_url' => $message !== null && $digits !== '' ? 'https://wa.me/'.$digits.'?text='.rawurlencode($message) : null,
-        ]]);
+        ];
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Notifications\Domain\Contracts\PushGateway;
+use Modules\Notifications\Domain\NotificationActions;
 use Modules\Notifications\Infrastructure\Persistence\Models\DeviceToken;
 use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
 use Modules\Notifications\Infrastructure\Persistence\Models\NotificationDelivery;
@@ -56,11 +57,17 @@ final class DeliverPushNotification implements ShouldQueue
             }
 
             $english = User::query()->whereKey($notification->recipient_id)->value('preferred_language') === 'en';
+            $actions = array_column(NotificationActions::for($notification->type), 'key');
             $result = $gateway->send(
                 $devices->map(fn (DeviceToken $device): array => ['platform' => $device->platform, 'token' => $device->token])->values()->all(),
                 $english ? $notification->title_en : $notification->title_ar,
                 $english ? $notification->body_en : $notification->body_ar,
-                ['notification_id' => $notification->id] + array_filter($notification->data, 'is_scalar'),
+                [
+                    'notification_id' => $notification->id,
+                    'type' => $notification->type,
+                    'category' => $notification->category,
+                    'actions' => $actions === [] ? null : implode(',', $actions),
+                ] + array_filter($notification->data, 'is_scalar'),
             );
 
             $delivery->forceFill([

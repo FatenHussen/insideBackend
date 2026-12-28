@@ -159,7 +159,7 @@ final class ListingVisibility
                 $this->notifications->toCustomer($listing->owner_user_id, 'listing.availability_question', [
                     'listing_id' => $listing->id,
                     'reference' => $listing->reference,
-                    'title' => $listing->title_ar,
+                    'title' => $listing->title_ar ?? $listing->reference,
                     'check_id' => $check->id,
                 ], 'listing.availability_question:'.$check->id);
                 $result['asked']++;

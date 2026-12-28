@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
+use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyPurpose;
@@ -50,10 +51,46 @@ class BrokerageTermsTest extends TestCase
 
         $this->assertDatabaseHas('brokerage_terms_versions', ['id' => $firstId, 'status' => 'retired']);
         $this->assertDatabaseHas('brokerage_terms_versions', ['id' => $secondId, 'status' => 'published']);
+        $this->getJson('/api/v1/admin/brokerage-terms?status=retired')->assertOk()
+            ->assertJsonPath('data.items.meta.total', 1)->assertJsonPath('data.items.data.0.id', $firstId);
+        $this->getJson('/api/v1/admin/brokerage-terms')->assertJsonPath('data.items.meta.total', 2);
+        $this->getJson('/api/v1/admin/brokerage-terms?status=archived')->assertUnprocessable();
 
         // The public endpoint serves the currently published version only.
         $this->getJson('/api/v1/public/brokerage-terms/current')->assertOk()
             ->assertJsonPath('data.terms_version.id', $secondId);
+    }
+
+    /**
+     * UC-47 step 2: the effective day is written with the text. A draft may
+     * leave it empty and publishing fills it with the publication day; every
+     * change keeps the titles, the day and the body hash before and after.
+     */
+    public function test_a_version_carries_its_effective_day_and_audits_each_change(): void
+    {
+        $this->signInAdmin();
+        $this->postJson('/api/v1/admin/brokerage-terms', $this->payload(['effective_on' => now()->subDay()->toDateString()]))
+            ->assertUnprocessable()->assertJsonValidationErrors('effective_on', 'error.details');
+
+        $scheduledId = $this->postJson('/api/v1/admin/brokerage-terms', $this->payload(['effective_on' => now()->addDays(10)->toDateString()]))
+            ->assertCreated()->assertJsonPath('data.terms_version.effective_on', now()->addDays(10)->toDateString())->json('data.terms_version.id');
+        $this->patchJson('/api/v1/admin/brokerage-terms/'.$scheduledId, ['effective_on' => now()->addDays(20)->toDateString(), 'title_en' => 'Brokerage terms 2027'])->assertOk();
+        $updated = AuditLog::query()->where('event_type', 'brokerage_terms.updated')->where('target_id', $scheduledId)->firstOrFail();
+        $this->assertSame(now()->addDays(10)->toDateString(), $updated->before_values['effective_on']);
+        $this->assertSame(['title_en' => 'Brokerage terms 2027', 'effective_on' => now()->addDays(20)->toDateString()],
+            array_intersect_key($updated->after_values, ['title_en' => true, 'effective_on' => true]));
+        $this->postJson('/api/v1/admin/brokerage-terms/'.$scheduledId.'/publish')->assertOk()
+            ->assertJsonPath('data.terms_version.effective_on', now()->addDays(20)->toDateString());
+
+        $immediateId = $this->postJson('/api/v1/admin/brokerage-terms', $this->payload())->assertCreated()
+            ->assertJsonPath('data.terms_version.effective_on', null)->json('data.terms_version.id');
+        $this->postJson('/api/v1/admin/brokerage-terms/'.$immediateId.'/publish')->assertOk()
+            ->assertJsonPath('data.terms_version.effective_on', now()->toDateString());
+        $published = AuditLog::query()->where('event_type', 'brokerage_terms.published')->where('target_id', $immediateId)->firstOrFail();
+        $this->assertSame($scheduledId, $published->metadata['retired_version_id']);
+        $this->assertSame(['status' => 'draft', 'published_at' => null], $published->before_values);
+        $this->assertSame('published', $published->after_values['status']);
+        $this->getJson('/api/v1/public/brokerage-terms/current')->assertOk()->assertJsonPath('data.terms_version.effective_on', now()->toDateString());
     }
 
     public function test_published_version_is_immutable_and_republishing_is_rejected(): void

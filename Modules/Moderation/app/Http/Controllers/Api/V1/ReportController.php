@@ -97,7 +97,10 @@ final class ReportController extends Controller
                 'resolved_by' => $staff->id, 'resolved_at' => now(), 'updated_at' => now(),
             ]);
         });
-        $this->audit->record('listing.reports_resolved', $staff, 'listing', $report->listing_id, ['action' => $data['action'], 'reports' => $resolved]);
+        $this->audit->record('listing.reports_resolved', $staff, 'listing', $report->listing_id, ['action' => $data['action'], 'reports' => $resolved, 'report_id' => $report->id],
+            ['reports_status' => ListingReport::STATUS_OPEN],
+            ['reports_status' => ListingReport::STATUS_RESOLVED, 'resolution' => $data['action'], 'resolution_note' => $data['note'],
+                'listing_hidden_for_moderation' => $data['action'] === ListingReport::RESOLUTION_LISTING_HIDDEN]);
 
         return ApiResponse::success($request, ['resolved_reports' => $resolved, 'action' => $data['action']]);
     }
@@ -136,7 +139,9 @@ final class ReportController extends Controller
 
             return $locked;
         });
-        $this->audit->record('listing.duplicate_decided', $staff, 'listing', $decided->listing_id, ['candidate_id' => $decided->id, 'decision' => $decided->status]);
+        $this->audit->record('listing.duplicate_decided', $staff, 'listing', $decided->listing_id, ['candidate_id' => $decided->id, 'decision' => $decided->status, 'similar_listing_id' => $decided->similar_listing_id],
+            ['candidate_status' => DuplicateCandidate::STATUS_OPEN],
+            ['candidate_status' => $decided->status, 'listing_hidden_for_moderation' => $decided->status === DuplicateCandidate::STATUS_CONFIRMED]);
 
         return ApiResponse::success($request, ['candidate' => ['id' => $decided->id, 'status' => $decided->status]]);
     }

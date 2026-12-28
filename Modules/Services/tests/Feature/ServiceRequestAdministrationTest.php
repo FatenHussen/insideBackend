@@ -105,6 +105,8 @@ class ServiceRequestAdministrationTest extends TestCase
         $this->signIn($support);
         $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'contacted'])->assertOk();
         $this->signIn($admin);
+        $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'scheduled', 'scheduled_at' => now()->subHour()->toISOString()])
+            ->assertUnprocessable()->assertJsonValidationErrors('scheduled_at', 'error.details');
         $this->postJson('/api/v1/admin/service-requests/'.$id.'/status', ['status' => 'scheduled', 'scheduled_at' => now()->addDays(2)->toISOString()])->assertOk();
     }
 

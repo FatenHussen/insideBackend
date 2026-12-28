@@ -53,16 +53,16 @@ class ListingsServiceProvider extends ServiceProvider
             'listing.rejected' => [
                 'category' => 'operational', 'screen' => 'my_listing',
                 'title_ar' => 'لم يُقبل إعلانك', 'title_en' => 'Your listing was not approved',
-                'body_ar' => 'الإعلان :reference: :reason. يمكنك تعديله وإعادة إرساله.', 'body_en' => 'Listing :reference: :reason. You can edit and resubmit it.',
+                'body_ar' => 'الإعلان :reference: :reason_ar. يمكنك تعديله وإعادة إرساله.', 'body_en' => 'Listing :reference: :reason_en. You can edit and resubmit it.',
             ],
             'listing.changes_requested' => [
                 'category' => 'operational', 'screen' => 'my_listing',
-                'title_ar' => 'مطلوب تعديل على إعلانك', 'title_en' => 'Changes requested on your listing',
-                'body_ar' => 'الإعلان :reference: :reason.', 'body_en' => 'Listing :reference: :reason.',
+                'title_ar' => 'إعلانك يحتاج تعديلاً', 'title_en' => 'Your listing needs changes',
+                'body_ar' => ':reason_ar', 'body_en' => ':reason_en',
             ],
             'listing.availability_question' => [
                 'category' => 'operational', 'screen' => 'listing_availability',
-                'title_ar' => 'هل ما زال العقار متاحًا؟', 'title_en' => 'Is the property still available?',
+                'title_ar' => 'هل ما زال «:title» متاحًا؟', 'title_en' => 'Is “:title” still available?',
                 'body_ar' => 'أكّد إتاحة الإعلان :reference أو علّمه «بيع» أو «أُجّر».', 'body_en' => 'Confirm listing :reference is available, or mark it sold or rented.',
             ],
         ];

@@ -12,6 +12,7 @@ use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageTermsVersion;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeDefinition;
 use Modules\Catalog\Infrastructure\Persistence\Models\AttributeOption;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Domain\Events\ListingArchived;
 use Modules\Listings\Domain\Events\ListingRevisionSubmitted;
@@ -334,7 +335,7 @@ final class ListingPublishing
      * FR-LST-07: sold or rented at any time moves the listing to the archive,
      * out of search and matching, while it stays visible to its publisher.
      */
-    public function archive(Listing $listing, User $user, string $reason): Listing
+    public function archive(Listing $listing, User|StaffUser $user, string $reason): Listing
     {
         $archived = DB::transaction(function () use ($listing, $reason): Listing {
             $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
@@ -367,9 +368,10 @@ final class ListingPublishing
      * an office listing hidden for not answering; "sold"/"rented" archive it.
      * A publisher may also confirm availability before being asked ("is it
      * still available?" on a published card): with no open question the
-     * confirmation restarts the count all the same.
+     * confirmation restarts the count all the same. The team answers for an
+     * owner it reached by phone (contact task outcome).
      */
-    public function respondToAvailability(Listing $listing, User $user, string $response): Listing
+    public function respondToAvailability(Listing $listing, User|StaffUser $user, string $response): Listing
     {
         if (in_array($response, [Listing::ARCHIVE_SOLD, Listing::ARCHIVE_RENTED], true)) {
             return $this->archive($listing, $user, $response);
