@@ -14,9 +14,10 @@ return new class extends Migration
     public function up(): void
     {
         $now = now();
+        /** The screen order: the list is read oldest first. */
         $rows = [
-            ['owner_identity', 'هوية صاحب الحساب أو المفوّض', 'Account owner or authorised representative ID'],
-            ['commercial_registration', 'وثيقة تثبت النشاط (رخصة أو عقد)', 'Proof of activity (licence or contract)'],
+            ['owner_identity', 'هوية صاحب الحساب أو المفوّض', 'Account owner or authorised representative ID', $now->copy()],
+            ['commercial_registration', 'وثيقة تثبت النشاط (رخصة أو عقد)', 'Proof of activity (licence or contract)', $now->copy()->addSecond()],
         ];
 
         DB::table('organization_document_requirements')->insertOrIgnore(array_map(fn (array $row): array => [
@@ -27,8 +28,8 @@ return new class extends Migration
             'name_en' => $row[2],
             'is_required' => true,
             'is_active' => true,
-            'created_at' => $now,
-            'updated_at' => $now,
+            'created_at' => $row[3],
+            'updated_at' => $row[3],
         ], $rows));
     }
 

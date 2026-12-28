@@ -85,7 +85,7 @@ class StaffOrganizationAdministrationTest extends TestCase
             ->assertJsonPath('data.verification.status', 'pending')
             ->assertJsonPath('data.verification.decision', null)
             ->assertJsonPath('data.organization.id', $organizationId)
-            ->assertJsonCount(1, 'data.documents');
+            ->assertJsonCount(2, 'data.documents');
     }
 
     public function test_staff_see_the_logo_of_an_office_awaiting_verification_that_the_public_cannot(): void
