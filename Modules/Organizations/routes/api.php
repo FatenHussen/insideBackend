@@ -17,6 +17,7 @@ Route::prefix('mobile/organizations')->name('mobile.organizations.')->middleware
     Route::patch('{organization}', [OrganizationController::class, 'update'])->whereUuid('organization')->name('update');
     Route::get('{organization}/logo', [OrganizationController::class, 'ownerLogo'])->whereUuid('organization')->name('logo');
     Route::get('{organization}/cover', [OrganizationController::class, 'ownerCover'])->whereUuid('organization')->name('cover');
+    Route::get('{organization}/documents', [OrganizationController::class, 'documents'])->whereUuid('organization')->name('documents.index');
     Route::post('{organization}/documents', [OrganizationController::class, 'uploadDocument'])->whereUuid('organization')->name('documents.store');
     Route::post('{organization}/submit-verification', [OrganizationController::class, 'submit'])->whereUuid('organization')->name('verification.submit');
     Route::get('{organization}/verification', [OrganizationController::class, 'verification'])->whereUuid('organization')->name('verification.show');

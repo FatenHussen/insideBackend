@@ -5,6 +5,7 @@ namespace Modules\Organizations\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Contracts\NotificationDispatcher;
 use App\Shared\Http\ApiResponse;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,9 +19,12 @@ use Modules\Identity\Application\Services\PhoneNormalizer;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Domain\Exceptions\OrganizationException;
+use Modules\Organizations\Http\Resources\OrganizationDocumentResource;
 use Modules\Organizations\Http\Resources\OrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
+use Modules\Organizations\Infrastructure\Persistence\Models\DocumentRequirement;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
 use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -40,11 +44,13 @@ final class OrganizationController extends Controller
     {
         $user = $this->customer($request);
         $data = $this->profileData($request, true);
+        $type = $data['type'] ?? OrganizationCapability::TYPE_OFFICE;
+        unset($data['type']);
         /** Onboarding may leave the contact numbers out; the owner's verified phone is used until they are set. */
         $data['contact_numbers'] ??= [$user->phone];
         $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null);
         try {
-            $organization = DB::transaction(function () use ($user, $data): Organization {
+            $organization = DB::transaction(function () use ($user, $data, $type): Organization {
                 if (Organization::where('owner_user_id', $user->id)->exists()) {
                     throw OrganizationException::alreadyRegistered();
                 }
@@ -54,8 +60,9 @@ final class OrganizationController extends Controller
                     'verification_status' => 'draft', 'account_status' => 'active',
                 ]);
                 $organization->save();
-                DB::table('organization_capabilities')->insert(['id' => (string) Str::uuid(), 'organization_id' => $organization->id, 'type' => 'real_estate_office', 'status' => 'inactive', 'created_at' => now(), 'updated_at' => now()]);
-                $this->audit->record('organization.registered', $user, 'organization', (string) $organization->id);
+                DB::table('organization_capabilities')->insert(['id' => (string) Str::uuid(), 'organization_id' => $organization->id, 'type' => $type, 'status' => OrganizationCapability::STATUS_INACTIVE, 'created_at' => now(), 'updated_at' => now()]);
+                $this->recordAccountType($user, $type);
+                $this->audit->record('organization.registered', $user, 'organization', (string) $organization->id, ['type' => $type]);
 
                 return $organization;
             });
@@ -111,17 +118,19 @@ final class OrganizationController extends Controller
         if ($organization->account_status !== 'active') {
             throw OrganizationException::suspended();
         }
+        $this->assertOfficeReview($organization);
         if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
             throw OrganizationException::notEditable($organization->verification_status);
         }
         $data = $request->validate(['document_type' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'], 'document' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:8192']]);
+        $requirement = $this->officeRequirements()->firstWhere('code', $data['document_type']) ?? throw OrganizationException::documentTypeUnknown();
         $file = $request->file('document');
         $path = $file->store('organization-documents/'.$organization->id, 'local');
         try {
-            $document = DB::transaction(function () use ($user, $organization, $data, $file, $path): OrganizationDocument {
+            $document = DB::transaction(function () use ($user, $organization, $data, $requirement, $file, $path): OrganizationDocument {
                 $current = OrganizationDocument::where('organization_id', $organization->id)->where('document_type', $data['document_type'])->whereNull('replaced_at')->lockForUpdate()->first();
                 $version = $current === null ? 1 : $current->version + 1;
-                $document = OrganizationDocument::create(['organization_id' => $organization->id, 'document_type' => $data['document_type'], 'disk' => 'local', 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType() ?? 'application/octet-stream', 'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()), 'version' => $version, 'replaces_document_id' => $current === null ? null : $current->id]);
+                $document = OrganizationDocument::create(['organization_id' => $organization->id, 'requirement_id' => $requirement->id, 'document_type' => $data['document_type'], 'disk' => 'local', 'path' => $path, 'original_name' => $file->getClientOriginalName(), 'mime_type' => $file->getMimeType() ?? 'application/octet-stream', 'size_bytes' => $file->getSize(), 'sha256' => hash_file('sha256', $file->getRealPath()), 'version' => $version, 'replaces_document_id' => $current === null ? null : $current->id]);
                 $current?->forceFill(['replaced_at' => now()])->save();
                 $this->audit->record($current ? 'organization.document_replaced' : 'organization.document_uploaded', $user, 'organization_document', (string) $document->id, ['document_type' => $data['document_type'], 'version' => $version]);
 
@@ -144,15 +153,16 @@ final class OrganizationController extends Controller
             if ($locked->account_status !== 'active') {
                 throw OrganizationException::suspended();
             }
+            $this->assertOfficeReview($locked);
             if (! in_array($locked->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
                 throw OrganizationException::notEditable($locked->verification_status);
             }
-            if ($locked->commercial_registration_hash === null) {
-                throw OrganizationException::registrationNumberRequired();
-            }
             $documents = OrganizationDocument::where('organization_id', $locked->id)->whereNull('replaced_at')->get();
-            if ($documents->where('document_type', 'commercial_registration')->isEmpty()) {
-                throw ValidationException::withMessages(['documents' => 'A current commercial registration or license document is required.']);
+            $missing = $this->officeRequirements()->where('is_required', true)
+                ->reject(fn (DocumentRequirement $requirement): bool => $documents->contains('document_type', $requirement->code))
+                ->pluck('code')->values()->all();
+            if ($missing !== []) {
+                throw OrganizationException::documentsMissing($missing);
             }
             $version = ((int) VerificationRequest::where('organization_id', $locked->id)->max('submission_version')) + 1;
             $documentVersions = [];
@@ -176,6 +186,31 @@ final class OrganizationController extends Controller
         $latest = VerificationRequest::where('organization_id', $organization->id)->latest('submission_version')->first();
 
         return ApiResponse::success($request, ['verification' => $latest === null ? null : $this->ownerVerification($request, $latest)]);
+    }
+
+    /**
+     * The owner's documents screen: what the office must upload, and the
+     * current file for each, in any verification or account state.
+     */
+    public function documents(Request $request, Organization $organization): JsonResponse
+    {
+        abort_unless($organization->owner_user_id === $this->customer($request)->id, 404);
+
+        $documents = OrganizationDocument::query()->where('organization_id', $organization->id)->whereNull('replaced_at')
+            ->orderBy('document_type')->get();
+        $requirements = in_array(OrganizationCapability::TYPE_OFFICE, $this->capabilityTypes($organization), true)
+            ? $this->officeRequirements()
+            : collect();
+
+        return ApiResponse::success($request, [
+            'requirements' => $requirements->map(fn (DocumentRequirement $requirement): array => [
+                'code' => $requirement->code,
+                'name' => ['ar' => $requirement->name_ar, 'en' => $requirement->name_en],
+                'is_required' => $requirement->is_required,
+                'document_id' => $documents->firstWhere('document_type', $requirement->code)?->id,
+            ])->values()->all(),
+            'documents' => OrganizationDocumentResource::collection($documents)->resolve($request),
+        ]);
     }
 
     public function publicShow(Request $request, Organization $organization): JsonResponse
@@ -220,10 +255,45 @@ final class OrganizationController extends Controller
     {
         $staff = $request->user('staff');
         abort_unless($staff instanceof StaffUser, 401);
-        $data = $request->validate(['decision' => ['required', Rule::in(['approved', 'rejected', 'changes_requested'])], 'reason' => [Rule::requiredIf($request->input('decision') !== 'approved'), 'nullable', 'string', 'min:3', 'max:2000']]);
+        $subject = Organization::query()->findOrFail($verification->organization_id);
+        $approving = $request->input('decision') === 'approved';
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['approved', 'rejected', 'changes_requested'])],
+            'reason' => [Rule::requiredIf(! $approving), 'nullable', 'string', 'min:3', 'max:2000'],
+            /** The office does not type it: the reviewer records it from the evidence when approving. */
+            'commercial_registration_number' => [Rule::requiredIf($approving && $subject->commercial_registration_hash === null), 'nullable', 'string', 'min:2', 'max:200'],
+        ]);
         $permission = $data['decision'] === 'approved' ? 'organizations.approve' : 'organizations.reject';
         abort_unless($staff->can($permission), 403);
-        $result = DB::transaction(function () use ($staff, $verification, $data): VerificationRequest {
+        $registration = null;
+        if ($data['decision'] === 'approved' && isset($data['commercial_registration_number'])) {
+            $registration = ['commercial_registration_number' => trim($data['commercial_registration_number']), 'commercial_registration_hash' => hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']))];
+            $this->assertRegistrationAvailable($registration['commercial_registration_hash'], $subject->id);
+        }
+        try {
+            $result = $this->decideVerification($staff, $verification, $data['decision'], $data['reason'] ?? null, $registration);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
+        }
+
+        $this->notifyOwnerOfDecision($result, $data['decision'], $data['reason'] ?? null);
+
+        $decision = DB::table('organization_verification_decisions')->where('verification_request_id', $result->id)->first();
+
+        // The same shape as the staff verification view (DASHBOARD_API §11).
+        return ApiResponse::success($request, ['verification' => [
+            ...(new VerificationRequestResource($result))->resolve($request),
+            ...VerificationRequestResource::reviewState($result, $staff),
+            'decision' => VerificationRequestResource::decision($decision),
+        ]]);
+    }
+
+    /**
+     * @param  array{commercial_registration_number: string, commercial_registration_hash: string}|null  $registration
+     */
+    private function decideVerification(StaffUser $staff, VerificationRequest $verification, string $decision, ?string $reason, ?array $registration): VerificationRequest
+    {
+        return DB::transaction(function () use ($staff, $verification, $decision, $reason, $registration): VerificationRequest {
             $locked = VerificationRequest::whereKey($verification->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== VerificationRequest::STATUS_PENDING) {
                 throw OrganizationException::verificationAlreadyDecided();
@@ -236,30 +306,59 @@ final class OrganizationController extends Controller
             if ($organization->profile_version !== $locked->profile_version) {
                 throw OrganizationException::verificationProfileChanged();
             }
-            $locked->forceFill(['status' => $data['decision'], 'locked_by' => $staff->id, 'locked_at' => now(), 'decided_at' => now()])->save();
-            DB::table('organization_verification_decisions')->insert(['id' => (string) Str::uuid(), 'verification_request_id' => $locked->id, 'reviewer_id' => $staff->id, 'decision' => $data['decision'], 'reason' => $data['reason'] ?? null, 'submission_version' => $locked->submission_version, 'created_at' => now(), 'updated_at' => now()]);
-            $status = $data['decision'] === 'approved' ? 'verified' : $data['decision'];
+            $locked->forceFill(['status' => $decision, 'locked_by' => $staff->id, 'locked_at' => now(), 'decided_at' => now()])->save();
+            DB::table('organization_verification_decisions')->insert(['id' => (string) Str::uuid(), 'verification_request_id' => $locked->id, 'reviewer_id' => $staff->id, 'decision' => $decision, 'reason' => $reason, 'submission_version' => $locked->submission_version, 'created_at' => now(), 'updated_at' => now()]);
+            $status = $decision === 'approved' ? 'verified' : $decision;
             $organizationStatusBefore = $organization->verification_status;
-            $organization->forceFill(['verification_status' => $status, 'verified_at' => $status === 'verified' ? now() : null])->save();
+            $organization->forceFill(['verification_status' => $status, 'verified_at' => $status === 'verified' ? now() : null] + ($registration ?? []))->save();
             DB::table('organization_capabilities')->where('organization_id', $organization->id)->where('type', 'real_estate_office')->update(['status' => $status === 'verified' ? 'active' : 'inactive', 'updated_at' => now()]);
             $this->audit->record('organization.verification_decided', $staff, 'organization_verification_request', $locked->id,
-                ['decision' => $data['decision'], 'reason' => $data['reason'] ?? null, 'submission_version' => $locked->submission_version, 'organization_id' => $organization->id],
+                ['decision' => $decision, 'reason' => $reason, 'submission_version' => $locked->submission_version, 'organization_id' => $organization->id, 'commercial_registration_recorded' => $registration !== null],
                 ['status' => 'pending', 'organization_verification_status' => $organizationStatusBefore],
                 ['status' => $locked->status, 'organization_verification_status' => $status]);
 
             return $locked;
         }, 3);
+    }
 
-        $this->notifyOwnerOfDecision($result, $data['decision'], $data['reason'] ?? null);
+    /**
+     * Office verification applies to organizations registered as offices.
+     * A developer or investment company goes through capability review.
+     */
+    private function assertOfficeReview(Organization $organization): void
+    {
+        $types = $this->capabilityTypes($organization);
+        if (! in_array(OrganizationCapability::TYPE_OFFICE, $types, true)) {
+            throw OrganizationException::notAnOffice($types, (bool) config('inside.features.investments', false));
+        }
+    }
 
-        $decision = DB::table('organization_verification_decisions')->where('verification_request_id', $result->id)->first();
+    /** @return list<string> */
+    private function capabilityTypes(Organization $organization): array
+    {
+        return array_values(OrganizationCapability::query()->where('organization_id', $organization->id)->orderBy('type')->pluck('type')->all());
+    }
 
-        // The same shape as the staff verification view (DASHBOARD_API §11).
-        return ApiResponse::success($request, ['verification' => [
-            ...(new VerificationRequestResource($result))->resolve($request),
-            ...VerificationRequestResource::reviewState($result, $staff),
-            'decision' => VerificationRequestResource::decision($decision),
-        ]]);
+    /**
+     * The office document list, in the order it was set up.
+     *
+     * @return Collection<int, DocumentRequirement>
+     */
+    private function officeRequirements(): Collection
+    {
+        return DocumentRequirement::query()->where('organization_type', OrganizationCapability::TYPE_OFFICE)->where('is_active', true)
+            ->orderBy('created_at')->orderBy('code')->get();
+    }
+
+    /**
+     * The customer profile keeps the account types the person chose; the
+     * organization they register adds its own to the list.
+     */
+    private function recordAccountType(User $user, string $capabilityType): void
+    {
+        $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+        $types = array_values(array_unique([...$locked->requested_account_types, OrganizationCapability::ACCOUNT_TYPES[$capabilityType]]));
+        $locked->forceFill(['requested_account_types' => $types])->save();
     }
 
     /**
@@ -310,6 +409,8 @@ final class OrganizationController extends Controller
             'whatsapp_number' => ['sometimes', 'nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:5000'], 'logo' => $image, 'cover' => $image,
             'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
+            /** Chosen once, at registration (office, developer or investment company). */
+            'type' => $creating ? ['sometimes', 'string', Rule::in(OrganizationCapability::TYPES)] : ['prohibited'],
         ]);
         if (isset($data['contact_numbers'])) {
             $data['contact_numbers'] = array_map(fn (string $phone): string => $this->phoneNormalizer->normalize($phone), $data['contact_numbers']);

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 final class OrganizationResource extends JsonResource
 {
@@ -50,6 +51,11 @@ final class OrganizationResource extends JsonResource
         if ($this->ownerView) {
             /** The number itself is never returned; the owner only learns whether verification can be requested. */
             $organization['has_commercial_registration_number'] = $this->resource->commercial_registration_hash !== null;
+            /** What the organization registered as, so the app resumes the right flow. */
+            $organization['capabilities'] = OrganizationCapability::query()->where('organization_id', $this->resource->id)->orderBy('type')
+                ->get(['type', 'status'])
+                ->map(fn (OrganizationCapability $capability): array => ['type' => $capability->type, 'status' => $capability->status])
+                ->values()->all();
         }
 
         return $organization;

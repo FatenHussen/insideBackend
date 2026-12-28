@@ -56,6 +56,7 @@ final class CapabilityVerification
                     'type' => $type,
                     'status' => OrganizationCapability::STATUS_INACTIVE,
                 ]);
+                $this->recordAccountType($owner, $type);
                 $this->audit->record('organization.capability_requested', $owner, 'organization', $organization->id, ['capability_type' => $type]);
 
                 return $capability;
@@ -63,6 +64,14 @@ final class CapabilityVerification
         } catch (UniqueConstraintViolationException) {
             return $this->capability($organization->id, $type) ?? throw CapabilityException::notRequested();
         }
+    }
+
+    /** The owner's profile lists the account type the capability stands for. */
+    private function recordAccountType(User $owner, string $type): void
+    {
+        $locked = User::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
+        $types = array_values(array_unique([...$locked->requested_account_types, OrganizationCapability::ACCOUNT_TYPES[$type]]));
+        $locked->forceFill(['requested_account_types' => $types])->save();
     }
 
     /** Stores a new version of one required document for the capability. */

@@ -16,6 +16,7 @@ use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Organizations\Domain\Exceptions\OrganizationException;
+use Modules\Organizations\Http\Resources\OrganizationDocumentResource;
 use Modules\Organizations\Http\Resources\StaffOrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
@@ -262,16 +263,7 @@ final class StaffOrganizationController extends Controller
      */
     private function documents(Collection $documents): array
     {
-        return $documents->map(fn (OrganizationDocument $document): array => [
-            'id' => $document->id,
-            'document_type' => $document->document_type,
-            'original_name' => $document->original_name,
-            'mime_type' => $document->getAttribute('mime_type'),
-            'size_bytes' => $document->getAttribute('size_bytes'),
-            'version' => $document->version,
-            'is_current' => $document->getAttribute('replaced_at') === null,
-            'uploaded_at' => $document->getAttribute('created_at')?->toISOString(),
-        ])->values()->all();
+        return $documents->map(fn (OrganizationDocument $document): array => (new OrganizationDocumentResource($document))->resolve())->values()->all();
     }
 
     /**
