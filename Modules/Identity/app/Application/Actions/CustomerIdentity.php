@@ -39,16 +39,33 @@ final class CustomerIdentity
 
     /**
      * Register is only for a new phone; login is only for a phone that already
-     * has an account. Used before an SMS is sent so the two flows stay separate.
+     * has an account. A suspended or deleting account is refused here, before
+     * an SMS is sent. `$intent` null is the legacy unified OTP path.
      */
-    public function assertPhoneIntent(string $phone, string $intent): void
+    public function assertPhoneIntent(string $phone, ?string $intent): void
     {
-        $exists = User::query()->where('phone', $phone)->exists();
-        if ($intent === 'register' && $exists) {
+        $user = User::query()->where('phone', $phone)->first();
+        if ($user instanceof User && $user->status !== 'active') {
+            throw $user->status === 'deletion_pending'
+                ? CustomerAuthException::accountDeletionPending()
+                : CustomerAuthException::accountSuspended($user->suspension_user_message, $user->suspended_at);
+        }
+        if ($intent === 'register' && $user instanceof User) {
             throw CustomerAuthException::phoneAlreadyRegistered();
         }
-        if ($intent === 'login' && ! $exists) {
+        if ($intent === 'login' && $user === null) {
             throw CustomerAuthException::phoneNotRegistered();
+        }
+    }
+
+    /** @throws CustomerAuthException */
+    public function assertAccountCanAuthenticate(User $user): void
+    {
+        if ($user->status === 'deletion_pending') {
+            throw CustomerAuthException::accountDeletionPending();
+        }
+        if ($user->status !== 'active') {
+            throw CustomerAuthException::accountSuspended($user->suspension_user_message, $user->suspended_at);
         }
     }
 
@@ -114,7 +131,7 @@ final class CustomerIdentity
             }
             $this->audit->record('customer.account_created', $user, 'customer', $user->id);
         }
-        abort_unless($user->status === 'active', 403);
+        $this->assertAccountCanAuthenticate($user);
         $device = DB::table('user_devices')->where('user_id', $user->id)->where('device_identifier', $input['device_id'])->lockForUpdate()->first();
         $storedDeviceId = $device === null ? (string) Str::uuid() : (string) $device->id;
         $deviceCreatedAt = $device === null ? now() : $device->created_at;

@@ -5,6 +5,7 @@ use Modules\Identity\Http\Controllers\Api\V1\CustomerAuthController;
 
 Route::controller(CustomerAuthController::class)->group(function (): void {
     Route::get('public/legal-documents', 'legalDocuments')->name('public.legal-documents');
+    Route::get('public/support', 'support')->name('public.support');
     Route::prefix('mobile')->name('mobile.')->group(function (): void {
         Route::middleware('throttle:customer-auth')->group(function (): void {
             Route::post('auth/otp/request', 'requestOtp')->name('auth.otp.request');

@@ -89,4 +89,27 @@ final class CustomerAuthException extends RuntimeException implements BusinessRu
     {
         return new self('PHONE_NOT_REGISTERED', 'This phone number is not registered. Register first.', 404);
     }
+
+    /**
+     * A suspended account is refused before an SMS is sent. The app opens
+     * the suspended screen with the date and the message staff wrote for
+     * the customer; internal notes never travel here.
+     */
+    public static function accountSuspended(?string $userMessage, mixed $suspendedAt): self
+    {
+        $at = $suspendedAt instanceof \DateTimeInterface
+            ? \Carbon\CarbonImmutable::parse($suspendedAt)->toISOString()
+            : (is_string($suspendedAt) && $suspendedAt !== '' ? \Carbon\CarbonImmutable::parse($suspendedAt)->toISOString() : null);
+
+        return new self('ACCOUNT_SUSPENDED', 'This account is suspended.', 403, [
+            'suspended_at' => $at,
+            'user_message' => $userMessage,
+        ]);
+    }
+
+    /** Deletion is irreversible; the phone stays reserved until it is released. */
+    public static function accountDeletionPending(): self
+    {
+        return new self('ACCOUNT_DELETION_PENDING', 'This account is being deleted.', 403);
+    }
 }
