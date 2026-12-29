@@ -51,6 +51,17 @@ class SocialPublicationTest extends TestCase
             ->assertJsonPath('data.quota.remaining', 0)->assertJsonPath('data.items.0.status', 'new');
         $this->postJson('/api/v1/mobile/social-publications', ['listing_ids' => [$ids[2]]])->assertConflict();
 
+        // The package card counts the same requests (Figma 1:14471), and each row names its listing.
+        $this->getJson('/api/v1/mobile/subscriptions/me')->assertOk()
+            ->assertJsonPath('data.subscription.counters.social_publication_quota.used', 2)
+            ->assertJsonPath('data.subscription.counters.social_publication_quota.remaining', 0);
+        $rows = $this->getJson('/api/v1/mobile/social-publications')->assertOk()->json('data.items');
+        $this->assertEqualsCanonicalizing(
+            Listing::query()->whereIn('id', [$ids[0], $ids[1]])->pluck('reference')->all(),
+            array_column(array_column($rows, 'listing'), 'reference'),
+        );
+        $this->assertNotNull($rows[0]['listing']['title_ar']);
+
         // AC-1: next month opens a full allowance; nothing carries over.
         $this->travel(32)->days();
         $this->getJson('/api/v1/mobile/social-publications')->assertJsonPath('data.quota.remaining', 2)->assertJsonPath('data.quota.used', 0);

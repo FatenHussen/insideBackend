@@ -14,6 +14,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SocialPublicationService;
+use Modules\Subscriptions\Domain\Contracts\OfficeListingDirectory;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SocialPublicationRequest;
 
 /**
@@ -22,7 +23,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SocialPublicationReq
  */
 final class SocialPublicationController extends Controller
 {
-    public function __construct(private SocialPublicationService $publications, private AuditRecorder $audit) {}
+    public function __construct(private SocialPublicationService $publications, private AuditRecorder $audit, private OfficeListingDirectory $listings) {}
 
     /** UC-27 step 1: this month's remaining quota and the office's requests. */
     public function mine(Request $request): JsonResponse
@@ -33,7 +34,7 @@ final class SocialPublicationController extends Controller
 
         return ApiResponse::success($request, [
             'quota' => $this->publications->quotaFor($organization),
-            'items' => $items->map(fn (SocialPublicationRequest $item): array => $this->payload($item))->values()->all(),
+            'items' => $this->present($items->all()),
         ]);
     }
 
@@ -52,7 +53,7 @@ final class SocialPublicationController extends Controller
 
         return ApiResponse::success($request, [
             'quota' => $this->publications->quotaFor($organization),
-            'items' => array_map(fn (SocialPublicationRequest $item): array => $this->payload($item), $created),
+            'items' => $this->present($created),
         ], 201);
     }
 
@@ -62,7 +63,7 @@ final class SocialPublicationController extends Controller
         $record = SocialPublicationRequest::query()->where('organization_id', $organization->id)->find($publication);
         abort_if($record === null, 404);
 
-        return ApiResponse::success($request, ['item' => $this->payload($this->publications->cancel($record))]);
+        return ApiResponse::success($request, ['item' => $this->present([$this->publications->cancel($record)])[0]]);
     }
 
     /** FR-ADM-13 AC-1: search by office, date and status. */
@@ -82,7 +83,7 @@ final class SocialPublicationController extends Controller
             ->orderBy('created_at')->orderBy('id')->paginate(PageSize::from($request, 25));
 
         return ApiResponse::success($request, [
-            'items' => $page->getCollection()->map(fn (SocialPublicationRequest $item): array => $this->staffPayload($item))->values()->all(),
+            'items' => $this->present($page->getCollection()->all(), staff: true),
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
     }
@@ -94,7 +95,7 @@ final class SocialPublicationController extends Controller
         $updated = $this->publications->schedule($publication, $staff->id, CarbonImmutable::parse($data['scheduled_for']), $data['note'] ?? null);
         $this->audit->record('social_publication.scheduled', $staff, 'social_publication_request', $updated->id, ['scheduled_for' => $updated->scheduled_for?->toISOString()]);
 
-        return ApiResponse::success($request, ['item' => $this->staffPayload($updated)]);
+        return ApiResponse::success($request, ['item' => $this->present([$updated], staff: true)[0]]);
     }
 
     public function publish(Request $request, SocialPublicationRequest $publication): JsonResponse
@@ -104,16 +105,36 @@ final class SocialPublicationController extends Controller
         $updated = $this->publications->publish($publication, $staff->id, $data['post_url']);
         $this->audit->record('social_publication.published', $staff, 'social_publication_request', $updated->id, ['post_url' => $updated->post_url]);
 
-        return ApiResponse::success($request, ['item' => $this->staffPayload($updated)]);
+        return ApiResponse::success($request, ['item' => $this->present([$updated], staff: true)[0]]);
     }
 
-    /** @return array<string, mixed> */
-    private function payload(SocialPublicationRequest $item): array
+    /**
+     * The rows with the listing each one is for (Figma 1:14471 names it), read
+     * in one query.
+     *
+     * @param  array<int, SocialPublicationRequest>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function present(array $items, bool $staff = false): array
+    {
+        $listings = $this->listings->summaries(array_values(array_unique(array_map(fn (SocialPublicationRequest $item): string => $item->listing_id, $items))));
+
+        return array_values(array_map(fn (SocialPublicationRequest $item): array => $staff
+            ? $this->staffPayload($item, $listings[$item->listing_id] ?? null)
+            : $this->payload($item, $listings[$item->listing_id] ?? null), $items));
+    }
+
+    /**
+     * @param  array{id: string, reference: string|null, title_ar: string|null, title_en: string|null}|null  $listing
+     * @return array<string, mixed>
+     */
+    private function payload(SocialPublicationRequest $item, ?array $listing): array
     {
         return [
             'id' => $item->id,
             'reference' => $item->reference,
             'listing_id' => $item->listing_id,
+            'listing' => $listing,
             'status' => $item->status,
             'period_start' => $item->period_start->toISOString(),
             'scheduled_for' => $item->scheduled_for?->toISOString(),
@@ -127,11 +148,12 @@ final class SocialPublicationController extends Controller
      * The staff view adds the office, the handling employee and the internal
      * scheduling note, none of which is shown to the office.
      *
+     * @param  array{id: string, reference: string|null, title_ar: string|null, title_en: string|null}|null  $listing
      * @return array<string, mixed>
      */
-    private function staffPayload(SocialPublicationRequest $item): array
+    private function staffPayload(SocialPublicationRequest $item, ?array $listing): array
     {
-        return $this->payload($item) + [
+        return $this->payload($item, $listing) + [
             'organization_id' => $item->organization_id,
             'handled_by' => $item->handled_by,
             'staff_note' => $item->staff_note,

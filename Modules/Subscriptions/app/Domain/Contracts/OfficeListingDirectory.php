@@ -22,4 +22,13 @@ interface OfficeListingDirectory
 
     /** The listing's Arabic title as the app shows it, or null when it has none. */
     public function titleOf(string $listingId): ?string;
+
+    /**
+     * Reference and titles of the given listings, keyed by id, whatever their
+     * state, so a history row still names an archived listing.
+     *
+     * @param  list<string>  $listingIds
+     * @return array<string, array{id: string, reference: string|null, title_ar: string|null, title_en: string|null}>
+     */
+    public function summaries(array $listingIds): array;
 }

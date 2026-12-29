@@ -5,6 +5,7 @@ namespace Modules\Subscriptions\Http\Resources;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Subscriptions\Application\Services\SocialPublicationService;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackage;
 
@@ -28,6 +29,8 @@ final class SubscriptionResource extends JsonResource
         $subscription = $this->resource;
         $now = CarbonImmutable::now();
         $priceAmount = $this->snapshotValue($subscription, 'price_amount');
+        // Social posts are counted from the requests of the month in progress (FR-OFC-08), not from feature usages.
+        $social = app(SocialPublicationService::class)->quotaOf($subscription, $now);
         $durationDays = $this->snapshotValue($subscription, 'duration_days');
 
         return [
@@ -64,8 +67,9 @@ final class SubscriptionResource extends JsonResource
                 ],
                 'social_publication_quota' => [
                     'total' => $subscription->social_publication_quota,
-                    'used' => $subscription->consumedUnits(Subscription::FEATURE_SOCIAL_PUBLICATION),
-                    'remaining' => $subscription->remainingUnits(Subscription::FEATURE_SOCIAL_PUBLICATION),
+                    'used' => $social['used'],
+                    'remaining' => $social['remaining'],
+                    'period_end' => $social['period_end'],
                 ],
             ],
             'features' => [

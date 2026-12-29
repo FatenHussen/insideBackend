@@ -36,6 +36,17 @@ final class SocialPublicationService
     }
 
     /**
+     * The given subscription's allowance for the month in progress, counted
+     * from its requests, as the package card shows it.
+     *
+     * @return Quota
+     */
+    public function quotaOf(Subscription $subscription, ?CarbonImmutable $now = null): array
+    {
+        return $this->quota($subscription, $now ?? CarbonImmutable::now());
+    }
+
+    /**
      * UC-27: creates one request per chosen listing. The whole selection is
      * refused when it does not fit in the month's remaining quota (E1).
      *

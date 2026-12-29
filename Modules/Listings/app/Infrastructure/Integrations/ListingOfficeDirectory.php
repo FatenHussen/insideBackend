@@ -25,6 +25,18 @@ final class ListingOfficeDirectory implements OfficeListingDirectory
         return is_string($reference) ? $reference : null;
     }
 
+    public function summaries(array $listingIds): array
+    {
+        if ($listingIds === []) {
+            return [];
+        }
+
+        return Listing::query()->whereIn('id', $listingIds)->get(['id', 'reference', 'title_ar', 'title_en'])
+            ->mapWithKeys(fn (Listing $listing): array => [$listing->id => [
+                'id' => $listing->id, 'reference' => $listing->reference, 'title_ar' => $listing->title_ar, 'title_en' => $listing->title_en,
+            ]])->all();
+    }
+
     public function titleOf(string $listingId): ?string
     {
         $title = Listing::query()->whereKey($listingId)->value('title_ar');

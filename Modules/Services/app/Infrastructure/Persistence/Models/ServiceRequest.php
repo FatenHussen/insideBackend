@@ -39,6 +39,7 @@ use Modules\Services\Domain\ServiceRequestStatus;
  * @property CarbonImmutable|null $updated_at
  * @property-read ServiceType $serviceType
  * @property-read Region $region
+ * @property-read Listing|null $listing
  * @property-read User $requester
  * @property-read StaffUser|null $assignee
  * @property-read Collection<int, ServiceRequestStatusChange> $history

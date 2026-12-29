@@ -76,6 +76,9 @@ class ServiceRequestCustomerTest extends TestCase
         $response->assertJsonPath('data.service_request.status', 'new')
             ->assertJsonPath('data.service_request.status_label_ar', 'جديد')
             ->assertJsonPath('data.service_request.listing_id', $listing->id)
+            ->assertJsonPath('data.service_request.listing.id', $listing->id)
+            ->assertJsonPath('data.service_request.listing.reference', $listing->reference)
+            ->assertJsonPath('data.service_request.listing.title_ar', $listing->title_ar)
             ->assertJsonPath('data.service_request.service_type.code', 'inspection')
             ->assertJsonPath('data.service_request.timeline.0.to_status', 'new');
         $this->assertMatchesRegularExpression('/^SRV-\d{6}-[2-9A-Z]{6}$/', (string) $response->json('data.service_request.reference'));
@@ -84,6 +87,7 @@ class ServiceRequestCustomerTest extends TestCase
         $this->assertDatabaseHas('service_request_status_history', ['service_request_id' => $id, 'from_status' => null, 'to_status' => 'new', 'actor_type' => 'customer']);
         $this->assertDatabaseHas('analytics_events', ['event_type' => 'service_request.created', 'subject_id' => $id]);
         $this->assertArrayNotHasKey('phone', $response->json('data.service_request'));
+        $this->getJson('/api/v1/mobile/service-requests')->assertOk()->assertJsonPath('data.items.0.listing.reference', $listing->reference);
     }
 
     public function test_a_request_without_a_listing_is_accepted(): void
