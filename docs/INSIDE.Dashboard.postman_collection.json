@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cf77f60b-78b9-582a-a1c5-38a7f30bf985",
     "name": "INSIDE | Dashboard API",
-    "description": "# INSIDE — واجهات لوحة التحكم (Dashboard API)\n\nمجموعة طلبات تغطي **كل** مسارات `/api/v1/admin/*` كما هي في الكود الحالي، مرتبة بأقسام `docs/DASHBOARD_API.md` نفسها (المجلد 11 = §11 وهكذا). المرجع الكامل للحقول والأخطاء والأمثلة هو `docs/DASHBOARD_API.md`؛ وصف كل طلب هنا يشير إلى رقم القسم.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Dashboard.postman_collection.json` و`docs/INSIDE.Dashboard.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Dashboard Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع `staff_login` (اسم المستخدم أو الإيميل) و`staff_password` لحساب موظف موجود. لأول مدير استخدم `php artisan inside:staff:create-admin` أو seeder حسابات الفريق.\n\n## المصادقة\n- على مستوى المجموعة: `Bearer {{staff_token}}`. لا كوكيز ولا CSRF.\n- **الدخول (مجلد 06):** «تسجيل الدخول» يحفظ `staff_challenge_token` (صالح 5 دقائق). إن كانت `staff_enrollment_required` = `true`: «بدء تسجيل MFA» ← أضف السر لتطبيق المصادقة ← اكتب الرمز في `staff_totp_code` ← «تأكيد تسجيل MFA». وإلا: اكتب الرمز ← «التحقق من MFA». كلاهما يحفظ `staff_token`.\n- التوكن ينتهي بعد 12 ساعة، أو بعد 30 دقيقة خمول (`401 TOKEN_EXPIRED`)؛ سجّل الدخول من جديد.\n\n## البيئة والمتغيرات\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID` (UUID جديد لكل طلب)، وتتحقق المجموعة أن الاستجابة تعيده نفسه وتتبع الغلاف `{success, data, meta}` أو `{success:false, error:{code, message, details, request_id}}`.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة): شغّل طلب القائمة قبل طلبات التفاصيل والإجراءات في كل مجلد.\n- الطلب الذي ينقصه متغير مطلوب **يُتخطّى** مع رسالة في Console تذكر المتغيرات الناقصة.\n- الإجراءات المؤثرة (إيقاف، حذف، إنهاء جلسات، تغيير كلمة المرور، تسجيل الخروج…) لا تُرسل إلا إذا كان متغير التأكيد المذكور في وصفها = `yes` (مثل `confirm_destructive`، `confirm_logout`).\n\n## الصلاحيات\n- كل طلب يذكر صلاحيته في الوصف. حساب بدور `admin` يملك كل الصلاحيات. بدونها: `403`.\n- المسارات خارج نطاق الموظف (طلب أو استفسار غير مسند لمن يملك `*.view` فقط) تعيد `404`.\n\n## البوابات المغلقة (D2 / D3)\nالمجلدات 28 (قدرات المطوّر وشركة الاستثمار) و29 (السوشال ميديا) و30 (الاستثمار) و31 (الدفعات) وطلب «إلغاء تخفيض مجدول» في مجلد 14 خلف بوابات مغلقة افتراضياً وتعيد `404` حتى تُفتح على الخادم: `INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_INVESTMENTS` و`INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_PAYMENTS`.\n\n## الملفات\n- رفع الملفات `multipart/form-data`: اختر الملف من Body ← form-data. القيم المنطقية في multipart تُرسل `1`/`0`.\n- مسارات الملفات (صور البانرات، الصور الأصلية، مستندات التوثيق، شعار المكتب، ملفات الاستثمار) تعيد **بايتات** لا JSON وتحتاج التوكن؛ في الواجهة حمّلها كـ blob.\n\n## الترقيم\nكل قائمة مرقّمة تقبل `page` و`per_page` (1–100). أشكال جسم القائمة أربعة (§4 في المرجع): A `items + pagination`، B `data[] + meta.pagination`، C Resource Collection داخل `items`، D Paginator خام داخل `items`.\n\nآخر تحديث: 2026-12-29 · 243 مساراً.\n",
+    "description": "# INSIDE — واجهات لوحة التحكم (Dashboard API)\n\nمجموعة طلبات تغطي **كل** مسارات `/api/v1/admin/*` كما هي في الكود الحالي، مرتبة بأقسام `docs/DASHBOARD_API.md` نفسها (المجلد 11 = §11 وهكذا). المرجع الكامل للحقول والأخطاء والأمثلة هو `docs/DASHBOARD_API.md`؛ وصف كل طلب هنا يشير إلى رقم القسم.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Dashboard.postman_collection.json` و`docs/INSIDE.Dashboard.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Dashboard Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع `staff_login` (اسم المستخدم أو الإيميل) و`staff_password` لحساب موظف موجود. لأول مدير استخدم `php artisan inside:staff:create-admin` أو seeder حسابات الفريق.\n\n## المصادقة\n- على مستوى المجموعة: `Bearer {{staff_token}}`. لا كوكيز ولا CSRF.\n- **الدخول (مجلد 06):** «تسجيل الدخول» يحفظ `staff_challenge_token` (صالح 5 دقائق). إن كانت `staff_enrollment_required` = `true`: «بدء تسجيل MFA» ← أضف السر لتطبيق المصادقة ← اكتب الرمز في `staff_totp_code` ← «تأكيد تسجيل MFA». وإلا: اكتب الرمز ← «التحقق من MFA». كلاهما يحفظ `staff_token`.\n- التوكن ينتهي بعد 12 ساعة، أو بعد 30 دقيقة خمول (`401 TOKEN_EXPIRED`)؛ سجّل الدخول من جديد.\n\n## البيئة والمتغيرات\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID` (UUID جديد لكل طلب)، وتتحقق المجموعة أن الاستجابة تعيده نفسه وتتبع الغلاف `{success, data, meta}` أو `{success:false, error:{code, message, details, request_id}}`.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة): شغّل طلب القائمة قبل طلبات التفاصيل والإجراءات في كل مجلد.\n- الطلب الذي ينقصه متغير مطلوب **يُتخطّى** مع رسالة في Console تذكر المتغيرات الناقصة.\n- الإجراءات المؤثرة (إيقاف، حذف، إنهاء جلسات، تغيير كلمة المرور، تسجيل الخروج…) لا تُرسل إلا إذا كان متغير التأكيد المذكور في وصفها = `yes` (مثل `confirm_destructive`، `confirm_logout`).\n\n## الصلاحيات\n- كل طلب يذكر صلاحيته في الوصف. حساب بدور `admin` يملك كل الصلاحيات. بدونها: `403`.\n- المسارات خارج نطاق الموظف (طلب أو استفسار غير مسند لمن يملك `*.view` فقط) تعيد `404`.\n\n## البوابات المغلقة (D2 / D3)\nالمجلدات 28 (قدرات المطوّر وشركة الاستثمار) و29 (السوشال ميديا) و30 (الاستثمار) و31 (الدفعات) وطلب «إلغاء تخفيض مجدول» في مجلد 14 خلف بوابات مغلقة افتراضياً وتعيد `404` حتى تُفتح على الخادم: `INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_INVESTMENTS` و`INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_PAYMENTS`.\n\n## الملفات\n- رفع الملفات `multipart/form-data`: اختر الملف من Body ← form-data. القيم المنطقية في multipart تُرسل `1`/`0`.\n- مسارات الملفات (صور البانرات، الصور الأصلية، مستندات التوثيق، شعار المكتب، ملفات الاستثمار) تعيد **بايتات** لا JSON وتحتاج التوكن؛ في الواجهة حمّلها كـ blob.\n\n## الترقيم\nكل قائمة مرقّمة تقبل `page` و`per_page` (1–100). أشكال جسم القائمة أربعة (§4 في المرجع): A `items + pagination`، B `data[] + meta.pagination`، C Resource Collection داخل `items`، D Paginator خام داخل `items`.\n\nآخر تحديث: 2026-12-29 · 245 مساراً.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -4254,7 +4254,7 @@
                 "{{region_id}}"
               ]
             },
-            "description": "§12.3. الصلاحية: `catalog.manage`. ← `{ item }`. نفس قواعد الإنشاء وكل الحقول اختيارية. `{id}` يجب أن يكون UUID (وإلا 404). لا يوجد حذف؛ للتعطيل أرسل `is_active: false`.",
+            "description": "§12.3. الصلاحية: `catalog.manage`. ← `{ item }`. نفس قواعد الإنشاء وكل الحقول اختيارية. `{id}` يجب أن يكون UUID (وإلا 404). لا يوجد حذف؛ للتعطيل أرسل `is_active: false`.\n\n`parent_id` ← 422 إن كان المنطقة نفسها أو إحدى المناطق التابعة لها، أو إن كانت المنطقة المعدَّلة محافظة (`governorate`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name_en\": \"Yaafour\",\n  \"display_order\": 20\n}",
@@ -5175,7 +5175,7 @@
                 "attributes"
               ]
             },
-            "description": "§12.2. الصلاحية: `catalog.manage`. **201** ← `{ item }`.\n\n- `label_ar`, `label_en` مطلوبان ≤160، `code` مطلوب وفريد.\n- `value_type` مطلوب: `numeric` | `text` | `select` | `boolean`.\n- `unit` (≤40)، `numeric_min`، `numeric_max` (≥min) **فقط** مع `numeric`؛ `text_min_length`، `text_max_length` (≥min، ≤10000) **فقط** مع `text`. أي حقل لا يناسب النوع ← 422 `value_type`.\n- `display_group` اختياري: `specification` (افتراضي) | `feature` | `facility`؛ `icon_key` اختياري ≤60، `^[a-z0-9_.-]+$`.\n- `display_order` يُتجاهل للخصائص.\n\nيحفظ id الجديد في attribute_definition_id.",
+            "description": "§12.2. الصلاحية: `catalog.manage`. **201** ← `{ item }`.\n\n- `label_ar`, `label_en` مطلوبان ≤160، `code` مطلوب وفريد.\n- `value_type` مطلوب: `numeric` | `text` | `select` | `boolean`.\n- `unit` (≤40)، `numeric_min`، `numeric_max` (≥min) **فقط** مع `numeric`؛ `text_min_length`، `text_max_length` (≥min، ≤10000) **فقط** مع `text`. أي حقل لا يناسب النوع ← 422 `value_type`.\n- `display_group` اختياري: `specification` (افتراضي) | `feature` | `facility`؛ `icon_key` اختياري ≤60، `^[a-z0-9_.-]+$`.\n- `display_order` **ممنوع** مع الخصائص (422 على `display_order`): ترتيب الخاصية يُضبط في ربطها بنوع العقار.\n\nيحفظ id الجديد في attribute_definition_id.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"garden_area\",\n  \"label_ar\": \"مساحة الحديقة\",\n  \"label_en\": \"Garden area\",\n  \"value_type\": \"numeric\",\n  \"unit\": \"m2\",\n  \"numeric_min\": 0,\n  \"numeric_max\": 100000,\n  \"display_group\": \"facility\",\n  \"icon_key\": \"garden\",\n  \"is_active\": true\n}",
@@ -5265,6 +5265,72 @@
           }
         },
         {
+          "id": "0d4fdb48-5146-5ef3-a0b5-9ed2f8d67bd9",
+          "name": "قراءة ربط الخصائص بنوع عقار",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"property_type_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('attributes[] موجودة', () => pm.expect(data.attributes).to.be.an('array'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/property-types/{{property_type_id}}/attributes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "property-types",
+                "{{property_type_id}}",
+                "attributes"
+              ]
+            },
+            "description": "§12.4. الصلاحية: `catalog.view`. ← `{ property_type, attributes[] }`: كل خاصية مربوطة بالنوع مع `pivot` (`is_required`, `is_filterable`, `display_order`, `validation_overrides`) و`options[]`.\n\nبخلاف المسار العام لنموذج التطبيق، يشمل النوع والخصائص والخيارات **المعطّلة**، فتعرض شاشة الربط كل ما يمكن تعديله. الترتيب: `pivot.display_order` ثم `code`، والخيارات `display_order` ثم `code`."
+          }
+        },
+        {
           "id": "e4b3be61-62fa-53e7-a89b-0df035b4e5ac",
           "name": "ربط خاصية بنوع عقار",
           "event": [
@@ -5330,7 +5396,7 @@
                 "attributes"
               ]
             },
-            "description": "§12.4. الصلاحية: `catalog.manage`. إنشاء الربط أو تحديثه (upsert) بين نوع العقار والخاصية.\n\n- `attribute_definition_id` مطلوب، UUID موجود؛ `is_required`، `is_filterable` مطلوبان (boolean)؛ `display_order` مطلوب 0–10000.\n- `validation_overrides` اختياري: `numeric_min`/`numeric_max` لخاصية `numeric`، `text_min_length`/`text_max_length` لخاصية `text`، ولا شيء لغيرهما (422 `validation_overrides`).\n\n**200** ← مخطط النموذج المحدَّث: `{ property_type, attributes: [ …, options[], pivot{} ] }` بالخصائص النشطة فقط. إن كان نوع العقار غير نشط يُحفظ الربط لكن الاستجابة 404.",
+            "description": "§12.4. الصلاحية: `catalog.manage`. إنشاء الربط أو تحديثه (upsert) بين نوع العقار والخاصية.\n\n- `attribute_definition_id` مطلوب، UUID موجود؛ `is_required`، `is_filterable` مطلوبان (boolean)؛ `display_order` مطلوب 0–10000.\n- `validation_overrides` اختياري: `numeric_min`/`numeric_max` لخاصية `numeric`، `text_min_length`/`text_max_length` لخاصية `text`، ولا شيء لغيرهما (422 `validation_overrides`).\n\n**200** ← قراءة الموظفين بعد الحفظ: `{ property_type, attributes: [ …, options[], pivot{} ] }` بكل الخصائص المربوطة، والمعطّل منها ظاهر، حتى لنوع غير نشط. لا يوجد مسار لفكّ الربط.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"attribute_definition_id\": \"{{attribute_definition_id}}\",\n  \"is_required\": false,\n  \"is_filterable\": true,\n  \"display_order\": 5,\n  \"validation_overrides\": {\n    \"numeric_min\": 0,\n    \"numeric_max\": 5000\n  }\n}",
@@ -6216,7 +6282,7 @@
                 }
               ]
             },
-            "description": "§14.1. الصلاحية: `subscriptions.view`. الشكل C (25)، الأحدث إنشاءً أولاً. فلاتر اختيارية: `organization_id` (UUID)، `status`. يحفظ أول id في subscription_id."
+            "description": "§14.1. الصلاحية: `subscriptions.view`. الشكل C (25)، الأحدث إنشاءً أولاً. فلاتر اختيارية: `organization_id` (UUID)، `status`. كل صف يحمل `organization: { id, commercial_name }` لعرض اسم المكتب. يحفظ أول id في subscription_id."
           }
         },
         {
@@ -6530,7 +6596,7 @@
                 }
               ]
             },
-            "description": "§15.1. الصلاحية: `discounts.view`. الشكل C (25)، الأحدث إنشاءً أولاً، وتشمل الملغاة والمنتهية. فلتر اختياري `organization_id` (UUID). يحفظ أول id في discount_id."
+            "description": "§15.1. الصلاحية: `discounts.view`. الشكل C (25)، الأحدث إنشاءً أولاً، وتشمل الملغاة والمنتهية. فلتر اختياري `organization_id` (UUID). كل صف يحمل `organization: { id, commercial_name }`. يحفظ أول id في discount_id."
           }
         },
         {
@@ -6662,7 +6728,7 @@
                 "discounts"
               ]
             },
-            "description": "§15.2. الصلاحية: `discounts.create`. **201** ← `{ special_discount }`.\n\n- `organization_id` مطلوب، مكتب موجود (404 خلاف ذلك)؛ `package_version_id` مطلوب، UUID.\n- `discount_type: percentage` ← `percentage` مطلوب، >0 و≤100، حتى خانتين عشريتين. `amount` و`amount_currency` ممنوعان معه.\n- `max_uses` اختياري 1–1000 (افتراضي 1)؛ `valid_from` مطلوب؛ `valid_until` مطلوب وبعد `valid_from`؛ `note` اختياري ≤1000.\n- ممنوعة: `used_count`, `revoked_at`, `created_by`.\n\nيحفظ id الخصم في discount_id.",
+            "description": "§15.2. الصلاحية: `discounts.create`. **201** ← `{ special_discount }`.\n\n- `organization_id` مطلوب، مكتب موجود (404 خلاف ذلك)؛ `package_version_id` مطلوب، UUID لنسخة **منشورة** (المسودة والمنسحبة ← 422 `package_version_id`).\n- `discount_type: percentage` ← `percentage` مطلوب، >0 و≤100، حتى خانتين عشريتين. `amount` و`amount_currency` ممنوعان معه.\n- `max_uses` اختياري 1–1000 (افتراضي 1)؛ `valid_from` مطلوب؛ `valid_until` مطلوب وبعد `valid_from`؛ `note` اختياري ≤1000.\n- ممنوعة: `used_count`, `revoked_at`, `created_by`.\n\nيحفظ id الخصم في discount_id.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"organization_id\": \"{{organization_id}}\",\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"discount_type\": \"percentage\",\n  \"percentage\": \"20.00\",\n  \"max_uses\": 1,\n  \"valid_from\": \"2027-01-01T00:00:00Z\",\n  \"valid_until\": \"2027-03-31T23:59:59Z\",\n  \"note\": \"عرض إطلاق خاص لمكتب شريك.\"\n}",
@@ -6938,7 +7004,7 @@
                 }
               ]
             },
-            "description": "§16.1. الصلاحية: `promotions.view`. الشكل A (20)، الأحدث بدءاً (`starts_at`) أولاً. الفلاتر اختيارية وتُجمع بـ AND. يحفظ أول id في promotion_id. تشمل القائمة الترويج اليدوي (`source: manual`) والمدفوع من التطبيق (`source: paid` مع `payment_id` و`purchased_by_user_id`، و`target_type` قد يكون `listing`)."
+            "description": "§16.1. الصلاحية: `promotions.view`. الشكل A (20)، الأحدث بدءاً (`starts_at`) أولاً. الفلاتر اختيارية وتُجمع بـ AND. يحفظ أول id في promotion_id. تشمل القائمة الترويج اليدوي (`source: manual`) والمدفوع من التطبيق (`source: paid` مع `payment_id` و`purchased_by_user_id`، و`target_type` قد يكون `listing`). كل صف يحمل `organization: { id, commercial_name } | null` (المكتب، أو ناشر العقار) و`listing: { id, reference, title_ar, title_en } | null`."
           }
         },
         {
@@ -8079,7 +8145,7 @@
                 "exchange-rates"
               ]
             },
-            "description": "§18.4. الصلاحية: `exchange_rates.manage`. **201** ← `{ exchange_rate }`.\n\n- `base_currency`, `quote_currency` مطلوبان، 3 أحرف لاتينية (تُحفظ بأحرف كبيرة) ومختلفان (422 `quote_currency`).\n- `rate` مطلوب، >0، **من خانة عشرية واحدة إلى عشر**: أرسله نصاً مثل `\"13000.50\"`؛ الرقم الصحيح `13000` يُرفض.\n- `effective_at` مطلوب (تاريخ/وقت)؛ `reason` مطلوب 3–1000.\n\nالسجلات إضافية فقط؛ لتصحيح سعر أضف سعراً بتاريخ سريان لاحق. تكرار نفس الزوج و`effective_at` يخالف قيداً فريداً في قاعدة البيانات (غيّر `effective_at` قبل إعادة التشغيل).",
+            "description": "§18.4. الصلاحية: `exchange_rates.manage`. **201** ← `{ exchange_rate }`.\n\n- `base_currency`, `quote_currency` مطلوبان، 3 أحرف لاتينية (تُحفظ بأحرف كبيرة) ومختلفان (422 `quote_currency`).\n- `rate` مطلوب، >0، حتى عشر خانات عشرية. الرقم الصحيح مقبول (`13000` أو `\"13000\"`)، وكذلك `\"13000.50\"`.\n- `effective_at` مطلوب (تاريخ/وقت)؛ `reason` مطلوب 3–1000.\n\nالسجلات إضافية فقط؛ لتصحيح سعر أضف سعراً بتاريخ سريان لاحق. تكرار نفس الزوج و`effective_at` يخالف قيداً فريداً في قاعدة البيانات (غيّر `effective_at` قبل إعادة التشغيل).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"base_currency\": \"USD\",\n  \"quote_currency\": \"SYP\",\n  \"rate\": \"13000.50\",\n  \"effective_at\": \"2027-01-01T00:00:00Z\",\n  \"reason\": \"تحديث وفق نشرة مصرف سورية المركزي.\"\n}",
@@ -15388,7 +15454,7 @@
                 "preview"
               ]
             },
-            "description": "§26.5. الصلاحية: `campaigns.manage`. لا ينشئ شيئاً ← `recipients_count` = من ستصله الحملة **الآن**. `category` مطلوب (`marketing` | `operational`) و`audience` يجب أن يكون موجوداً.\n\nالجمهور: عملاء `active` فقط؛ `marketing` لمن فعّل `marketing_opt_in` فقط. المفاتيح المسموحة: `account_types` (individual, office, developer, investment_company)، `languages` (ar, en)، و`region_ids`/`purpose_ids`/`property_type_ids` (معرّفات من مجلد 12). المعايير المختلفة تُدمج بـ AND، و`{}` = كل العملاء النشطين.",
+            "description": "§26.5. الصلاحية: `campaigns.manage`. لا ينشئ شيئاً ← `recipients_count` = من ستصله الحملة **الآن**. `category` مطلوب (`marketing` | `operational`) و`audience` يجب أن يكون موجوداً.\n\nالجمهور: عملاء `active` فقط؛ `marketing` لمن فعّل `marketing_opt_in` فقط. المفاتيح المسموحة: `account_types` (individual, office, developer, investment_company)، `languages` (ar, en)، و`region_ids`/`purpose_ids`/`property_type_ids` (معرّفات نشطة من مجلد 12؛ المعطّل ← 422). المعايير المختلفة تُدمج بـ AND، و`{}` = كل العملاء النشطين.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"category\": \"marketing\",\n  \"audience\": {\n    \"account_types\": [\n      \"individual\",\n      \"office\"\n    ],\n    \"languages\": [\n      \"ar\"\n    ]\n  }\n}",
@@ -15466,7 +15532,7 @@
                 "campaigns"
               ]
             },
-            "description": "§26.3. الصلاحية: `campaigns.manage`. 201 ← `campaign` بحالة `draft` (يُحفظ في campaign_id).\n\n`title_ar`/`title_en` 2–200، `body_ar`/`body_en` 2–1000. `audience` مطلوب وجوده (قد يكون `{}`): `account_types` ≤4، `region_ids` ≤50، `purpose_ids` ≤10، `property_type_ids` ≤30 (معرّفات موجودة)، `languages` ≤2، وكلها مميزة. `deep_link` اختياري/null بمفتاحي `screen` (home, listing, office, requests, services, notifications) و`target_id` (UUID اختياري). لا يُقبل أي استعلام حر ولا قائمة أرقام هواتف.",
+            "description": "§26.3. الصلاحية: `campaigns.manage`. 201 ← `campaign` بحالة `draft` (يُحفظ في campaign_id).\n\n`title_ar`/`title_en` 2–200، `body_ar`/`body_en` 2–1000. `audience` مطلوب وجوده (قد يكون `{}`): `account_types` ≤4، `region_ids` ≤50، `purpose_ids` ≤10، `property_type_ids` ≤30 (معرّفات موجودة ونشطة؛ المعطّل ← 422 `audience.region_ids.N` وأمثاله)، `languages` ≤2، وكلها مميزة. `deep_link` اختياري/null بمفتاحي `screen` (home, listing, office, requests, services, notifications) و`target_id` (UUID اختياري). لا يُقبل أي استعلام حر ولا قائمة أرقام هواتف.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"category\": \"marketing\",\n  \"title_ar\": \"عروض الشتاء على INSIDE\",\n  \"title_en\": \"Winter offers on INSIDE\",\n  \"body_ar\": \"اكتشف أحدث العقارات المتاحة في منطقتك هذا الأسبوع.\",\n  \"body_en\": \"Discover the latest properties available in your area this week.\",\n  \"audience\": {\n    \"account_types\": [\n      \"individual\"\n    ],\n    \"languages\": [\n      \"ar\",\n      \"en\"\n    ]\n  },\n  \"deep_link\": {\n    \"screen\": \"home\"\n  }\n}",
@@ -15697,6 +15763,74 @@
               ]
             },
             "description": "§26.7. الصلاحية: `campaigns.manage`. بلا جسم. ⚠️ لا يعمل إلا إذا كانت confirm_destructive = yes. يلغي الحملة المجدولة أعلاه ← `campaign` بحالة `cancelled`.\n\nمسموح من `draft` و`scheduled` فقط؛ 409 `CAMPAIGN_NOT_CANCELLABLE` إن كانت `sending` أو `sent` أو `cancelled`."
+          }
+        },
+        {
+          "id": "a4d2f71d-1688-5221-ad75-775070d63813",
+          "name": "حذف الحملة الملغاة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"campaign_id\",\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "if (String(pm.variables.get(\"confirm_destructive\") || '').toLowerCase() !== 'yes') {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": إجراء مؤثر؛ اجعل confirm_destructive = yes لتشغيله.');",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test(\"الحالة المتوقعة: 200\", () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('deleted = true', () => pm.expect(data.deleted).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/campaigns/{{campaign_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "campaigns",
+                "{{campaign_id}}"
+              ]
+            },
+            "description": "§26.7.1. الصلاحية: `campaigns.manage`. بلا جسم. ⚠️ لا يعمل إلا إذا كانت confirm_destructive = yes. يحذف الحملة التي أُلغيت في الطلب السابق قبل أن يبدأ إرسالها ← `{ deleted: true }`.\n\nيُحذف فقط ما لم يصل لأحد: المسودة، أو الملغاة قبل بدء الإرسال. غير ذلك ← 409 `CAMPAIGN_NOT_DELETABLE`. يُسجَّل `campaign.deleted` في سجل التدقيق."
           }
         },
         {

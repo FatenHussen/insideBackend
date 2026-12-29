@@ -1,0 +1,2515 @@
+{
+  "info": {
+    "_postman_id": "925ec96b-dfd5-5ccb-a3c1-127ff94c3a12",
+    "name": "INSIDE | Dashboard — ما تبقّى",
+    "description": "# INSIDE — ما تبقّى للوحة التحكم\n\nمجموعة فحص صغيرة ترافق `docs/ADMIN_REMAINING.md`. لا تكرر المجموعة الرئيسية **INSIDE | Dashboard API** (كل المسارات)، بل تفحص ما بقي مفتوحاً فقط:\n\n- **01** — الملاحظات الثماني على الخادم. كل طلب يختبر السلوك المطلوب بعد الإصلاح، فالاختبار الأحمر يعني أن البند ما زال مفتوحاً على الخادم الذي تشغّله عليه.\n- **02** — أي بوابات D2/D3 مفتوحة.\n- **03** — بيانات يجب أن تُدخلها الإدارة قبل الإطلاق.\n\n## التشغيل\n1. استورد هذا الملف مع بيئة لوحة التحكم نفسها: `INSIDE.Dashboard.local.postman_environment.json` (`http://127.0.0.1:8001`) أو `INSIDE.Dashboard.production.postman_environment.json`.\n2. سجّل الدخول من المجلد 06 في المجموعة الرئيسية بنفس البيئة، فيُحفظ `staff_token` فيها. استخدم حساب مدير.\n3. شغّل كل مجلد بالترتيب (Run folder). طلبات «اختيار…» تحفظ المعرّفات التي تحتاجها الطلبات بعدها، في متغيرات تبدأ بـ `remaining_`.\n\n## الأمان\n- الطلبات التي قد تكتب بيانات موسومة **«يكتب»** في وصفها. تعمل تلقائياً على الخادم المحلي فقط. على أي خادم آخر تُتخطّى إلا إذا عيّنت `confirm_remaining_writes` = `yes`.\n- إن كتب طلبٌ شيئاً لأن البند ما زال مفتوحاً، يتراجع عنه فوراً ويكتب ذلك في Console.\n- المجلدان 02 و03 قراءة فقط.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{staff_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+          "if (!/^https?:\\/\\/[^/?#]+$/.test(origin)) {",
+          "    throw new Error('عيّن base_url إلى أصل الخادم، مثل http://127.0.0.1:8000');",
+          "}",
+          "pm.variables.set('base_url', origin);",
+          "pm.variables.set('correlation_id', pm.variables.replaceIn('{{$guid}}'));"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+          "const responseRequestId = pm.response.headers.get('X-Request-ID');",
+          "if (responseRequestId) {",
+          "    scope.set('last_request_id', responseRequestId);",
+          "}",
+          "pm.test('X-Request-ID في الاستجابة يطابق المُرسل', () => {",
+          "    pm.expect(String(responseRequestId || '').toLowerCase()).to.eql(String(pm.variables.get('correlation_id') || '').toLowerCase());",
+          "});",
+          "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+          "    pm.test('الاستجابة تتبع غلاف INSIDE', () => {",
+          "        const payload = pm.response.json();",
+          "        pm.expect(payload.success).to.be.a('boolean');",
+          "        if (pm.response.code < 400) {",
+          "            pm.expect(payload).to.have.property('data');",
+          "        } else {",
+          "            pm.expect(payload.error.code).to.be.a('string');",
+          "        }",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8001"
+    },
+    {
+      "key": "api_version",
+      "value": "v1"
+    },
+    {
+      "key": "correlation_id",
+      "value": ""
+    },
+    {
+      "key": "last_request_id",
+      "value": ""
+    },
+    {
+      "key": "staff_token",
+      "value": ""
+    },
+    {
+      "key": "confirm_remaining_writes",
+      "value": "no"
+    },
+    {
+      "key": "remaining_governorate_id",
+      "value": ""
+    },
+    {
+      "key": "remaining_property_type_id",
+      "value": ""
+    },
+    {
+      "key": "remaining_unpublished_version_id",
+      "value": ""
+    },
+    {
+      "key": "remaining_organization_id",
+      "value": ""
+    },
+    {
+      "key": "remaining_inactive_region_id",
+      "value": ""
+    },
+    {
+      "key": "remaining_campaign_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "id": "74a95849-c2b9-5cc0-a3dd-85ecfc82e926",
+      "name": "00 قبل البدء",
+      "description": "تأكد أن `staff_token` صالح. إن لم يكن: سجّل الدخول من المجلد 06 في مجموعة **INSIDE | Dashboard API** بنفس البيئة، فيُحفظ التوكن فيها ويقرؤه هذا الملف.",
+      "item": [
+        {
+          "id": "e54a040e-503b-5be9-a6f4-fda98dd8d39b",
+          "name": "0.1 التوكن صالح",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('التوكن صالح (200)', () => pm.expect(pm.response.code, 'سجّل الدخول من المجلد 06 في المجموعة الرئيسية').to.eql(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§6. أي موظف مسجّل. **200** يعني أن التوكن صالح. **401** يعني: سجّل الدخول من جديد. لنتائج كاملة استخدم حساب مدير (`admin`) يملك كل الصلاحيات."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "dd4dff13-9f30-58e4-a5c3-7d661709d37d",
+      "name": "01 ملاحظات الخادم الثمانية",
+      "description": "كل طلب هنا يختبر **السلوك المطلوب بعد الإصلاح**. نجاح الاختبار = البند مُصلح على هذا الخادم. فشله = البند ما زال مفتوحاً (الرسالة تذكر ما أعاده الخادم).\n\nشغّل المجلد بالترتيب (Run folder): طلبات «اختيار…» تحفظ المعرّفات التي تحتاجها الطلبات بعدها في متغيرات تبدأ بـ `remaining_`.\n\nالطلبات التي قد تكتب بيانات تعمل تلقائياً على الخادم المحلي فقط. إن وجدت البند ما زال مفتوحاً وكتبت شيئاً، تتراجع عنه فوراً (تعيد المنطقة، تُبطل الخصم، تلغي الحملة) وتكتب ذلك في Console.",
+      "item": [
+        {
+          "id": "dd3990aa-2753-5174-a5c9-62dd74321993",
+          "name": "1.1 البند 1 — display_order مع الخاصية يُرفض بـ 422",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 1 مُصلح: 422 على display_order', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(422);",
+                  "    pm.expect(details).to.have.property('display_order');",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    console.warn('أُنشئت خاصية تجريبية رمزها ' + pick(() => data.item.code) + '. عطّلها من اللوحة (is_active = false).');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/attributes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "attributes"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.2. الصلاحية: `catalog.manage`.\n\n- **قبل الإصلاح:** 500، لأن جدول الخصائص لا يملك عمود `display_order`. لا يُكتب شيء لأن الإدخال يفشل.\n- **بعد الإصلاح:** 422 على `display_order`. ترتيب الخاصية يُحدَّد في ربطها بنوع العقار فقط (§12.4).\n\nفي الحالتين لا تُنشأ خاصية، فالطلب آمن على أي خادم MySQL.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"remaining-check-{{$timestamp}}\",\n  \"label_ar\": \"فحص ترتيب الخاصية\",\n  \"label_en\": \"Attribute order check\",\n  \"value_type\": \"boolean\",\n  \"display_order\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b803a906-95d9-5c0a-ab51-8c827343c6f8",
+          "name": "1.2 اختيار محافظة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const governorateId = pick(() => data.items.data[0].id);",
+                  "save('remaining_governorate_id', governorateId);",
+                  "pm.test('وُجدت محافظة', () => pm.expect(governorateId, 'لا توجد محافظات في الكتالوج').to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/regions?kind=governorate&per_page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "regions"
+              ],
+              "query": [
+                {
+                  "key": "kind",
+                  "value": "governorate"
+                },
+                {
+                  "key": "per_page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.1. الصلاحية: `catalog.view`. يحفظ أول محافظة في `remaining_governorate_id` للطلب التالي."
+          },
+          "response": []
+        },
+        {
+          "id": "31a498d3-9b69-5961-a467-248ea8d9e8fa",
+          "name": "1.3 البند 2 — المحافظة لا تصير ابنة لنفسها",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_governorate_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"شغّل «1.2 اختيار محافظة» أولاً\" : '';",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin);",
+                  "if (!skipReason && !isLocal && String(pm.variables.get('confirm_remaining_writes') || '') !== 'yes') {",
+                  "    skipReason = 'هذا الطلب قد يكتب بيانات، فيعمل تلقائياً على الخادم المحلي فقط. لتشغيله على ' + origin + ' عيّن confirm_remaining_writes = yes';",
+                  "}",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 2 مُصلح: 422 على parent_id', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(422);",
+                  "    pm.expect(details).to.have.property('parent_id');",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    call('PATCH', '/catalog/regions/' + pm.variables.get('remaining_governorate_id'), { parent_id: null }, (error, response) => {",
+                  "        console.warn(error || response.code !== 200",
+                  "            ? 'تعذّر التراجع: أعد parent_id للمحافظة ' + pm.variables.get('remaining_governorate_id') + ' إلى null يدوياً.'",
+                  "            : 'تم التراجع: أُعيد parent_id للمحافظة إلى null.');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/regions/{{remaining_governorate_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "regions",
+                "{{remaining_governorate_id}}"
+              ]
+            },
+            "description": "**يكتب:** يعمل تلقائياً على الخادم المحلي فقط (`localhost` أو `127.0.0.1`). على غيره يحتاج `confirm_remaining_writes` = `yes`.\n\n§12.2. الصلاحية: `catalog.manage`.\n\n- **قبل الإصلاح:** 200، وتصير المحافظة أمّاً لنفسها (حلقة في شجرة المناطق).\n- **بعد الإصلاح:** 422 على `parent_id`. المحافظة رأس الشجرة بلا أب، ولا توضع منطقة تحت نفسها أو تحت أحد فروعها.\n\nإن أعاد 200 يعيد الاختبار `parent_id` إلى `null` فوراً.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parent_id\": \"{{remaining_governorate_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "e47d8e9f-dff7-5e33-a239-69ccffefb58d",
+          "name": "1.4 اختيار نوع عقار",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const typeId = pick(() => data.items.data[0].id);",
+                  "save('remaining_property_type_id', typeId);",
+                  "pm.test('وُجد نوع عقار', () => pm.expect(typeId, 'لا توجد أنواع عقار في الكتالوج').to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/property-types?per_page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "property-types"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.1. الصلاحية: `catalog.view`. يحفظ أول نوع عقار في `remaining_property_type_id`."
+          },
+          "response": []
+        },
+        {
+          "id": "bba1a3ee-4f06-5244-aaae-93d4c91e813d",
+          "name": "1.5 البند 3 — قراءة ربط الخصائص من مسار الموظفين",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_property_type_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"شغّل «1.4 اختيار نوع عقار» أولاً\" : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 3 مُصلح: 200 مع property_type و attributes[]', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(200);",
+                  "    pm.expect(data.attributes).to.be.an('array');",
+                  "    pm.expect(pick(() => data.property_type.id)).to.eql(pm.variables.get('remaining_property_type_id'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/property-types/{{remaining_property_type_id}}/attributes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "property-types",
+                "{{remaining_property_type_id}}",
+                "attributes"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.4. الصلاحية: `catalog.view`.\n\n- **قبل الإصلاح:** 405، لأن هذا العنوان لا يقبل إلا `PUT` (حفظ الربط). اللوحة تقرأ الربط من المسار العام `GET /api/v1/public/catalog/property-types/{id}/attributes`، وهو لا يعرض الخصائص والخيارات المعطّلة.\n- **بعد الإصلاح:** 200 ← `{ property_type, attributes[] }`، وكل خاصية تحمل `pivot` (`is_required`, `is_filterable`, `display_order`, `validation_overrides`) و `options[]`، والمعطّل منها ظاهر.\n\nيبقى مفتوحاً بعد هذا الإصلاح: لا مسار لفكّ ربط خاصية بنوع (انظر `docs/ADMIN_REMAINING.md` §1.2)."
+          },
+          "response": []
+        },
+        {
+          "id": "f96e74b4-aac8-50f6-ae2c-5131fd6c0ad9",
+          "name": "1.6 البند 4 — سعر صرف برقم صحيح يُقبل",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin);",
+                  "if (!skipReason && !isLocal && String(pm.variables.get('confirm_remaining_writes') || '') !== 'yes') {",
+                  "    skipReason = 'هذا الطلب قد يكتب بيانات، فيعمل تلقائياً على الخادم المحلي فقط. لتشغيله على ' + origin + ' عيّن confirm_remaining_writes = yes';",
+                  "}",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 4 مُصلح: 201 لرقم صحيح', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + (details.rate ? ' على rate' : '') + ' — البند ما زال مفتوحاً').to.eql(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/settings/exchange-rates",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "settings",
+                "exchange-rates"
+              ]
+            },
+            "description": "**يكتب:** يعمل تلقائياً على الخادم المحلي فقط (`localhost` أو `127.0.0.1`). على غيره يحتاج `confirm_remaining_writes` = `yes`.\n\n§18.4. الصلاحية: `exchange_rates.manage`.\n\n- **قبل الإصلاح:** 422 على `rate`، لأن القاعدة كانت `decimal:1,10` (تطلب فاصلة عشرية).\n- **بعد الإصلاح:** 201. الرقم الصحيح `13000` مقبول، والعمود يحفظ حتى 10 خانات عشرية.\n\nيستخدم زوج العملات `XTS`/`XXX` (رمزان محجوزان للاختبار في ISO 4217) حتى لا يلمس سعر `USD`/`SYP` الحقيقي. أسعار الصرف إضافية فقط ولا تُحذف، فيبقى هذا السطر في قائمة الأسعار على الخادم المحلي.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"base_currency\": \"XTS\",\n  \"quote_currency\": \"XXX\",\n  \"rate\": 13000,\n  \"effective_at\": \"{{$isoTimestamp}}\",\n  \"reason\": \"Postman: whole-number rate check\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "60c25aea-895d-5c5b-a406-6f58fcd1b38b",
+          "name": "1.7 اختيار نسخة باقة غير منشورة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const versions = (pick(() => data.items.data) || []).flatMap((item) => item.versions || []);",
+                  "const unpublished = versions.find((version) => version.status !== 'published');",
+                  "save('remaining_unpublished_version_id', unpublished && unpublished.id);",
+                  "if (!unpublished) {",
+                  "    console.warn('لا توجد نسخة باقة مسودة أو منسحبة. أنشئ مسودة من المجلد 13 في المجموعة الرئيسية ثم أعد التشغيل.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/packages?per_page=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§13.1. الصلاحية: `packages.view`. يبحث عن نسخة باقة حالتها غير `published` (مسودة أو منسحبة) ويحفظها في `remaining_unpublished_version_id`.\n\nإن لم توجد: أنشئ نسخة مسودة من المجلد 13 في المجموعة الرئيسية («إنشاء نسخة») دون نشرها، ثم أعد التشغيل."
+          },
+          "response": []
+        },
+        {
+          "id": "b185bb0d-204d-5f18-aacf-8db310ffaa26",
+          "name": "1.8 اختيار مكتب",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const organizationId = pick(() => data.items[0].id);",
+                  "save('remaining_organization_id', organizationId);",
+                  "pm.test('وُجد مكتب', () => pm.expect(organizationId, 'لا توجد مكاتب').to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/organizations?per_page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "organizations"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§11.1. الصلاحية: `organizations.view`. يحفظ أول مكتب في `remaining_organization_id`."
+          },
+          "response": []
+        },
+        {
+          "id": "b83f4d8c-16a7-5855-af4e-e97ad571c632",
+          "name": "1.9 البند 5 — الخصم الخاص يرفض نسخة غير منشورة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_organization_id\",\"remaining_unpublished_version_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"شغّل «1.7» و«1.8» أولاً\" : '';",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin);",
+                  "if (!skipReason && !isLocal && String(pm.variables.get('confirm_remaining_writes') || '') !== 'yes') {",
+                  "    skipReason = 'هذا الطلب قد يكتب بيانات، فيعمل تلقائياً على الخادم المحلي فقط. لتشغيله على ' + origin + ' عيّن confirm_remaining_writes = yes';",
+                  "}",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}",
+                  "pm.variables.set('remaining_valid_from', new Date().toISOString());",
+                  "pm.variables.set('remaining_valid_until', new Date(Date.now() + 7 * 86400000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 5 مُصلح: 422 على package_version_id', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(422);",
+                  "    pm.expect(details).to.have.property('package_version_id');",
+                  "});",
+                  "const createdId = pick(() => data.special_discount.id);",
+                  "if (pm.response.code === 201 && createdId) {",
+                  "    call('POST', '/discounts/' + createdId + '/revoke', {}, (error, response) => {",
+                  "        console.warn(error || response.code !== 200",
+                  "            ? 'تعذّر إبطال الخصم ' + createdId + '. أبطله من اللوحة.'",
+                  "            : 'تم التراجع: أُبطل الخصم ' + createdId + '.');",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/discounts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "discounts"
+              ]
+            },
+            "description": "**يكتب:** يعمل تلقائياً على الخادم المحلي فقط (`localhost` أو `127.0.0.1`). على غيره يحتاج `confirm_remaining_writes` = `yes`.\n\n§15.2. الصلاحية: `discounts.create`.\n\n- **قبل الإصلاح:** 201. يُسجَّل خصم على نسخة لا يستطيع المكتب شراءها، ويصل المكتبَ إشعار به.\n- **بعد الإصلاح:** 422 على `package_version_id`. الخصم يقبل النسخ المنشورة فقط.\n\nإن أعاد 201 يُبطل الاختبار الخصم فوراً (`POST /discounts/{id}/revoke`)، لكن الإشعار يكون قد وصل للمكتب.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organization_id\": \"{{remaining_organization_id}}\",\n  \"package_version_id\": \"{{remaining_unpublished_version_id}}\",\n  \"discount_type\": \"percentage\",\n  \"percentage\": \"5.00\",\n  \"valid_from\": \"{{remaining_valid_from}}\",\n  \"valid_until\": \"{{remaining_valid_until}}\",\n  \"note\": \"Postman: must be rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "cb018720-734c-56fa-afd0-2163d984bc73",
+          "name": "1.10 البند 6 — اسم المكتب في قائمة الاشتراكات",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = pick(() => data.items.data) || [];",
+                  "if (!rows.length) {",
+                  "    pm.test('القائمة فارغة: لا يمكن الحكم على البند 6 من هنا', () => {});",
+                  "} else {",
+                  "    pm.test('البند 6 مُصلح: كل صف يحمل organization.commercial_name', () => {",
+                  "        rows.forEach((row) => pm.expect(pick(() => row.organization.commercial_name), 'الصف ' + row.id + ' بلا اسم مكتب').to.be.a('string'));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/subscriptions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "subscriptions"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§14.1. الصلاحية: `subscriptions.view`.\n\n- **قبل الإصلاح:** كل صف يحمل `organization_id` فقط.\n- **بعد الإصلاح:** كل صف يحمل أيضاً `organization: { id, commercial_name }`."
+          },
+          "response": []
+        },
+        {
+          "id": "2cd1c413-f559-5cf2-ae8a-d597b8aa5a43",
+          "name": "1.11 البند 6 — اسم المكتب في قائمة الخصومات",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = pick(() => data.items.data) || [];",
+                  "if (!rows.length) {",
+                  "    pm.test('القائمة فارغة: لا يمكن الحكم على البند 6 من هنا', () => {});",
+                  "} else {",
+                  "    pm.test('البند 6 مُصلح: كل صف يحمل organization.commercial_name', () => {",
+                  "        rows.forEach((row) => pm.expect(pick(() => row.organization.commercial_name), 'الصف ' + row.id + ' بلا اسم مكتب').to.be.a('string'));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/discounts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "discounts"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§15.1. الصلاحية: `discounts.view`.\n\n- **قبل الإصلاح:** `organization_id` فقط.\n- **بعد الإصلاح:** `organization: { id, commercial_name }` في كل صف."
+          },
+          "response": []
+        },
+        {
+          "id": "c4501a4c-5a96-5f06-a506-03517675c76d",
+          "name": "1.12 البند 6 — المكتب والعقار في قائمة الترويج",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = Array.isArray(data.items) ? data.items : (pick(() => data.items.data) || []);",
+                  "if (!rows.length) {",
+                  "    pm.test('القائمة فارغة: لا يمكن الحكم على البند 6 من هنا', () => {});",
+                  "} else {",
+                  "    pm.test('البند 6 مُصلح: كل صف يحمل organization و listing', () => {",
+                  "        rows.forEach((row) => {",
+                  "            pm.expect(row, 'الصف ' + row.id).to.have.property('organization');",
+                  "            pm.expect(row, 'الصف ' + row.id).to.have.property('listing');",
+                  "            if (row.target_type === 'listing') {",
+                  "                pm.expect(pick(() => row.listing.reference), 'الصف ' + row.id + ' بلا رقم عقار').to.be.a('string');",
+                  "            }",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/promotions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "promotions"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§16.1. الصلاحية: `promotions.view`.\n\n- **قبل الإصلاح:** `target_type` و `target_id` فقط.\n- **بعد الإصلاح:** كل صف يحمل `organization: { id, commercial_name }` (المكتب نفسه، أو ناشر العقار)، و `listing: { id, reference, title_ar, title_en }` للعقار أو `null` للمكتب. وكذلك `GET /promotions/{id}`."
+          },
+          "response": []
+        },
+        {
+          "id": "e95c139a-0064-5614-adb3-701476ade7cf",
+          "name": "1.13 اختيار منطقة معطّلة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const regionId = pick(() => data.items.data[0].id);",
+                  "save('remaining_inactive_region_id', regionId);",
+                  "if (!regionId) {",
+                  "    console.warn('لا توجد منطقة معطّلة، فسيُتخطّى فحص البند 7.');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/regions?is_active=0&per_page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "regions"
+              ],
+              "query": [
+                {
+                  "key": "is_active",
+                  "value": "0"
+                },
+                {
+                  "key": "per_page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.1. الصلاحية: `catalog.view`. يحفظ أول منطقة معطّلة في `remaining_inactive_region_id`.\n\nإن لم توجد: عطّل منطقة تجريبية على الخادم المحلي (`PATCH /catalog/regions/{id}` بـ `is_active: false`) ثم أعد التشغيل."
+          },
+          "response": []
+        },
+        {
+          "id": "9e69a669-a303-5b26-aa2c-fd74b59e47cb",
+          "name": "1.14 البند 7 — جمهور الحملة يرفض منطقة معطّلة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_inactive_region_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"شغّل «1.13» أولاً، ويلزم وجود منطقة معطّلة\" : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 7 مُصلح: 422 على audience.region_ids.0', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(422);",
+                  "    pm.expect(details).to.have.property('audience.region_ids.0');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/campaigns/preview",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "campaigns",
+                "preview"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§26.5. الصلاحية: `campaigns.manage`. المعاينة لا تحفظ شيئاً، وتطبّق قواعد الجمهور نفسها التي يطبّقها الحفظ.\n\n- **قبل الإصلاح:** 200 ← `{ recipients_count }`. الجمهور يقبل مناطق وأغراضاً وأنواعاً معطّلة.\n- **بعد الإصلاح:** 422 على `audience.region_ids.0`. القاعدة نفسها على `purpose_ids` و `property_type_ids`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"operational\",\n  \"audience\": {\n    \"region_ids\": [\n      \"{{remaining_inactive_region_id}}\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "ca4fd157-19df-52a6-a4e0-ead613ec41ff",
+          "name": "1.15 البند 8 — إنشاء مسودة حملة للحذف",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin);",
+                  "if (!skipReason && !isLocal && String(pm.variables.get('confirm_remaining_writes') || '') !== 'yes') {",
+                  "    skipReason = 'هذا الطلب قد يكتب بيانات، فيعمل تلقائياً على الخادم المحلي فقط. لتشغيله على ' + origin + ' عيّن confirm_remaining_writes = yes';",
+                  "}",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('أُنشئت المسودة (201)', () => pm.expect(pm.response.code).to.eql(201));",
+                  "save('remaining_campaign_id', pick(() => data.campaign.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/campaigns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "campaigns"
+              ]
+            },
+            "description": "**يكتب:** يعمل تلقائياً على الخادم المحلي فقط (`localhost` أو `127.0.0.1`). على غيره يحتاج `confirm_remaining_writes` = `yes`.\n\n§26.3. الصلاحية: `campaigns.manage`. ينشئ مسودة (لا تُرسل لأحد) ويحفظ معرّفها في `remaining_campaign_id`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"operational\",\n  \"title_ar\": \"فحص حذف المسودة\",\n  \"title_en\": \"Draft delete check\",\n  \"body_ar\": \"مسودة تجريبية تُحذف في الطلب التالي.\",\n  \"body_en\": \"Test draft, deleted by the next request.\",\n  \"audience\": {\n    \"account_types\": [\n      \"office\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "53fa5985-a969-57b8-af2f-6bdff1c7f29b",
+          "name": "1.16 البند 8 — حذف المسودة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_campaign_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"شغّل «1.15» أولاً\" : '';",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const isLocal = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/i.test(origin);",
+                  "if (!skipReason && !isLocal && String(pm.variables.get('confirm_remaining_writes') || '') !== 'yes') {",
+                  "    skipReason = 'هذا الطلب قد يكتب بيانات، فيعمل تلقائياً على الخادم المحلي فقط. لتشغيله على ' + origin + ' عيّن confirm_remaining_writes = yes';",
+                  "}",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('البند 8 مُصلح: 200 مع deleted = true', () => {",
+                  "    pm.expect(pm.response.code, 'الخادم أعاد ' + pm.response.code + ' — البند ما زال مفتوحاً').to.eql(200);",
+                  "    pm.expect(data.deleted).to.eql(true);",
+                  "});",
+                  "if (pm.response.code !== 200) {",
+                  "    const campaignId = pm.variables.get('remaining_campaign_id');",
+                  "    call('POST', '/campaigns/' + campaignId + '/cancel', {}, (error, response) => {",
+                  "        console.warn(error || response.code !== 200",
+                  "            ? 'تعذّر إلغاء المسودة ' + campaignId + '. ألغها من اللوحة.'",
+                  "            : 'الحذف غير متاح، فأُلغيت المسودة ' + campaignId + ' وبقيت في القائمة بحالة cancelled.');",
+                  "    });",
+                  "    scope.unset('remaining_campaign_id');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/campaigns/{{remaining_campaign_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "campaigns",
+                "{{remaining_campaign_id}}"
+              ]
+            },
+            "description": "**يكتب:** يعمل تلقائياً على الخادم المحلي فقط (`localhost` أو `127.0.0.1`). على غيره يحتاج `confirm_remaining_writes` = `yes`.\n\n§26.7. الصلاحية: `campaigns.manage`.\n\n- **قبل الإصلاح:** 405، لا يوجد مسار حذف. اللوحة تلغي المسودة فتبقى في القائمة بحالة `cancelled`.\n- **بعد الإصلاح:** 200 ← `{ deleted: true }`. يُحذف فقط ما لم يُرسل لأحد: المسودة، أو الملغاة قبل بدء الإرسال. غيرها ← 409 `CAMPAIGN_NOT_DELETABLE`. يُسجَّل الحدث `campaign.deleted` في سجل التدقيق مع محتوى الحملة.\n\nإن فشل الحذف يلغي الاختبار المسودة حتى لا تبقى مسودة معلّقة."
+          },
+          "response": []
+        },
+        {
+          "id": "1f4a382c-c2b4-51fa-a192-c7db688a9f78",
+          "name": "1.17 البند 8 — المسودة المحذوفة لم تعد موجودة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\",\"remaining_campaign_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') + ' — ' + \"يعمل بعد حذف ناجح في «1.16»\" : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('المسودة المحذوفة ← 404', () => pm.expect(pm.response.code).to.eql(404));",
+                  "scope.unset('remaining_campaign_id');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/campaigns/{{remaining_campaign_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "campaigns",
+                "{{remaining_campaign_id}}"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§26.2. الصلاحية: `campaigns.view`. بعد الحذف ← 404."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "5aafe80a-08e2-509b-addb-12d996a351c9",
+      "name": "02 البوابات المغلقة (قراءة فقط)",
+      "description": "يعرض أي بوابات المراحل D2/D3 مفتوحة على هذا الخادم. لا تفشل الاختبارات هنا: اسم الاختبار نفسه يذكر الحالة. لفتح بوابة: عيّنها `true` في `.env` على الخادم ثم `php artisan config:cache`.",
+      "item": [
+        {
+          "id": "bbe05303-689b-54b0-ab79-e494631904f8",
+          "name": "2.1 الأقسام الظاهرة لهذا الموظف",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const keys = (data.sections || []).map((section) => section.key);",
+                  "console.log('الأقسام الظاهرة (' + keys.length + '): ' + keys.join(', '));",
+                  "pm.test('الأقسام الظاهرة: ' + keys.length + ' — التفاصيل في Console', () => pm.expect(keys).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/dashboard/capabilities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "dashboard",
+                "capabilities"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§7.1. أي موظف مسجّل. أقسام البوابات المغلقة لا تظهر حتى للمدير."
+          },
+          "response": []
+        },
+        {
+          "id": "a109ee8a-1b1c-586b-a639-eb1b027efacd",
+          "name": "2.2 بوابة الدفعات (D2)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "const code = pm.response.code;",
+                  "const state = code === 200 ? 'مفتوحة' : code === 404 ? 'مغلقة' : code === 403 ? 'غير معروفة (ينقص هذا الموظف صلاحية العرض)' : 'رد غير متوقع ' + code;",
+                  "pm.test('الدفعات — INSIDE_FEATURE_PAYMENTS: ' + state, () => pm.expect([200, 403, 404]).to.include(code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/payments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "payments"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§31.1. الصلاحية: `payments.view`. **200** = البوابة مفتوحة، **404** = مغلقة."
+          },
+          "response": []
+        },
+        {
+          "id": "9e3ccbcd-0ca0-584d-a649-437d4b1836f3",
+          "name": "2.3 بوابة النشر على السوشال ميديا (D2)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "const code = pm.response.code;",
+                  "const state = code === 200 ? 'مفتوحة' : code === 404 ? 'مغلقة' : code === 403 ? 'غير معروفة (ينقص هذا الموظف صلاحية العرض)' : 'رد غير متوقع ' + code;",
+                  "pm.test('السوشال ميديا — INSIDE_FEATURE_SOCIAL_PUBLICATION: ' + state, () => pm.expect([200, 403, 404]).to.include(code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/social-publications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "social-publications"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§29.1. الصلاحية: `social_publications.manage`. **200** = مفتوحة، **404** = مغلقة."
+          },
+          "response": []
+        },
+        {
+          "id": "119d5371-f9ee-586d-a3d1-438ab206e891",
+          "name": "2.4 بوابة الاستثمار (D3)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "const code = pm.response.code;",
+                  "const state = code === 200 ? 'مفتوحة' : code === 404 ? 'مغلقة' : code === 403 ? 'غير معروفة (ينقص هذا الموظف صلاحية العرض)' : 'رد غير متوقع ' + code;",
+                  "pm.test('الاستثمار — INSIDE_FEATURE_INVESTMENTS: ' + state, () => pm.expect([200, 403, 404]).to.include(code));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/investments/projects",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "investments",
+                "projects"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§30.1. الصلاحية: `investments.view`. **200** = مفتوحة، **404** = مغلقة."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "id": "5cdc5b3e-9626-51b9-ab87-021ce1024f4c",
+      "name": "03 جاهزية المحتوى قبل الإطلاق (قراءة فقط)",
+      "description": "كل طلب يفحص بيانات يجب أن يُدخلها فريق الإدارة من اللوحة قبل فتح التطبيق للناس. الاختبار الفاشل = بيانات ناقصة، لا خطأ في الكود.",
+      "item": [
+        {
+          "id": "f070aad2-979b-536c-a7f0-6e5474cb2ac8",
+          "name": "3.1 سعر صرف USD → SYP مُدخل",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = pick(() => data.items.data) || [];",
+                  "pm.test('يوجد سعر USD → SYP', () => pm.expect(rows.length, 'أضف السعر من الإعدادات ← أسعار الصرف').to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/settings/exchange-rates?base_currency=USD&quote_currency=SYP",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "settings",
+                "exchange-rates"
+              ],
+              "query": [
+                {
+                  "key": "base_currency",
+                  "value": "USD"
+                },
+                {
+                  "key": "quote_currency",
+                  "value": "SYP"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§18.3. الصلاحية: `exchange_rates.view`. الأسعار بالليرة تُحسب منه."
+          },
+          "response": []
+        },
+        {
+          "id": "a22d16a5-b2b9-5780-a4b6-ae23059f6b5d",
+          "name": "3.2 قنوات الدعم مضبوطة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const effective = data.effective || {};",
+                  "pm.test('يوجد هاتف أو واتساب أو بريد للدعم', () => pm.expect(Boolean(effective.phone || effective.whatsapp || effective.email), 'اضبطها من الإعدادات ← قنوات الدعم').to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/settings/support-contact",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "settings",
+                "support-contact"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§18.5. الصلاحية: `settings.view`. `effective` هو ما يراه التطبيق: المحفوظ من اللوحة، أو قيم `.env` إن لم يُحفظ شيء."
+          },
+          "response": []
+        },
+        {
+          "id": "b8ffa05c-4103-5592-a0ef-e97b09141501",
+          "name": "3.3 الشروط والخصوصية منشورتان",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const pages = Array.isArray(data.items) ? data.items : [];",
+                  "['terms', 'privacy'].forEach((type) => {",
+                  "    pm.test('صفحة ' + type + ' منشورة', () => pm.expect(pages.some((page) => page.type === type && page.status === 'published'), 'انشرها من المحتوى ← الشروط والخصوصية').to.eql(true));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "legal-pages"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§25.10. الصلاحية: `content.view`. التطبيق يعرض آخر نسخة منشورة من كل صفحة."
+          },
+          "response": []
+        },
+        {
+          "id": "83a2648f-e7e6-53de-ad95-d64bdfa242f3",
+          "name": "3.4 أسئلة شائعة فعّالة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const faqs = Array.isArray(data.items) ? data.items : [];",
+                  "pm.test('يوجد سؤال شائع فعّال واحد على الأقل', () => pm.expect(faqs.some((faq) => faq.is_active === true), 'أضفها من المحتوى ← الأسئلة الشائعة').to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/faqs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "faqs"
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§25.9. الصلاحية: `content.view`."
+          },
+          "response": []
+        },
+        {
+          "id": "6a0be914-179b-5ae7-a2ea-1694a9310aa6",
+          "name": "3.5 شروط الوساطة منشورة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = pick(() => data.items.data) || [];",
+                  "pm.test('توجد نسخة منشورة من شروط الوساطة', () => pm.expect(rows.length, 'انشرها من الاستفسارات ← شروط الوساطة').to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/brokerage-terms?status=published",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "brokerage-terms"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "published"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§17.1. الصلاحية: `brokerage_terms.view`. المالك يوافق على النسخة المنشورة قبل نشر عقار بالوساطة."
+          },
+          "response": []
+        },
+        {
+          "id": "cdc0bc0e-ac1e-5f92-a78a-b9a90a879823",
+          "name": "3.6 باقة منشورة واحدة على الأقل",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const versions = (pick(() => data.items.data) || []).flatMap((item) => item.versions || []);",
+                  "pm.test('توجد نسخة باقة منشورة', () => pm.expect(versions.some((version) => version.status === 'published'), 'انشر نسخة من المكاتب والباقات ← الباقات').to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/packages?per_page=100",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§13.1. الصلاحية: `packages.view`. المكاتب تشترك في النسخ المنشورة فقط."
+          },
+          "response": []
+        },
+        {
+          "id": "977b726e-25d9-5e0c-a439-2e8ae4026c26",
+          "name": "3.7 أنواع عقار فعّالة",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "let skipReason = missing.length ? 'عيّن المتغيرات: ' + missing.join(', ') : '';",
+                  "if (skipReason) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\": ' + skipReason);",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "const data = payload.data || {};",
+                  "const details = pick(() => payload.error.details) || {};",
+                  "const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                  "const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } else { scope.unset(key); } };",
+                  "const origin = String(pm.variables.get('base_url') || '').replace(/\\/+$/, '');",
+                  "const apiRoot = origin + '/api/' + pm.variables.get('api_version') + '/admin';",
+                  "const call = (method, pathAfterAdmin, body, done) => pm.sendRequest({",
+                  "    url: apiRoot + pathAfterAdmin,",
+                  "    method,",
+                  "    header: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('staff_token') },",
+                  "    body: body === undefined ? undefined : { mode: 'raw', raw: JSON.stringify(body) },",
+                  "}, done);",
+                  "pm.test('الحالة 200', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const rows = pick(() => data.items.data) || [];",
+                  "pm.test('يوجد نوع عقار فعّال', () => pm.expect(rows.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/admin/catalog/property-types?is_active=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "admin",
+                "catalog",
+                "property-types"
+              ],
+              "query": [
+                {
+                  "key": "is_active",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "**قراءة فقط.**\n\n§12.1. الصلاحية: `catalog.view`. راجع أيضاً من اللوحة: المحافظات والمناطق والأحياء، والأغراض، وربط الخصائص بكل نوع."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

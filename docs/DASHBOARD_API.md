@@ -1,9 +1,10 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-29 · **عدد المسارات:** 243
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-29 · **عدد المسارات:** 245
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
 > **المسارات السبعة عشر المضافة في هذا التحديث:** متطلبات مستندات المكتب (§11.9)، مراجعة تعديل اسم المكتب أو رقم سجله (§11.10)، قنوات الدعم (§18.5)، الأسئلة الشائعة (§25.9)، والشروط والخصوصية (§25.10).
+> **ثم مساران آخران:** قراءة ربط الخصائص بنوع العقار للموظفين (§12.4)، وحذف مسودة حملة (§26.7.1). ومعهما تصحيحات سلوك ظهرت أثناء بناء الشاشات: `display_order` مع الخاصية يُرفض بـ 422 (§12.2)، فحص حلقات المناطق (§12.2)، اسم المكتب في قوائم الاشتراكات والخصومات والترويج (§14.1، §15.1، §16.1)، الخصم على نسخة منشورة فقط (§15.2)، سعر الصرف برقم صحيح (§18.4)، وجمهور الحملة من القيم النشطة فقط (§26.3).
 
 ---
 
@@ -208,6 +209,7 @@ api.interceptors.response.use(
 | `SERVICE_REQUEST_INVALID_ASSIGNEE` | 422 | الموظف المُسنَد إليه طلب الخدمة غير مؤهل (§24) |
 | `SERVICE_TYPE_IN_USE` | 409 | حذف نوع خدمة عليه طلبات (§24) |
 | `CAMPAIGN_NOT_DRAFT` / `CAMPAIGN_NOT_CANCELLABLE` | 409 | تعديل/إرسال حملة ليست مسودة / إلغاء حملة أُرسلت (§26) |
+| `CAMPAIGN_NOT_DELETABLE` | 409 | حذف حملة بدأ إرسالها أو أُرسلت (§26.7.1) |
 | `CAPABILITY_REQUEST_ALREADY_DECIDED` / `DOCUMENT_REQUIREMENT_EXISTS` | 409 | قرار قدرة محسوم / متطلب مستند مكرر (§28) |
 | `SOCIAL_PUBLICATION_INVALID_TRANSITION` | 409 | جدولة/نشر طلب ليس `new` أو `scheduled` (§29) |
 | `PACKAGE_VERSION_NOT_DRAFT` | 409 | تعديل أو نشر نسخة باقة ليست مسودة (§13) |
@@ -1276,14 +1278,14 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | الحقل | القواعد |
 | --- | --- |
 | `code` | مطلوب، ≤80، `^[a-z0-9][a-z0-9_-]*$`، فريد في الجدول |
-| `display_order` | اختياري، 0–10000. **لا ترسله مع `attributes`**: الخاصية لا تملك ترتيباً خاصاً بها، وترتيبها يُضبط عند ربطها بنوع العقار (§12.4) |
+| `display_order` | اختياري، 0–10000. **ممنوع مع `attributes`** (422 على `display_order`): الخاصية لا تملك ترتيباً خاصاً بها، وترتيبها يُضبط عند ربطها بنوع العقار (§12.4) |
 | `is_active` | اختياري، boolean (افتراضي true) |
 
 **حقول حسب المورد:**
 
 | المورد | الحقل | القواعد |
 | --- | --- | --- |
-| regions | `parent_id` | اختياري/null، UUID لمنطقة موجودة. لا تعرض في الاختيار المنطقة نفسها ولا المناطق التابعة لها |
+| regions | `parent_id` | اختياري/null، UUID لمنطقة موجودة. في التعديل: 422 على `parent_id` إن كان الأب المختار هو المنطقة نفسها أو إحدى المناطق التابعة لها، أو إن كانت المنطقة المعدَّلة محافظة (`governorate`)، فالمحافظة رأس الشجرة بلا أب. لا تعرض هذه الخيارات في الاختيار أصلاً |
 | | `name_ar`, `name_en` | مطلوب، ≤160 |
 | | `kind` | مطلوب: `region` \| `city` \| `district` |
 | neighborhoods | `region_id` | مطلوب، UUID موجود |
@@ -1312,7 +1314,11 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 
 ### 12.4 ربط خاصية بنوع عقار
 
-`PUT /admin/catalog/property-types/{propertyType}/attributes` · **الصلاحية:** `catalog.manage` · إنشاء أو تحديث الربط (upsert)
+**قراءة الربط الحالي:** `GET /admin/catalog/property-types/{propertyType}/attributes` · **الصلاحية:** `catalog.view` ← `{ property_type, attributes[] }`
+
+الشكل نفسه في مخطط النموذج العام (المثال أدناه)، لكنه يشمل النوع والخصائص والخيارات **المعطّلة** أيضاً، فتعرض شاشة الربط كل ما يمكن تعديله. الخصائص مرتبة بـ `pivot.display_order` ثم `code`، وخيارات كل خاصية بـ `display_order` ثم `code`.
+
+**الحفظ:** `PUT /admin/catalog/property-types/{propertyType}/attributes` · **الصلاحية:** `catalog.manage` · إنشاء أو تحديث الربط (upsert)
 
 | الحقل | القواعد |
 | --- | --- |
@@ -1322,14 +1328,14 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | `display_order` | مطلوب، 0–10000 |
 | `validation_overrides` | اختياري. `numeric`: `numeric_min`, `numeric_max` · `text`: `text_min_length`, `text_max_length` · غيرها: لا شيء |
 
-**200** ← مخطط النموذج المحدَّث (الخصائص **النشطة** فقط). ⚠️ إن كان نوع العقار نفسه غير نشط يُحفظ الربط لكن الاستجابة **404** (لأن مخطط النموذج لا يُعرض لنوع غير نشط)؛ فعّل النوع أولاً:
+**200** ← قراءة الموظفين نفسها بعد الحفظ: كل الخصائص المربوطة بالنوع، والمعطّل منها ظاهر، حتى لو كان النوع نفسه معطّلاً:
 
 ```json
 { "data": { "property_type": {…}, "attributes": [ { …attribute, "options": [ … ], "pivot": { … } } ] } }
 ```
 
-- لا يوجد مسار للموظفين يقرأ الربط الحالي لنوع عقار. لعرضه استخدم المسار العام `GET /api/v1/public/catalog/property-types/{propertyType}/attributes`، وهو يعيد الشكل نفسه للخصائص النشطة فقط، ولنوع نشط فقط (404 خلاف ذلك).
-- لا يوجد مسار لفكّ الربط. تعطيل الخاصية (`is_active: false`، §12.3) يخفيها من نماذج كل الأنواع، لا من نوع واحد.
+- المسار العام `GET /api/v1/public/catalog/property-types/{propertyType}/attributes` هو ما يراه التطبيق: الخصائص النشطة فقط، ولنوع نشط فقط (404 خلاف ذلك). لا تستخدمه في شاشة الربط.
+- لا يوجد مسار لفكّ الربط: العقارات القائمة تحفظ قيمها لكل خاصية، فالفكّ ينتظر قراراً. تعطيل الخاصية (`is_active: false`، §12.3) يخفيها من نماذج كل الأنواع، لا من نوع واحد.
 
 ---
 
@@ -1457,6 +1463,8 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | `organization_id` | UUID |
 | `status` | `scheduled` \| `active` \| `expired` \| `cancelled` |
 
+كل صف في `data.items.data[]` يحمل فوق كائن Subscription الحقل `organization: { id, commercial_name }` (أو `null` إن لم يعد المكتب موجوداً)، فتعرض القائمة اسم المكتب دون طلب لكل صف.
+
 ### 14.1.1 عرض اشتراك وسجلّه
 
 `GET /admin/subscriptions/{subscription}` · **الصلاحية:** `subscriptions.view`
@@ -1534,6 +1542,8 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 
 `GET /admin/discounts` · **الصلاحية:** `discounts.view` · **ترقيم:** الشكل C (25) · فلتر `organization_id` (UUID)
 
+كل صف في `data.items.data[]` يحمل فوق كائن SpecialDiscount الحقل `organization: { id, commercial_name }` (أو `null`).
+
 ### 15.1.1 عرض خصم
 
 `GET /admin/discounts/{discount}` · **الصلاحية:** `discounts.view` ← `{ "special_discount": SpecialDiscount }` · `404` إن لم يوجد.
@@ -1545,7 +1555,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | الحقل | القواعد |
 | --- | --- |
 | `organization_id` | مطلوب، مكتب موجود (404 خلاف ذلك) |
-| `package_version_id` | مطلوب، UUID لنسخة باقة موجودة (422 خلاف ذلك). الخادم يقبل حالياً أي نسخة، حتى المسودة والمنسحبة. اعرض في الاختيار النسخ المنشورة فقط، فالمكتب لا يرى غيرها |
+| `package_version_id` | مطلوب، UUID لنسخة باقة **منشورة** (`status: published`). المسودة والمنسحبة ← 422 على `package_version_id`، لأن المكتب لا يستطيع شراء غيرها. اعرض في الاختيار النسخ المنشورة فقط |
 | `discount_type` | مطلوب: `percentage` \| `fixed_amount` |
 | `percentage` | مطلوب ومسموح فقط مع `percentage`؛ >0 و ≤100، حتى خانتين |
 | `amount` | مطلوب ومسموح فقط مع `fixed_amount`؛ >0، حتى 4 خانات |
@@ -1599,9 +1609,14 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | `payment_id` | UUID الدفعة (للانتقال من §31.3 إلى الترويج) |
 | `page`, `per_page` | ≤100 (افتراضي 20) |
 
+كل صف يحمل فوق كائن Promotion حقلين لعرض الهدف بالاسم:
+
+- `organization: { id, commercial_name } | null`: المكتب المروَّج، أو المكتب الناشر للعقار المروَّج. `null` لعقار مالكه فرد.
+- `listing: { id, reference, title_ar, title_en } | null`: فقط حين `target_type = listing`.
+
 ### 16.1.1 عرض ترويج
 
-`GET /admin/promotions/{promotion}` · **الصلاحية:** `promotions.view` ← `{ "promotion": Promotion }` · `404` إن لم يوجد.
+`GET /admin/promotions/{promotion}` · **الصلاحية:** `promotions.view` ← `{ "promotion": Promotion }` مع `organization` و `listing` كما في §16.1 · `404` إن لم يوجد.
 
 ### 16.2 تفعيل ترويج
 
@@ -1805,7 +1820,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | --- | --- |
 | `base_currency` | مطلوب، 3 أحرف لاتينية |
 | `quote_currency` | مطلوب، 3 أحرف، مختلفة عن الأساس |
-| `rate` | مطلوب، >0، وفيه من خانة عشرية واحدة إلى 10 خانات. الرقم الصحيح بلا فاصلة مثل `13000` يُرفض بـ 422، فأرسل القيمة نصاً مثل `"13000.0"` |
+| `rate` | مطلوب، >0، حتى 10 خانات عشرية. الرقم الصحيح مقبول (`13000` أو `"13000"`)، وكذلك `"13000.50"`. أرسل القيمة التي فيها كسور نصاً حتى لا تفقد دقتها في JSON |
 | `effective_at` | مطلوب، تاريخ/وقت |
 | `reason` | مطلوب، 3–1000 |
 
@@ -3829,6 +3844,7 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 
 - التعديل والإرسال **للمسودة فقط**.
 - الإلغاء مسموح من `draft` و `scheduled` فقط.
+- الحذف (§26.7.1) للمسودة، أو للملغاة قبل بدء إرسالها.
 - مهمة مجدولة تعمل **كل دقيقة** (`notifications:dispatch-campaigns`) ترسل الحملات التي حان موعدها، وتستأنف أي حملة بقيت `sending` بعد انقطاع.
 - كل عميل يستلم الحملة **مرة واحدة** مهما تكرر الإرسال أو الاستئناف.
 - الجمهور يُحسب **مرتين**: عند المعاينة، ثم من جديد لحظة الإرسال (فمن أطفأ التسويق بعد المعاينة لا يصله شيء).
@@ -3891,15 +3907,15 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 | `body_ar`, `body_en` | مطلوب، 2–1000 |
 | `audience` | **يجب أن يكون موجوداً** (قد يكون `{}`)؛ مفاتيحه فقط: `account_types`, `region_ids`, `purpose_ids`, `property_type_ids`, `languages` |
 | `audience.account_types` | ≤4، مميزة: `individual` \| `office` \| `developer` \| `investment_company` |
-| `audience.region_ids` | ≤50، UUIDs مميزة لمناطق موجودة. الخادم يقبل المعطّلة أيضاً، لكن اللوحة تعرض النشطة فقط |
-| `audience.purpose_ids` | ≤10، UUIDs مميزة لأغراض موجودة |
-| `audience.property_type_ids` | ≤30، UUIDs مميزة لأنواع موجودة |
+| `audience.region_ids` | ≤50، UUIDs مميزة لمناطق موجودة **ونشطة**. المعطّلة ← 422 على `audience.region_ids.N` |
+| `audience.purpose_ids` | ≤10، UUIDs مميزة لأغراض موجودة ونشطة (422 على `audience.purpose_ids.N`) |
+| `audience.property_type_ids` | ≤30، UUIDs مميزة لأنواع موجودة ونشطة (422 على `audience.property_type_ids.N`) |
 | `audience.languages` | ≤2: `ar` \| `en` |
 | `deep_link` | اختياري/null؛ مفاتيحه فقط `screen`, `target_id` |
 | `deep_link.screen` | مطلوب مع `deep_link`: `home` \| `listing` \| `office` \| `requests` \| `services` \| `notifications` |
 | `deep_link.target_id` | اختياري، UUID. يستخدمه التطبيق مع `listing` (معرّف العقار) ومع `office` (معرّف المكتب، لا الـ slug) فقط، ويتجاهله مع باقي الشاشات |
 
-> لا يُقبل أي استعلام حر ولا قائمة أرقام هواتف.
+> لا يُقبل أي استعلام حر ولا قائمة أرقام هواتف. قواعد `audience` نفسها تُطبَّق في التعديل (§26.4) والمعاينة (§26.5).
 
 ### 26.4 تعديل مسودة
 
@@ -3938,7 +3954,13 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 
 409 `CAMPAIGN_NOT_CANCELLABLE` إن كانت `sending` أو `sent` أو `cancelled`.
 
-لا يوجد مسار لحذف حملة. المسودة التي لم تعد مطلوبة تُلغى، وتبقى في القائمة بحالة `cancelled`.
+### 26.7.1 حذف حملة
+
+`DELETE /admin/campaigns/{campaign}` · **الصلاحية:** `campaigns.manage` · بلا جسم ← `{ "deleted": true }`
+
+- يُحذف فقط ما لم يصل لأحد: المسودة `draft`، أو الملغاة `cancelled` قبل أن يبدأ إرسالها. هكذا تخرج المسودات المتروكة من القائمة.
+- غير ذلك ← 409 `CAMPAIGN_NOT_DELETABLE`. الحملة التي بدأ إرسالها أو أُرسلت تبقى مع إحصاءاتها.
+- يُسجَّل في سجل التدقيق الحدث `campaign.deleted` مع الفئة والعنوانين والجمهور قبل الحذف.
 
 ---
 
@@ -5557,8 +5579,10 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 241 | PATCH | `/legal-pages/{id}` | `content.manage` |
 | 242 | POST | `/legal-pages/{id}/publish` | `content.manage` |
 | 243 | DELETE | `/legal-pages/{id}` | `content.manage` |
+| 244 | GET | `/catalog/property-types/{id}/attributes` | `catalog.view` |
+| 245 | DELETE | `/campaigns/{id}` | `campaigns.manage` |
 
-> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة. المسارات 227–243 تعمل مع أقسام D1 ولا تحتاج بوابة مرحلة.
+> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة. المسارات 227–245 تعمل مع أقسام D1 ولا تحتاج بوابة مرحلة.
 
 ---
 

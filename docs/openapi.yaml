@@ -157,6 +157,17 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CatalogWrite'}}}}
       responses: {'200': {description: Updated and audited}, '422': {description: Invalid or unsafe type mutation}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/catalog/property-types/{propertyType}/attributes:
+    get:
+      operationId: api.v1.admin.catalog.attributes.index
+      summary: Staff view of a property type's attribute mappings, inactive types, attributes and options included
+      tags: [Catalog]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-04]
+      x-delivery-phase: D1
+      x-required-permissions: [catalog.view]
+      parameters:
+        - {name: propertyType, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: "{property_type, attributes[]}: each attribute with pivot (is_required, is_filterable, display_order, validation_overrides) and options[]; ordered by pivot display_order, then code"}, default: {$ref: '#/components/responses/ApiError'}}
     put:
       summary: Create or replace property-type attribute mapping
       security: [{StaffBearer: []}]
@@ -164,7 +175,7 @@ paths:
       parameters:
         - {name: propertyType, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AttributeMapping'}}}}
-      responses: {'200': {description: Updated dynamic schema}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: "The staff view of the type's mappings, as GET returns it (also for an inactive type)"}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/organizations:
     post:
       summary: Convert authenticated customer to a draft real-estate office
@@ -556,6 +567,17 @@ paths:
       parameters:
         - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.admin.campaigns.destroy
+      summary: Delete a draft, or a campaign cancelled before it started sending
+      tags: [Notifications]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-NTF-01..06, FR-ADM-09]
+      x-delivery-phase: D1
+      x-required-permissions: [campaigns.manage]
+      parameters:
+        - {name: campaign, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: "{deleted: true}; audit event campaign.deleted"}, '409': {description: CAMPAIGN_NOT_DELETABLE}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/campaigns/{campaign}/cancel:
     post:
       operationId: api.v1.admin.campaigns.cancel
