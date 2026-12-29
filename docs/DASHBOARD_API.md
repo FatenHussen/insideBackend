@@ -57,7 +57,7 @@
 
 | البيئة | Base URL |
 | --- | --- |
-| محلي | `http://127.0.0.1:8000/api/v1/admin` |
+| محلي | `http://127.0.0.1:8001/api/v1/admin` |
 
 ---
 
@@ -954,7 +954,7 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 
 - `logo_url` و `cover_url`: مسارا الموظفين في §11.8، أو `null` إن لم تُرفع الصورة. يعملان لأي مكتب مهما كانت حالة توثيقه أو حسابه.
 - `region`: `null` إن لم يحدد المكتب منطقته؛ `governorate` هي المنطقة الأم المباشرة أو `null`.
-- `has_commercial_registration_number = false`: لا يوجد رقم سجل تجاري للمكتب بعد. المكتب لا يُدخله من التطبيق؛ يسجّله المراجع عند الموافقة (§11.6). الرقم نفسه لا يُرسل أبداً.
+- `has_commercial_registration_number = false`: لا يوجد رقم سجل تجاري للمكتب بعد. المكتب لا يُدخله من التطبيق؛ يسجّله المراجع عند الموافقة (§11.6). الرقم نفسه لا يُرسل في هذا الكائن. يظهر فقط في شاشة مراجعة تعديل الاسم أو رقم السجل (§11.10)، لأن المراجع يحتاج القيمة الحالية ليقارنها بالمطلوبة.
 
 **كائن VerificationRequest:**
 
@@ -1201,6 +1201,8 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 
 `changes` يحمل الحقول المطلوب تغييرها فقط: `commercial_name` و/أو `commercial_registration_number`.
 
+`organization.commercial_name` و`organization.commercial_registration_number` هما القيمتان الحاليتان المحفوظتان، ورقم السجل `null` إن لم يُسجَّل بعد. هذا المسار هو المكان الوحيد الذي يرسل فيه الخادم رقم السجل الحالي، ولمن يملك `organizations.review` فقط. اعرض القيمة الحالية بجانب المطلوبة.
+
 `POST /admin/organizations/{organization}/profile-changes/{change}/decision` · **الصلاحية:** `organizations.review`
 
 | الحقل | القواعد |
@@ -1274,14 +1276,14 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | الحقل | القواعد |
 | --- | --- |
 | `code` | مطلوب، ≤80، `^[a-z0-9][a-z0-9_-]*$`، فريد في الجدول |
-| `display_order` | اختياري، 0–10000 (يُتجاهل بصمت لـ `attributes`) |
+| `display_order` | اختياري، 0–10000. **لا ترسله مع `attributes`**: الخاصية لا تملك ترتيباً خاصاً بها، وترتيبها يُضبط عند ربطها بنوع العقار (§12.4) |
 | `is_active` | اختياري، boolean (افتراضي true) |
 
 **حقول حسب المورد:**
 
 | المورد | الحقل | القواعد |
 | --- | --- | --- |
-| regions | `parent_id` | اختياري/null، UUID لمنطقة موجودة |
+| regions | `parent_id` | اختياري/null، UUID لمنطقة موجودة. لا تعرض في الاختيار المنطقة نفسها ولا المناطق التابعة لها |
 | | `name_ar`, `name_en` | مطلوب، ≤160 |
 | | `kind` | مطلوب: `region` \| `city` \| `district` |
 | neighborhoods | `region_id` | مطلوب، UUID موجود |
@@ -1326,6 +1328,9 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 { "data": { "property_type": {…}, "attributes": [ { …attribute, "options": [ … ], "pivot": { … } } ] } }
 ```
 
+- لا يوجد مسار للموظفين يقرأ الربط الحالي لنوع عقار. لعرضه استخدم المسار العام `GET /api/v1/public/catalog/property-types/{propertyType}/attributes`، وهو يعيد الشكل نفسه للخصائص النشطة فقط، ولنوع نشط فقط (404 خلاف ذلك).
+- لا يوجد مسار لفكّ الربط. تعطيل الخاصية (`is_active: false`، §12.3) يخفيها من نماذج كل الأنواع، لا من نوع واحد.
+
 ---
 
 ## 13. الباقات
@@ -1338,7 +1343,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 
 ```json
 {
-  "id": "uuid", "package_id": "uuid", "version_number": 2,
+  "id": "uuid", "package_id": "uuid", "package_code": "professional", "version_number": 2,
   "name_ar": "…", "name_en": "Gold",
   "description_ar": null, "description_en": null,
   "price_amount": "150.0000", "price_currency": "USD",
@@ -1347,12 +1352,14 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
   "includes_verified_badge": true, "includes_search_priority": false,
   "trial_available": true,
   "tagline_ar": null, "tagline_en": null,
-  "price_per_listing": { "amount": "3.00", "currency": "USD" }, "is_current": true,
+  "price_per_listing": { "amount": "3.00", "currency": "USD" }, "is_current": false,
   "status": "published", "published_at": "…"
 }
 ```
 
 - `price_per_listing`: كائن `{ amount, currency }` أو `null` إن كان `listing_limit` صفراً. `amount` = السعر ÷ الحد، مقرّباً نصفياً لأعلى إلى خانتين، ونص لا رقم.
+- `package_code`: رمز الباقة الثابت (`code` في كائن Package)، مثل `basic` أو `professional` أو `elite`. التطبيق يختار ألوان بطاقة الباقة حسبه.
+- `is_current`: دائماً `false` في ردود اللوحة. الحقل يخص قائمة باقات المكتب في التطبيق (النسخة التي يشترك بها المكتب). لمعرفة النسخة المعروضة للمكاتب الآن استخدم `status = "published"`.
 
 ### 13.1 القائمة
 
@@ -1417,6 +1424,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 ```json
 {
   "id": "uuid", "organization_id": "uuid", "package_version_id": "uuid", "package_id": "uuid",
+  "package_code": "professional",
   "origin": "manual", "status": "active", "grants_entitlement": true,
   "starts_at": "…", "ends_at": "…", "activated_at": "…", "expired_at": null,
   "price": { "amount": "59.0000", "currency": "USD" },
@@ -1425,7 +1433,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
   "counters": {
     "listing_limit": 50,
     "featured_credit": { "total": 5, "used": 1, "remaining": 4 },
-    "social_publication_quota": { "total": 2, "used": 0, "remaining": 2 }
+    "social_publication_quota": { "total": 2, "used": 0, "remaining": 2, "period_end": "2027-01-28T10:00:00.000000Z" }
   },
   "features": { "verified_badge": true, "search_priority": false },
   "scheduled_change": null
@@ -1435,8 +1443,10 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 - `origin`: `trial` \| `manual` \| `paid`؛ `price` و `duration_days` من لقطة الشروط وقت الاشتراك.
 - حذف حساب مالك المكتب يُلغي اشتراكاته `active` و`scheduled` (`status: cancelled` مع `cancelled_at`) ويسجّل في سجلّ الاشتراك (§14.1.1) حدث `subscription.cancelled` بالبيانات `{ reason: "account_deleted" }`. ويلغي معه التخفيضات المجدولة، وينهي ترويجات المكتب وعقاراته (`cancellation_reason: account_deleted`)، ويلغي طلبات النشر على السوشال `new`/`scheduled`، ويسحب الخصومات الخاصة. والمكتب نفسه يصبح `account_status: suspended` (حدث التدقيق `organization.closed_by_account_deletion`).
 - `period_progress`: نسبة المنقضي من المدة (0–1)، و `days_remaining` بالأيام مقرّبة للأعلى.
+- حقول قد تكون `null`: `package_code` (إن حُذفت الباقة)، `starts_at` و`ends_at` و`activated_at` و`expired_at`، `price` و`duration_days` (إن خلت لقطة الشروط منهما)، `days_remaining` (بلا `ends_at`)، `period_progress` (بلا بداية أو نهاية)، وحقول `package` الثلاثة. اعرض «—» مكان القيمة الفارغة.
+- `counters.social_publication_quota.period_end`: نهاية نافذة العدّ الشهرية الحالية لمنشورات السوشال. بعدها يعود `used` إلى الصفر.
 - `scheduled_change` (D2): تخفيض باقة ينتظر التجديد، أو `null`. يظهر فقط على اشتراك `active`:
-  `{ "id", "kind": "downgrade", "package_version_id", "package_id", "name_ar", "name_en", "listing_limit", "effective_at", "requested_at" }`.
+  `{ "id", "kind": "downgrade", "package_version_id", "package_id", "name_ar", "name_en", "listing_limit", "effective_at", "requested_at", "keep_listing_ids" }`. `keep_listing_ids` قائمة العقارات التي اختار المكتب إبقاءها ظاهرة، أو `null` إن ترك الاختيار للأحدث.
 
 ### 14.1 القائمة
 
@@ -1464,7 +1474,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 }
 ```
 
-- `events` هو السجل الزمني للاشتراك، **الأحدث أولاً**. القيم الممكنة لـ `event`: `subscription.trial_claimed`، `subscription.started_at_launch`، `subscription.activated_manually`، `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled`، `subscription.expired`.
+- `events` هو السجل الزمني للاشتراك، **الأحدث أولاً**. القيم الممكنة لـ `event`: `subscription.trial_claimed`، `subscription.started_at_launch`، `subscription.started`، `subscription.activated_manually`، `subscription.activated_by_payment`، `subscription.upgraded_by_payment`، `subscription.renewed_by_payment`، `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled`، `subscription.downgrade_applied`، `subscription.expired`، `subscription.cancelled`. أحداث الدفع والتخفيض تظهر فقط حين تُفتح بواباتها (D2/D3). حدث غير معروف للوحة يُعرض باسمه كما هو.
 - `actor_type`: `customer` \| `staff` \| `null` (حدث آلي، أو إجراء موظف مسجَّل في سجل التدقيق باسمه). `metadata` كائن يختلف حسب الحدث؛ اعرضه كتفاصيل إضافية.
 - `organization` قد تكون `null` إن حُذف المكتب.
 
@@ -1535,7 +1545,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | الحقل | القواعد |
 | --- | --- |
 | `organization_id` | مطلوب، مكتب موجود (404 خلاف ذلك) |
-| `package_version_id` | مطلوب، UUID لنسخة باقة موجودة (422 خلاف ذلك) |
+| `package_version_id` | مطلوب، UUID لنسخة باقة موجودة (422 خلاف ذلك). الخادم يقبل حالياً أي نسخة، حتى المسودة والمنسحبة. اعرض في الاختيار النسخ المنشورة فقط، فالمكتب لا يرى غيرها |
 | `discount_type` | مطلوب: `percentage` \| `fixed_amount` |
 | `percentage` | مطلوب ومسموح فقط مع `percentage`؛ >0 و ≤100، حتى خانتين |
 | `amount` | مطلوب ومسموح فقط مع `fixed_amount`؛ >0، حتى 4 خانات |
@@ -1795,7 +1805,7 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | --- | --- |
 | `base_currency` | مطلوب، 3 أحرف لاتينية |
 | `quote_currency` | مطلوب، 3 أحرف، مختلفة عن الأساس |
-| `rate` | مطلوب، 1–10 خانات عشرية، >0 |
+| `rate` | مطلوب، >0، وفيه من خانة عشرية واحدة إلى 10 خانات. الرقم الصحيح بلا فاصلة مثل `13000` يُرفض بـ 422، فأرسل القيمة نصاً مثل `"13000.0"` |
 | `effective_at` | مطلوب، تاريخ/وقت |
 | `reason` | مطلوب، 3–1000 |
 
@@ -3728,7 +3738,8 @@ new ──▶ contacted ──▶ scheduled ──▶ executed (نهائي)
 | --- | --- | --- |
 | `question_ar` | مطلوب، 3–300 | اختياري، نفس الحدود |
 | `answer_ar` | مطلوب، 3–5000 | اختياري، نفس الحدود |
-| `question_en`, `answer_en` | اختياري، `null` مسموح | اختياري |
+| `question_en` | اختياري، `null` مسموح، ≤300 | اختياري، نفس الحد |
+| `answer_en` | اختياري، `null` مسموح، ≤5000 | اختياري، نفس الحد |
 | `display_order` | اختياري، 0–10000، افتراضي 0 | اختياري |
 | `is_active` | اختياري، افتراضي `true` | اختياري |
 
@@ -3880,13 +3891,13 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 | `body_ar`, `body_en` | مطلوب، 2–1000 |
 | `audience` | **يجب أن يكون موجوداً** (قد يكون `{}`)؛ مفاتيحه فقط: `account_types`, `region_ids`, `purpose_ids`, `property_type_ids`, `languages` |
 | `audience.account_types` | ≤4، مميزة: `individual` \| `office` \| `developer` \| `investment_company` |
-| `audience.region_ids` | ≤50، UUIDs مميزة لمناطق موجودة |
+| `audience.region_ids` | ≤50، UUIDs مميزة لمناطق موجودة. الخادم يقبل المعطّلة أيضاً، لكن اللوحة تعرض النشطة فقط |
 | `audience.purpose_ids` | ≤10، UUIDs مميزة لأغراض موجودة |
 | `audience.property_type_ids` | ≤30، UUIDs مميزة لأنواع موجودة |
 | `audience.languages` | ≤2: `ar` \| `en` |
 | `deep_link` | اختياري/null؛ مفاتيحه فقط `screen`, `target_id` |
 | `deep_link.screen` | مطلوب مع `deep_link`: `home` \| `listing` \| `office` \| `requests` \| `services` \| `notifications` |
-| `deep_link.target_id` | اختياري، UUID |
+| `deep_link.target_id` | اختياري، UUID. يستخدمه التطبيق مع `listing` (معرّف العقار) ومع `office` (معرّف المكتب، لا الـ slug) فقط، ويتجاهله مع باقي الشاشات |
 
 > لا يُقبل أي استعلام حر ولا قائمة أرقام هواتف.
 
@@ -3926,6 +3937,8 @@ draft ──send (فوراً)──► scheduled ──► sending ──► sen
 `POST /admin/campaigns/{campaign}/cancel` · **الصلاحية:** `campaigns.manage` · بلا جسم ← `{ "campaign": Campaign }` بحالة `cancelled`
 
 409 `CAMPAIGN_NOT_CANCELLABLE` إن كانت `sending` أو `sent` أو `cancelled`.
+
+لا يوجد مسار لحذف حملة. المسودة التي لم تعد مطلوبة تُلغى، وتبقى في القائمة بحالة `cancelled`.
 
 ---
 
@@ -4182,7 +4195,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 **كائن DocumentRequirement:**
 
 ```json
-{ "id": "uuid", "organization_type": "investment_company", "code": "investment_license", "name": { "ar": "ترخيص مزاولة النشاط الاستثماري", "en": "Investment activity licence" }, "is_required": true, "is_active": true }
+{ "id": "uuid", "organization_type": "investment_company", "code": "investment_license", "name": { "ar": "ترخيص مزاولة النشاط الاستثماري", "en": "Investment activity licence" }, "is_required": true, "is_active": true, "display_order": 10 }
 ```
 
 ### 28.1 طابور طلبات القدرات
@@ -4247,7 +4260,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | --- | --- |
 | `organization_type` | `property_developer` \| `investment_company` |
 
-تشمل غير النشط. مرتّبة حسب النوع ثم `code`. متطلبات المكتب العقاري لا تظهر هنا.
+تشمل غير النشط. مرتّبة حسب النوع ثم `display_order` ثم `code`. متطلبات المكتب العقاري لا تظهر هنا (§11.9).
 
 ### 28.6 إضافة متطلب
 
@@ -4259,6 +4272,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `code` | مطلوب، ≤80، `^[a-z0-9_-]+$`، فريد داخل النوع |
 | `name_ar`, `name_en` | مطلوب، ≤160 |
 | `is_required` | اختياري، boolean (افتراضي `true`) |
+| `display_order` | اختياري، 0–100000. إن تُرك يوضع بعد آخر بند من النوع نفسه |
 
 ينشأ دائماً `is_active: true`. تكرار (`organization_type`, `code`) ← **409 `DOCUMENT_REQUIREMENT_EXISTS`**.
 
@@ -4271,11 +4285,10 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `name_ar`, `name_en` | اختياري، ≤160 |
 | `is_required` | اختياري، boolean |
 | `is_active` | اختياري، boolean (لا يوجد حذف؛ عطّل بدلاً منه) |
+| `display_order` | اختياري، 0–100000 |
 | `code`, `organization_type` | **ممنوعة** (ثابتة كي تحتفظ المستندات المقدَّمة بمعناها) |
 
 متطلب من نوع غير `property_developer`/`investment_company` ← `404`.
-
-> ملاحظة: إدارة المتطلبات تحتاج `organizations.manage`، لكن قراءتها تحتاج `organizations.capabilities.review`. موظف يملك الأولى فقط يستطيع الإضافة والتعديل ولا يستطيع عرض القائمة.
 
 أحداث التدقيق: `organization.capability_decided`, `organization.capability_document_accessed`, `organization.document_requirement_created`, `organization.document_requirement_updated`.
 
@@ -4296,6 +4309,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
   "id": "uuid",
   "reference": "SOC-00428193",
   "listing_id": "uuid",
+  "listing": { "id": "uuid", "reference": "INS-000123", "title_ar": "شقة للبيع في المزة", "title_en": "Apartment for sale in Mezzeh" },
   "status": "scheduled",
   "period_start": "2026-12-01T00:00:00.000000Z",
   "scheduled_for": "2026-12-18T15:00:00.000000Z",
@@ -4308,7 +4322,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 }
 ```
 
-`organization_id` و `handled_by` (آخر موظف جدول أو نشر، أو `null`) و `staff_note` تظهر في كل استجابات اللوحة (القائمة والجدولة والنشر). `staff_note` هي ملاحظة الجدولة الداخلية، ولا تظهر للمكتب في التطبيق أبداً. `period_start` بداية شهر الحصة الذي احتُسب عليه الطلب.
+`listing` ملخّص العقار المطلوب نشره، ليعرض الطابور عنوانه ورقمه، أو `null` إن حُذف العقار. `organization_id` و `handled_by` (آخر موظف جدول أو نشر، أو `null`) و `staff_note` تظهر في كل استجابات اللوحة (القائمة والجدولة والنشر). `staff_note` هي ملاحظة الجدولة الداخلية، ولا تظهر للمكتب في التطبيق أبداً. `period_start` بداية شهر الحصة الذي احتُسب عليه الطلب.
 
 **دورة الحالة:**
 
@@ -4391,10 +4405,12 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 ```json
 {
   "id": "uuid",
+  "reference": "PRJ-0012",
   "name": "أبراج الياسمين",
   "description": "…",
   "location": {
     "region": { "id": "uuid", "name": { "ar": "دمشق", "en": "Damascus" } },
+    "governorate": { "id": "uuid", "name": { "ar": "دمشق", "en": "Damascus" } },
     "neighborhood": { "id": "uuid", "name": { "ar": "المزة", "en": "Mezzeh" } },
     "address_line": "…"
   },
@@ -4405,7 +4421,8 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
   "delivery_date": "2028-06-30",
   "delivery_precision": "quarter",
   "payment_method": "installments",
-  "units": [{ "id": "uuid", "unit_code": "A-12", "details": "شقة 3 غرف", "rooms": 3, "area_sqm": "145.00", "price": { "amount": "85000.0000", "currency": "USD" }, "availability": "available" }],
+  "units": [{ "id": "uuid", "unit_code": "A-12", "property_type": { "id": "uuid", "code": "apartment", "name": { "ar": "شقة", "en": "Apartment" } }, "details": "شقة 3 غرف", "rooms": 3, "area_sqm": "145.00", "price": { "amount": "85000.0000", "currency": "USD" }, "availability": "available" }],
+  "unit_property_types": [{ "id": "uuid", "code": "apartment", "name": { "ar": "شقة", "en": "Apartment" } }],
   "units_count": 12,
   "available_units_count": 9,
   "price_ranges": [{ "currency": "USD", "min_price": "62000.0000", "max_price": "120000.0000", "unit_count": 12 }],
@@ -4426,10 +4443,16 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
   "submission_version": 2,
   "last_decision_reason": null,
   "submitted_at": "…",
+  "views_count": 214,
   "progress_updates": [ProgressUpdate (كل الحالات، الأحدث أولاً)]
 }
 ```
 
+- `reference`: رقم المشروع الظاهر للناس (`PRJ-` ثم 4 أرقام على الأقل).
+- `location.governorate`: المحافظة الأم لمنطقة المشروع، أو `null`.
+- `units[].property_type` و`unit_property_types`: نوع كل وحدة، والأنواع المختلفة للوحدات بترتيبها (مثل «شقق ومكاتب»). كلاهما `null` أو فارغ إن لم يُحدَّد نوع.
+- `views_count`: عدد مشاهدات صفحة المشروع في التطبيق. للموظف فقط.
+- `is_favorite` يظهر أيضاً في الرد، وقيمته دائماً `null` في اللوحة.
 - `construction_status`: `planned` \| `under_construction` \| `finishing` \| `completed` أو `null`.
 - `delivery_precision`: `day` \| `month` \| `quarter` \| `year` (الافتراضي `day`)؛ يحدد دقة عرض `delivery_date` (مثل «الربع الرابع 2028»).
 - `progress_updated_at`: وقت آخر تحديث إنجاز معتمد، وإلا `published_at`.
@@ -4446,16 +4469,21 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 ```json
 {
   "id": "uuid",
+  "reference": "OPP-0007",
   "kind": "collective_fund",
+  "sector": "residential",
   "title": "صندوق عقاري …",
   "underlying_description": "…",
   "region": { "id": "uuid", "name": { "ar": "…", "en": "…" } },
+  "location": { "region": { "id": "uuid", "name": { "ar": "…", "en": "…" } }, "governorate": { "id": "uuid", "name": { "ar": "دمشق", "en": "Damascus" } } },
   "total_cost": { "amount": "500000.0000", "currency": "USD" },
   "minimum_participation": { "amount": "1000.0000", "currency": "USD" },
   "collection_closes_on": "2027-01-31",
+  "is_open": true,
+  "closed_at": null,
   "investment_starts_on": "2027-02-01",
   "investment_starts_precision": "day",
-  "expected_return": { "percentage": "12.50", "note": "سنوي تقديري", "period": "annual", "is_estimated": true },
+  "expected_return": { "percentage": "12.50", "max_percentage": "16.00", "note": "سنوي تقديري", "period": "annual", "is_estimated": true },
   "funds_return_on": "2029-02-01",
   "payback_months": 24,
   "completion_percentage": 0,
@@ -4469,11 +4497,18 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
   "submission_version": 0,
   "last_decision_reason": null,
   "submitted_at": null,
-  "interest_count": 0
+  "close_reason": null,
+  "interest_count": 0,
+  "views_count": 0,
+  "completion_updates": [{ "id": "uuid", "completion_percentage": 60, "previous_percentage": 40, "note": "…", "status": "pending_review", "decision_reason": null, "submitted_at": "…", "decided_at": null }]
 }
 ```
 
-- `files` في رؤية الموظف تشمل الملفات غير العامة (`is_public: false`). `interest_count` يظهر للموظف فقط.
+- `files` في رؤية الموظف تشمل الملفات غير العامة (`is_public: false`). `interest_count` و`views_count` و`close_reason` و`completion_updates` تظهر للموظف فقط.
+- `reference`: رقم الفرصة (`OPP-` ثم 4 أرقام على الأقل). `sector`: `residential` \| `commercial` \| `agricultural` \| `tourism` أو `null`. `location`: المنطقة ومحافظتها الأم، و`region` نسخة من `location.region` للتوافق.
+- `is_open = false` بعد يوم `collection_closes_on` بتوقيت الخادم، أو حين تغلق الشركة الفرصة مبكراً. عندها `closed_at` وقت الإغلاق، و`close_reason` نص كتبته الشركة أو `null`.
+- `expected_return.max_percentage`: الطرف الأعلى لعائد على شكل مجال («12–16%»)، أو `null` لرقم واحد.
+- `completion_updates`: تحديثات نسبة الاكتمال التي أرسلتها الشركة، الأحدث أولاً. `status`: `pending_review` \| `approved` \| `rejected`. التحديث المعلّق يُراجَع من §30.17 كموضوع `opportunity_completion_update`.
 - `investment_starts_precision`: `day` \| `month` (الافتراضي `day`).
 - `expected_return.period`: `annual` \| `total` أو `null`؛ `is_estimated` افتراضياً `true`.
 - `payback_months`: عدد الأشهر الكاملة من `investment_starts_on` حتى `funds_return_on`.
@@ -4513,6 +4548,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 ```json
 {
   "id": "uuid",
+  "reference": "INT-0042",
   "opportunity_id": "uuid",
   "seeker": { "id": "uuid", "display_name": "…", "phone_masked": "+963*******45" },
   "expected_amount": { "amount": "5000.0000", "currency": "USD" },
@@ -4567,6 +4603,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `payment_method` | مطلوب: `cash` \| `installments` \| `both` |
 | `units` | اختياري، ≤200 عنصر؛ **يستبدل** قائمة الوحدات بالكامل عند إرساله |
 | `units.*.unit_code` | اختياري/null، ≤40، غير مكرر داخل الطلب (دون تمييز حالة الأحرف) |
+| `units.*.property_type_id` | اختياري/null، UUID لنوع عقار **نشط** |
 | `units.*.details` | مطلوب، 2–500 |
 | `units.*.rooms` | اختياري/null، 0–99 |
 | `units.*.area_sqm` | مطلوب، حتى خانتين عشريتين، >0 |
@@ -4691,6 +4728,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | الحقل | القواعد |
 | --- | --- |
 | `kind` | مطلوب: `deal` \| `collective_fund` |
+| `sector` | اختياري/null: `residential` \| `commercial` \| `agricultural` \| `tourism` |
 | `title` | مطلوب، 3–200 |
 | `underlying_description` | مطلوب، 10–5000 (وصف المشروع أو العقار محل الاستثمار) |
 | `region_id` | اختياري/null، منطقة نشطة |
@@ -4701,12 +4739,13 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `investment_starts_on` | مطلوب، `YYYY-MM-DD` |
 | `investment_starts_precision` | اختياري: `day` \| `month` |
 | `expected_return_percentage` | مطلوب، 0–1000، حتى خانتين |
+| `expected_return_max_percentage` | اختياري/null، 0–1000، حتى خانتين. الطرف الأعلى حين يكون العائد مجالاً |
 | `expected_return_note` | اختياري/null، ≤500 |
 | `return_period` | اختياري/null: `annual` \| `total` |
 | `return_is_estimated` | اختياري، منطقي |
 | `funds_return_on` | مطلوب، `YYYY-MM-DD`، **بعد** `investment_starts_on` |
 | `completion_percentage` | اختياري، 0–100 |
-| `status`, `publisher_type`, `company_organization_id`, `published_at`, `disclaimer`, `disclaimer_version_id`, `interests`, `payment_method` + حقول الدفع | **ممنوعة** |
+| `status`, `publisher_type`, `company_organization_id`, `published_at`, `disclaimer`, `disclaimer_version_id`, `interests`, `reference`, `closed_at`, `payment_method` + حقول الدفع | **ممنوعة** |
 
 | خطأ 422 | السبب |
 | --- | --- |
@@ -4754,7 +4793,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 
 | Query | القواعد |
 | --- | --- |
-| `subject_type` | `project` \| `progress_update` \| `opportunity` |
+| `subject_type` | `project` \| `progress_update` \| `opportunity` \| `opportunity_completion_update` |
 | `status` | `open` (افتراضي) \| `decided` |
 | `page` | ≥1 |
 
@@ -4769,6 +4808,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `project` | `{ "task": ReviewTask, "project": Project }` |
 | `opportunity` | `{ "task": ReviewTask, "opportunity": Opportunity }` |
 | `progress_update` | `{ "task": ReviewTask, "project": Project, "progress_update_id": "uuid" }` — ابحث عن التحديث داخل `project.progress_updates` |
+| `opportunity_completion_update` | `{ "task": ReviewTask, "opportunity": Opportunity, "completion_update_id": "uuid" }` — ابحث عن التحديث داخل `opportunity.completion_updates`. في ReviewTask يكون `opportunity_id` معبّأً |
 
 العرض لا يحجز المهمة؛ احجزها صراحةً (§30.19).
 
@@ -4810,6 +4850,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | --- | --- | --- | --- |
 | project / opportunity | `published` (+`published_at`) | `rejected` | `changes_requested` |
 | progress_update | `approved` ويصبح `completion_percentage` للمشروع هو نسبة التحديث | `rejected` (النسبة العامة لا تتغير) | **غير مسموح** |
+| opportunity_completion_update | `approved` ويصبح `completion_percentage` للفرصة هو نسبة التحديث | `rejected` (النسبة العامة لا تتغير) | **غير مسموح** |
 
 يُرسل إشعار للناشر بالنتيجة.
 
@@ -4817,7 +4858,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | --- | --- |
 | 409 `REVIEW_ALREADY_DECIDED` | المهمة أو الموضوع لم يعد بانتظار هذه النسخة من المراجعة |
 | 409 `REVIEW_CLAIM_REQUIRED` | لا تملك حجزاً سارياً، أو التوكن خاطئ/قديم |
-| 422 `REVIEW_DECISION_NOT_ALLOWED` | `request_changes` على تحديث إنجاز |
+| 422 `REVIEW_DECISION_NOT_ALLOWED` | `request_changes` على تحديث إنجاز مشروع أو تحديث نسبة اكتمال فرصة |
 
 ---
 
@@ -5077,7 +5118,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 {
   "data": {
     "featuring_options": [{ "days": 7, "price_usd": "10.00" }, { "days": 14, "price_usd": "18.50" }],
-    "promotion_options": [{ "placement": "home", "target_type": "organization", "days": 7, "price_usd": "25.00" }],
+    "promotion_options": [{ "placement": "home", "target_type": "organization", "days": 7, "price_per_day_usd": "6.00", "price_usd": "42.00" }],
     "promotion_capacity": { "home": 5, "search": null },
     "gateway_currency": "SYP",
     "checkout_expiry_minutes": 30,
@@ -5101,7 +5142,10 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | `promotion_options.*.placement` | مطلوب: `home` \| `search` |
 | `promotion_options.*.target_type` | مطلوب: `organization` \| `listing` |
 | `promotion_options.*.days` | مطلوب، 1–365 |
-| `promotion_options.*.price_usd` | مطلوب، حتى خانتين، >0، ≤100000. تكرار (الموضع، نوع الهدف، المدة) ← 422 على `promotion_options` |
+| `promotion_options.*.price_per_day_usd` | مطلوب، حتى خانتين، >0، ≤10000. السعر اليومي («6 USD يومياً») |
+| `promotion_options.*.price_usd` | **ممنوع** في الإرسال (422). الخادم يحسبه = السعر اليومي × `days` ويعيده في الرد |
+
+قاعدتان على `promotion_options` (422 على الحقل نفسه): لا تتكرر المدة نفسها لنفس (الموضع، نوع الهدف)، ولكل (موضع، نوع هدف) سعر يومي واحد لكل مدده. لتغيير السعر غيّره في كل صفوف الزوج معاً.
 | `promotion_capacity` | **اختياري**: `{ "home": 1–1000 \| null, "search": 1–1000 \| null }`؛ أقصى عدد ترويجات تعمل معاً في الموضع، و `null` بلا حد |
 
 - **لا أسعار افتراضية:** حتى يضبطها المدير لا يمكن شراء التمييز (422 `FEATURING_OPTION_UNKNOWN`) ولا الترويج (422 `PROMOTION_OPTION_UNKNOWN`).
@@ -5135,7 +5179,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | --- | --- |
 | `amount_received` | اختياري، رقم عشري حتى خانتين، >0، بعملة التحصيل. الافتراضي `gateway_amount.amount` |
 | `transaction_reference` | اختياري، ≤120. رقم عملية شام كاش، ويصبح `gateway_reference` |
-| `note` | اختياري، ≤500. ملاحظة داخلية |
+| `note` | اختياري، ≤500. ملاحظة داخلية تظهر في `review.note` للموظفين، ولا يراها الدافع |
 
 - اعتمد بعد التحقق من وصول المبلغ إلى حساب الإدارة.
 - يُقبل لأي دفعة يدوية غير ناجحة. المبلغ المختلف أو الدفعة المغلقة مسبقاً يُعلَّمان `reconciliation_status: mismatch`.
