@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
+use Modules\Content\Infrastructure\Persistence\Models\AppScreen;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Infrastructure\Persistence\Models\Interest;
@@ -85,7 +86,8 @@ class DemoContentSeedAndPurgeTest extends TestCase
         }
         $this->assertSame($settingsBefore, DB::table('payment_settings')->pluck('key')->all(), 'Only the payment settings the seed added are removed.');
         $this->assertDatabaseCount(DemoContentLedger::TABLE, 0);
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        $demoFiles = array_filter(Storage::disk('public')->allFiles(), fn (string $file): bool => ! str_starts_with($file, AppScreen::DIRECTORY.'/'));
+        $this->assertSame([], array_values($demoFiles), 'Only the bundled splash and welcome backdrops (reference data, not demo) stay.');
         $this->assertSame([], Storage::disk('local')->allFiles());
 
         $this->artisan('inside:demo-purge', ['--force' => true])->expectsOutputToContain('Nothing to delete')->assertSuccessful();
