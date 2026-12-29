@@ -961,7 +961,7 @@
               "host": ["{{base_url}}"],
               "path": ["api", "{{api_version}}", "public", "support"]
             },
-            "description": "§6.3.1 أزرار المساعدة وشاشة «المساعدة والدعم» (1:7327). يعيد phone و whatsapp و whatsapp_url و email و hours_ar و hours_en، وكل قيمة null إن لم تُضبط (INSIDE_CONTACT_PHONE / INSIDE_CONTACT_WHATSAPP / INSIDE_CONTACT_EMAIL / INSIDE_SUPPORT_HOURS_AR / INSIDE_SUPPORT_HOURS_EN).",
+            "description": "§6.3.1 أزرار المساعدة وشاشة «المساعدة والدعم» (1:7327). يعيد phone و whatsapp و whatsapp_url و email و hours_ar و hours_en. كل قيمة من إعدادات «قنوات الدعم» في لوحة التحكم أولاً، وما تُرك فارغاً هناك من إعدادات الخادم (INSIDE_CONTACT_PHONE / INSIDE_CONTACT_WHATSAPP / INSIDE_CONTACT_EMAIL / INSIDE_SUPPORT_HOURS_AR / INSIDE_SUPPORT_HOURS_EN)، و null إن لم تُضبط في أيٍّ منهما. الكائن نفسه في support من public/app-screens.",
             "auth": { "type": "noauth" }
           }
         },
@@ -4859,7 +4859,7 @@
                 }
               ]
             },
-            "description": "الشاشة: المكاتب. أصحاب شارة التوثيق أولاً ثم الأكثر عقارات ظاهرة. يلتقط office_slug و public_organization_id.",
+            "description": "الشاشة: المكاتب. أصحاب شارة التوثيق أولاً ثم الأكثر عقارات ظاهرة. كل بطاقة فيها member_since (وقت إنشاء المكتب، لسطر «على Inside منذ 2026»). يلتقط office_slug و public_organization_id.",
             "auth": {
               "type": "noauth"
             }
@@ -5513,7 +5513,7 @@
                 "organizations"
               ]
             },
-            "description": "الشاشات: حساب مكتب (07) ومطوّر عقاري (08) وشركة استثمار (09) بنفس المسار. الإلزامي commercial_name و address و region_id؛ contact_numbers (1–5) افتراضياً رقم المالك. type = real_estate_office (الافتراضي) أو property_developer أو investment_company، ويُختار مرة واحدة. الخادم ينشئ القدرة بحالة inactive ويضيف النوع إلى requested_account_types بنفسه، فلا ترسل PATCH /mobile/profile بعده. رقم السجل التجاري لا يُطلب من المكتب ولا عند الإرسال للتوثيق.\n\n409 ORGANIZATION_ALREADY_REGISTERED إن كان لديك مكتب (استخدم \"مكتبي\").",
+            "description": "الشاشات: حساب مكتب (07) ومطوّر عقاري (08) وشركة استثمار (09) بنفس المسار. الإلزامي commercial_name و address و region_id؛ contact_numbers (1–5) افتراضياً رقم المالك. type = real_estate_office (الافتراضي) أو property_developer أو investment_company، ويُختار مرة واحدة. الخادم ينشئ القدرة بحالة inactive ويضيف النوع إلى requested_account_types بنفسه، فلا ترسل PATCH /mobile/profile بعده. رقم السجل التجاري لا يُطلب من المكتب ولا عند الإرسال للتوثيق.\n\npast_projects_count اختياري (0–999 أو null، «منفّذ سابقاً») للمطوّر فقط (type = property_developer)؛ إرساله بقيمة مع نوع آخر ← 422 VALIDATION_ERROR في details.past_projects_count.\n\n409 ORGANIZATION_ALREADY_REGISTERED إن كان لديك مكتب (استخدم \"مكتبي\").",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"real_estate_office\",\n  \"commercial_name\": \"{{organization_name}}\",\n  \"address\": \"{{organization_address}}\",\n  \"contact_numbers\": [\n    \"{{organization_contact_phone}}\"\n  ],\n  \"whatsapp_number\": \"{{organization_contact_phone}}\",\n  \"region_id\": \"{{region_id}}\",\n  \"description\": \"{{organization_description}}\"\n}",
@@ -5784,7 +5784,7 @@
                 "{{organization_id}}"
               ]
             },
-            "description": "§14.3 كل الحقول اختيارية (ومنها working_hours حتى 120 حرفاً، و description حتى 300). يعيد نفس كائن \"مكتبي\". للمكتب الموثّق: 200، وتُطبّق contact_numbers و whatsapp_number و address و region_id و working_hours و description والصور فوراً، بينما commercial_name و commercial_registration_number يُنشئان طلب مراجعة يظهر في pending_changes (والطلب الجديد يلغي المعلّق). 409 ORGANIZATION_NOT_EDITABLE (مع details.verification_status) أثناء المراجعة فقط، و403 لمكتب موقوف، و422 لرقم سجل مستخدم.",
+            "description": "§14.3 كل الحقول اختيارية (ومنها working_hours حتى 120 حرفاً، و description حتى 300). يعيد نفس كائن \"مكتبي\". للمكتب الموثّق: 200، وتُطبّق contact_numbers و whatsapp_number و address و region_id و working_hours و description والصور فوراً، بينما commercial_name و commercial_registration_number يُنشئان طلب مراجعة يظهر في pending_changes (والطلب الجديد يلغي المعلّق). 409 ORGANIZATION_NOT_EDITABLE (مع details.verification_status) أثناء المراجعة فقط، و403 لمكتب موقوف، و422 لرقم سجل مستخدم.\n\npast_projects_count (0–999، و null يمسحه) يُطبّق فوراً، ويُقبل فقط إن كانت للجهة قدرة property_developer بأي حالة؛ وإلا 422 VALIDATION_ERROR في details.past_projects_count حتى مع null. يظهر في صفحة المطوّر العامة كـ stats.completed_projects_count.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"commercial_name\": \"{{organization_name}}\",\n  \"address\": \"{{organization_address}}\",\n  \"commercial_registration_number\": \"{{commercial_registration_number}}\",\n  \"contact_numbers\": [\n    \"{{organization_contact_phone}}\"\n  ],\n  \"whatsapp_number\": \"{{organization_contact_phone}}\",\n  \"description\": \"{{organization_description}}\"\n}",
@@ -8132,7 +8132,7 @@
                 "me"
               ]
             },
-            "description": "subscription = الاشتراك الساري الآن حتى لو دُفع تجديد لم يبدأ، وإلا المجدول (تجربة قبل الإطلاق)، وإلا الأحدث، أو null. next_subscription = اشتراك مجدول يبدأ بعد الحالي (التجديد المدفوع)، أو null، ويكون null دائماً إن لم يوجد اشتراك ساري؛ days_remaining فيه محسوب حتى نهاية الفترة التالية. كلاهما فيه package_id و package_code (رمز الباقة الثابت لتنسيق البطاقة) و price و duration_days و days_remaining و period_progress و scheduled_change والعدادات."
+            "description": "subscription = الاشتراك الساري الآن حتى لو دُفع تجديد لم يبدأ، وإلا المجدول (تجربة قبل الإطلاق)، وإلا الأحدث، أو null. next_subscription = اشتراك مجدول يبدأ بعد الحالي (التجديد المدفوع)، أو null، ويكون null دائماً إن لم يوجد اشتراك ساري؛ days_remaining فيه محسوب حتى نهاية الفترة التالية. كلاهما فيه package_id و package_code (رمز الباقة الثابت لتنسيق البطاقة) و price و duration_days و days_remaining و period_progress و scheduled_change والعدادات.\n\ncounters.social_publication_quota = {total, used, remaining, period_end}، محسوب من طلبات النشر الاجتماعي في الشهر الجاري من الاشتراك (يساوي quota في GET social-publications). scheduled_change.keep_listing_ids = العقارات التي اختارها المكتب لتبقى ظاهرة بعد التخفيض، أو null. أثناء التجربة المجانية features.verified_badge = false دائماً، حتى في باقة تتضمن الشارة."
           }
         },
         {
@@ -8202,7 +8202,7 @@
                 "trial"
               ]
             },
-            "description": "مرة واحدة لكل صاحب حساب ولكل سجل تجاري إن وُجد، لمكتب موثّق: 409 TRIAL_ALREADY_CLAIMED، 422 TRIAL_NOT_AVAILABLE، 409 ORGANIZATION_NOT_VERIFIED، 403 ORGANIZATION_SUSPENDED، 409 ACTIVE_SUBSCRIPTION_EXISTS.",
+            "description": "مرة واحدة لكل صاحب حساب ولكل سجل تجاري إن وُجد، لمكتب موثّق: 409 TRIAL_ALREADY_CLAIMED، 422 TRIAL_NOT_AVAILABLE، 409 ORGANIZATION_NOT_VERIFIED، 403 ORGANIZATION_SUSPENDED، 409 ACTIVE_SUBSCRIPTION_EXISTS.\n\nالتجربة لا تمنح شارة «معتمد»: features.verified_badge = false و verified_badge_eligible = false طوال التجربة، وبقية حقوق الباقة تعمل. الترقية المدفوعة من التجربة تأخذ شارة الباقة الجديدة.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\"\n}",
@@ -8367,6 +8367,12 @@
                       "if (missing.length) {",
                       "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
                       "    pm.execution.skipRequest();",
+                      "} else {",
+                      "    const body = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+                      "    if (!String(pm.variables.get('my_listing_id') || '').trim()) {",
+                      "        delete body.keep_listing_ids;",
+                      "    }",
+                      "    pm.request.body.update(JSON.stringify(body, null, 2));",
                       "}"
                     ]
                   }
@@ -8421,10 +8427,10 @@
                     "scheduled-change"
                   ]
                 },
-                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nللتخفيض فقط ويسري عند التجديد التالي (422 PACKAGE_CHANGE_NOT_DOWNGRADE)؛ 409 SUBSCRIPTION_NOT_ACTIVE. يعيد subscription مع scheduled_change.",
+                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nللتخفيض فقط ويسري عند التجديد التالي (422 PACKAGE_CHANGE_NOT_DOWNGRADE)؛ 409 SUBSCRIPTION_NOT_ACTIVE. يعيد subscription مع scheduled_change.\n\nkeep_listing_ids اختياري (شاشة «اختر العقارات الظاهرة»): uuid بلا تكرار، حتى 500، وعددها لا يتجاوز listing_limit للباقة الجديدة، وكلها عقارات مكتب لهذا المكتب غير مؤرشفة. غير ذلك ← 422 VALIDATION_ERROR في details.keep_listing_ids (أو .N). لا ترسل null؛ احذف الحقل ليبقى الأحدث ظاهراً، أو أرسل [] صراحةً. عند بدء التجديد بالباقة الأصغر تبقى العقارات المختارة ظاهرة أولاً ويُخفى الباقي فوق الحد. الاستجابة تعيد الاختيار في scheduled_change.keep_listing_ids (null إن لم يُرسل). لتغيير الاختيار أعد الطلب نفسه؛ إلغاء التخفيض يمسحه.\n\nالسكربت يحذف keep_listing_ids إن كان my_listing_id فارغاً. my_listing_id يجب أن يكون عقار مكتب (لا عقار مالك).",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\"\n}",
+                  "raw": "{\n  \"package_version_id\": \"{{package_version_id}}\",\n  \"keep_listing_ids\": [\n    \"{{my_listing_id}}\"\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -8568,7 +8574,7 @@
                     "social-publications"
                   ]
                 },
-                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SOCIAL_PUBLICATION=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquota للشهر الحالي وآخر 100 طلب (status: new|scheduled|published|cancelled)."
+                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SOCIAL_PUBLICATION=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquota للشهر الحالي وآخر 100 طلب (status: new|scheduled|published|cancelled). كل طلب يحمل listing {id, reference, title_ar, title_en} (العنوان قد يكون null فاعرض reference؛ والكائن null إن لم يبقَ للعقار سجل)، وكذلك عناصر الإنشاء والإلغاء."
               }
             },
             {
@@ -9612,7 +9618,7 @@
                 "service-types"
               ]
             },
-            "description": "الشاشة: الخدمات قبل تسجيل الدخول. الأنواع النشطة مرتبة بـ display_order. 60 طلباً/دقيقة.",
+            "description": "الشاشة: الخدمات قبل تسجيل الدخول (Figma 1:6440). الأنواع النشطة مرتبة بـ display_order. 60 طلباً/دقيقة. price = {amount, currency} أو null («يحدد عند التواصل»). القيم المزروعة: inspection و professional_photography بـ 25 USD، و social_media_marketing و legal_consultation بلا سعر؛ الأسماء والأسعار تُدار من لوحة التحكم فلا تثبّتها في التطبيق.",
             "auth": {
               "type": "noauth"
             }
@@ -9847,7 +9853,7 @@
                 }
               ]
             },
-            "description": "قائمة طلبات المستخدم الأحدث أولاً مع contacted_at و scheduled_at."
+            "description": "قائمة طلبات المستخدم الأحدث أولاً مع contacted_at و scheduled_at. كل طلب يحمل listing {id, reference, title_ar, title_en} لاسم العقار في «طلباتي من الخدمات»، أو null إن لم يُربط عقار."
           }
         },
         {
@@ -9910,7 +9916,7 @@
                 "{{service_request_id}}"
               ]
             },
-            "description": "الطلب مع سجل الحالات. طلب غيرك يعيد 404."
+            "description": "الطلب مع سجل الحالات و listing {id, reference, title_ar, title_en}|null. طلب غيرك يعيد 404."
           }
         },
         {
@@ -10805,7 +10811,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: المشاريع. starting_price و cover_image_url و units_count و available_units_count و publisher.verified، ومعها reference (PRJ-0031) و location.governorate و unit_property_types («شقق ومكاتب») و is_favorite.\n\nis_favorite = null بلا توكن؛ أرسل Bearer العميل (Authorization) ليصل true/false.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: المشاريع. starting_price و cover_image_url و units_count و available_units_count و publisher.verified و publisher.logo_url (شعار المطوّر أو null)، ومعها reference (PRJ-0031) و location.governorate و unit_property_types («شقق ومكاتب») و is_favorite.\n\nis_favorite = null بلا توكن؛ أرسل Bearer العميل (Authorization) ليصل true/false.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10891,7 +10897,7 @@
                     "{{project_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تفاصيل المشروع. الوحدات (unit_code, property_type, rooms, availability) و unit_property_types والوسائط والجدول الزمني المعتمد و share_url و disclaimer، ومعها reference و location.governorate و is_favorite (القلب).\n\nكل قراءة تُحسب مشاهدة (مرة لكل زائر في اليوم). is_favorite = null بلا توكن؛ أرسل Bearer العميل ليصل true/false. منظمة مطوّر موقوفة أو مشروع محذوف = 404.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تفاصيل المشروع. الوحدات (unit_code, property_type, rooms, availability) و unit_property_types والوسائط والجدول الزمني المعتمد و share_url (يفتح صفحة الويب /projects/{id} أو التطبيق) و disclaimer و publisher.logo_url، ومعها reference و location.governorate و is_favorite (القلب).\n\nكل قراءة تُحسب مشاهدة (مرة لكل زائر في اليوم). is_favorite = null بلا توكن؛ أرسل Bearer العميل ليصل true/false. منظمة مطوّر موقوفة أو مشروع محذوف = 404.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10963,7 +10969,7 @@
                     "{{developer_organization_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة المطوّر العامة. organization {id, slug, type, name, logo_url, about, location {region, governorate, address}, contact {phone, whatsapp}, verified, member_since}، و stats {projects_count, units_count, completed_projects_count = null}، و recent_projects (حتى 5، الأحدث نشراً)، و share_url.\n\n404 إن لم تكن المنظمة نشطة بقدرة property_developer مفعّلة. «عرض الكل» = المشاريع مع organization_id.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة المطوّر العامة. organization {id, slug, type, name, logo_url, about, location {region, governorate, address}, contact {phone, whatsapp}, verified, member_since}، و stats {projects_count, units_count, completed_projects_count}، و recent_projects (حتى 5، الأحدث نشراً)، و share_url (يفتح صفحة الويب /developers/{id} أو التطبيق).\n\ncompleted_projects_count = past_projects_count الذي يُدخله المطوّر في مكتبي (0–999)، و null إن لم يُدخله فأخفِ الرقم؛ 0 قيمة صحيحة.\n\n404 إن لم تكن المنظمة نشطة بقدرة property_developer مفعّلة. «عرض الكل» = المشاريع مع organization_id.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -11327,7 +11333,7 @@
                     "{{company_organization_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة الشركة العامة. organization بشكل صفحة المطوّر (type = investment_company)، و stats {published_opportunities_count (المفتوحة فقط), total_capital [{amount, currency}] (الدولار أولاً), closed_opportunities_count}، و recent_opportunities (حتى 5 مفتوحة)، و share_url.\n\n404 إن لم تكن المنظمة نشطة بقدرة investment_company مفعّلة. «عرض الكل» = الفرص مع organization_id (بدون التي أغلقتها الشركة، مع أنها تُحتسب في closed_opportunities_count).",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة الشركة العامة. organization بشكل صفحة المطوّر (type = investment_company)، و stats {published_opportunities_count (المفتوحة فقط), total_capital [{amount, currency}] (الدولار أولاً), closed_opportunities_count}، و recent_opportunities (حتى 5 مفتوحة)، و share_url (يفتح صفحة الويب /companies/{id} أو التطبيق).\n\n404 إن لم تكن المنظمة نشطة بقدرة investment_company مفعّلة. «عرض الكل» = الفرص مع organization_id (بدون التي أغلقتها الشركة، مع أنها تُحتسب في closed_opportunities_count).",
                 "auth": {
                   "type": "noauth"
                 }
