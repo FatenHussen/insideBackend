@@ -9,6 +9,7 @@ use App\Shared\Contracts\NotificationDispatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Brokerage\Application\Services\InquiryFollowUp;
@@ -25,6 +26,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Application\Services\InterestRegistry;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
+use Modules\Investments\Application\Services\InvestmentMediaStore;
 use Modules\Investments\Application\Services\OpportunityPublishing;
 use Modules\Investments\Application\Services\ProgressUpdates;
 use Modules\Investments\Application\Services\ProjectPublishing;
@@ -33,6 +35,7 @@ use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
 use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 use Modules\Investments\Infrastructure\Persistence\Models\ReviewTask as InvestmentReviewTask;
 use Modules\Listings\Application\Services\ListingFeaturingService;
 use Modules\Listings\Application\Services\ListingPublishing;
@@ -330,6 +333,24 @@ class DemoAccountSeeder extends Seeder
         if ($this->replaceDemoBrokerageTerms()) {
             $rows[] = ['brokerage_terms', '-', 'شروط الوساطة', 'placeholder replaced with the starter text'];
         }
+        $relabelled = $this->dropDemoLabels();
+        if ($relabelled > 0) {
+            $rows[] = ['labels', '-', 'أسماء وأوصاف', $relabelled.' records no longer marked «تجريبي»'];
+        }
+        $units = ProjectUnit::query()->whereIn('project_id', $this->ledger->ids('investment_projects'))->whereNull('property_type_id')
+            ->update(['property_type_id' => PropertyType::query()->where('code', 'apartment')->value('id')]);
+        if ($units > 0) {
+            $rows[] = ['project_units', '-', 'وحدات المشاريع', $units.' units typed as apartments'];
+        }
+        $documents = $this->opportunityDocuments();
+        if ($documents > 0) {
+            $rows[] = ['opportunity_files', '-', 'نشرة الاكتتاب ودراسة الجدوى', $documents.' opportunities given their PDFs'];
+        }
+        if (Schema::hasColumn('organizations', 'past_projects_count')) {
+            $developers = OrganizationCapability::query()->where('type', OrganizationCapability::TYPE_DEVELOPER)->select('organization_id');
+            Organization::query()->whereIn('id', $this->ledger->ids('organizations'))->whereIn('id', $developers)
+                ->whereNull('past_projects_count')->update(['past_projects_count' => 12]);
+        }
         $organizations = Organization::query()->whereIn('id', $this->ledger->ids('organizations'))
             ->where(fn ($query) => $query->whereNull('logo_path')->orWhereNull('cover_path'))->get();
         foreach ($organizations as $organization) {
@@ -341,6 +362,78 @@ class DemoAccountSeeder extends Seeder
         }
 
         return $rows;
+    }
+
+    /**
+     * Earlier seeds marked names with «(تجريبي)» and ended descriptions with
+     * {@see self::DEMO_NOTE}; the screens show neither. Only records of this
+     * seeder that still carry the mark are changed.
+     *
+     * @return int The number of records changed.
+     */
+    private function dropDemoLabels(): int
+    {
+        $changed = 0;
+        $targets = [
+            [Organization::class, ['commercial_name']],
+            [Project::class, ['name', 'description']],
+            [Opportunity::class, ['title', 'underlying_description']],
+            [Banner::class, ['title_ar']],
+        ];
+        foreach ($targets as [$model, $columns]) {
+            $records = $model::query()->whereIn('id', $this->ledger->ids((new $model)->getTable()))
+                ->where(function ($query) use ($columns): void {
+                    foreach ($columns as $column) {
+                        $query->orWhere($column, 'like', '%(تجريبي)%')->orWhere($column, 'like', '%'.self::DEMO_NOTE.'%');
+                    }
+                })->get();
+            foreach ($records as $record) {
+                foreach ($columns as $column) {
+                    $record->{$column} = trim(str_replace([' (تجريبي)', ' '.self::DEMO_NOTE, self::DEMO_NOTE], '', (string) $record->{$column}));
+                }
+                if ($record instanceof Project && $record->description === 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة.') {
+                    $record->description = 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة، وتسليم على مراحل حسب نسبة الإنجاز.';
+                }
+                if ($record instanceof Opportunity && $record->underlying_description === 'فرصة استثمارية مع تقارير دورية للمستثمرين.') {
+                    $record->underlying_description = 'فرصة استثمارية مع تقارير دورية للمستثمرين وحساب مستقل لأموال المشروع.';
+                }
+                $record->save();
+                $changed++;
+            }
+        }
+
+        $listings = Listing::query()->whereIn('id', $this->ledger->ids('listings'))->where('description', 'like', '%'.self::DEMO_NOTE.'%')->get();
+        foreach ($listings as $listing) {
+            $prefix = trim(str_replace(self::DEMO_NOTE, '', (string) $listing->description));
+            $listing->forceFill(['description' => trim($prefix.' '.$this->listingDescription($listing->only(['area_sqm', 'rooms', 'bathrooms', 'floor', 'furnishing'])))])->save();
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Screen 12: every demo opportunity offers «نشرة الاكتتاب.pdf» and
+     * «دراسة الجدوى.pdf» besides its photos.
+     *
+     * @return int The number of opportunities given documents.
+     */
+    private function opportunityDocuments(): int
+    {
+        $opportunities = Opportunity::query()->whereIn('id', $this->ledger->ids('investment_opportunities'))
+            ->whereDoesntHave('files', fn ($files) => $files->where('kind', OpportunityFile::KIND_DOCUMENT))->get();
+        $media = app(InvestmentMediaStore::class);
+        foreach ($opportunities as $opportunity) {
+            $order = (int) OpportunityFile::query()->where('opportunity_id', $opportunity->id)->max('display_order');
+            foreach (['نشرة الاكتتاب.pdf' => 'Subscription prospectus', 'دراسة الجدوى.pdf' => 'Feasibility study'] as $name => $heading) {
+                $file = new OpportunityFile;
+                $file->forceFill($media->store($this->pdf($name, $heading), 'investments/opportunities/'.$opportunity->id) + [
+                    'opportunity_id' => $opportunity->id, 'kind' => OpportunityFile::KIND_DOCUMENT, 'is_public' => true, 'display_order' => ++$order,
+                ])->save();
+            }
+        }
+
+        return $opportunities->count();
     }
 
     private function productionSeedAllowed(): bool
@@ -868,6 +961,7 @@ class DemoAccountSeeder extends Seeder
     private function project(User $owner, Organization $organization, string $name, string $region, string $address, int $completion, array $units, ?string $decision = null, ?string $reason = null): Project
     {
         $projects = app(ProjectPublishing::class);
+        $apartmentTypeId = (string) PropertyType::query()->where('code', 'apartment')->value('id');
         $project = $projects->createDraft([
             'name' => $name,
             'description' => 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة، وتسليم على مراحل حسب نسبة الإنجاز.',

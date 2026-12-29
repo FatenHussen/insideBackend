@@ -52,18 +52,19 @@ trait DemoSeedingToolkit
 {
     /**
      * The packages screens (1:14648): name, tagline, monthly USD price, active
-     * listings, featured credits, social posts, search priority, order, and
+     * listings, featured credits, social posts, search priority, order,
      * whether the one-month free trial runs on it (1:13957 shows the trial on
-     * Professional).
+     * Professional) and the verified badge (not included in Basic).
      *
-     * @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int, 7: int, 8: int, 9: bool, 10: int, 11: bool}>
+     * @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int, 7: int, 8: int, 9: bool, 10: int, 11: bool, 12: bool}>
      */
     private const DEMO_PACKAGES = [
-        ['demo_basic', 'أساسية', 'Basic', 'للعقارات القليلة', 'For a few properties', '29', 10, 2, 0, false, 97, false],
-        ['demo_professional', 'احترافية', 'Professional', 'للمكاتب النشطة', 'For active offices', '59', 25, 5, 4, true, 98, true],
-        ['demo_elite', 'نخبة', 'Elite', 'للمكاتب الكبيرة', 'For large offices', '99', 60, 12, 10, true, 99, false],
+        ['demo_basic', 'أساسية', 'Basic', 'للعقارات القليلة', 'For a few properties', '29', 10, 2, 0, false, 97, false, false],
+        ['demo_professional', 'احترافية', 'Professional', 'للمكاتب النشطة', 'For active offices', '59', 25, 5, 4, true, 98, true, true],
+        ['demo_elite', 'نخبة', 'Elite', 'للمكاتب الكبيرة', 'For large offices', '99', 60, 12, 10, true, 99, false, true],
     ];
 
+    /** The note earlier seeds ended descriptions with; {@see DemoAccountSeeder::dropDemoLabels()} removes it. */
     private const DEMO_NOTE = 'إعلان تجريبي لاختبار تطبيق INSIDE.';
 
     /** The manual-transfer method the demo payments use. */
@@ -208,7 +209,7 @@ trait DemoSeedingToolkit
         $listing = $publishing->createDraft($publisher, $publisherType, $typeId, $purposeId, $wizardStep);
         $fields = array_diff_key($details, ['region' => true, 'attributes' => true]) + [
             'region_id' => $this->regionId((string) $details['region']),
-            'description' => self::DEMO_NOTE,
+            'description' => $this->listingDescription($details),
             'attributes' => $this->attributeValues($typeId, (array) ($details['attributes'] ?? [])),
         ];
         if ($wizardStep !== null) {
@@ -238,6 +239,40 @@ trait DemoSeedingToolkit
 
             return $listing->refresh();
         });
+    }
+
+    /**
+     * A description in the voice of the listing screens, from the listing's
+     * own area, rooms, bathrooms, floor and furnishing.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    private function listingDescription(array $details): string
+    {
+        $count = fn (int $value, string $one, string $two, string $many): string => match (true) {
+            $value === 1 => $one, $value === 2 => $two, default => $value.' '.$many,
+        };
+        $parts = [];
+        if (isset($details['area_sqm'])) {
+            $parts[] = 'مساحة '.(int) $details['area_sqm'].' م²';
+        }
+        if (isset($details['rooms'])) {
+            $parts[] = $count((int) $details['rooms'], 'غرفة واحدة', 'غرفتان', 'غرف');
+        }
+        if (isset($details['bathrooms'])) {
+            $parts[] = $count((int) $details['bathrooms'], 'حمام واحد', 'حمامان', 'حمامات');
+        }
+        if (isset($details['floor'])) {
+            $parts[] = (int) $details['floor'] === 0 ? 'طابق أرضي' : 'الطابق '.(int) $details['floor'];
+        }
+        $parts[] = match ($details['furnishing'] ?? null) {
+            Listing::FURNISHING_FURNISHED => 'مفروش بالكامل',
+            Listing::FURNISHING_SEMI_FURNISHED => 'مفروش جزئياً',
+            Listing::FURNISHING_UNFURNISHED => 'غير مفروش',
+            default => null,
+        };
+
+        return implode('، ', array_filter($parts)).'. قريب من الخدمات والمواصلات، والمعاينة بموعد مسبق.';
     }
 
     /**
@@ -353,7 +388,7 @@ trait DemoSeedingToolkit
         }
 
         $versions = [];
-        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, $price, $limit, $featured, $social, $priority, $order, $trial]) {
+        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, $price, $limit, $featured, $social, $priority, $order, $trial, $badge]) {
             $package = SubscriptionPackage::query()->firstOrCreate(['code' => $code], [
                 'name_ar' => $nameAr, 'name_en' => $nameEn, 'is_active' => true,
                 'display_order' => $order, 'created_by' => $this->reviewer->id,
@@ -366,7 +401,7 @@ trait DemoSeedingToolkit
                     'version_number' => (int) SubscriptionPackageVersion::query()->where('package_id', $package->id)->max('version_number') + 1,
                     'name_ar' => $nameAr, 'name_en' => $nameEn, 'tagline_ar' => $taglineAr, 'tagline_en' => $taglineEn,
                     'price_amount' => $price, 'price_currency' => 'USD', 'duration_days' => 30, 'listing_limit' => $limit,
-                    'featured_credit' => $featured, 'social_publication_quota' => $social, 'includes_verified_badge' => true, 'includes_search_priority' => $priority,
+                    'featured_credit' => $featured, 'social_publication_quota' => $social, 'includes_verified_badge' => $badge, 'includes_search_priority' => $priority,
                     'trial_available' => $trial, 'status' => SubscriptionPackageVersion::STATUS_PUBLISHED, 'published_at' => now(), 'created_by' => $this->reviewer->id,
                 ])->save();
             }
@@ -386,7 +421,7 @@ trait DemoSeedingToolkit
     private function alignDemoPackages(): int
     {
         $updated = 0;
-        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, , $limit, $featured, $social, $priority, , $trial]) {
+        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, , $limit, $featured, $social, $priority, , $trial, $badge]) {
             $package = SubscriptionPackage::query()->where('code', $code)->first();
             if (! $package instanceof SubscriptionPackage || ! $this->ledger->owns($package) || ! str_ends_with((string) $package->name_ar, '(تجريبية)')) {
                 continue;
@@ -401,7 +436,7 @@ trait DemoSeedingToolkit
                 $version->forceFill([
                     'name_ar' => $nameAr, 'name_en' => $nameEn, 'tagline_ar' => $taglineAr, 'tagline_en' => $taglineEn,
                     'listing_limit' => $limit, 'featured_credit' => $featured, 'social_publication_quota' => $social,
-                    'includes_search_priority' => $priority, 'trial_available' => $trial,
+                    'includes_search_priority' => $priority, 'trial_available' => $trial, 'includes_verified_badge' => $badge,
                 ])->save();
             }
             $updated++;
@@ -514,6 +549,36 @@ trait DemoSeedingToolkit
      * duplicate detector never pairs two demo listings by their images and no
      * two transfer receipts share a hash.
      */
+    /** A one-page PDF for the investment document lists, under the given file name. */
+    private function pdf(string $fileName, string $heading): UploadedFile
+    {
+        $stream = 'BT /F1 22 Tf 72 760 Td ('.$heading.') Tj /F1 12 Tf 0 -30 Td (INSIDE sample document.) Tj ET';
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n".$stream."\nendstream",
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+        foreach ($objects as $index => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($index + 1)." 0 obj\n".$object."\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 ".(count($objects) + 1)."\n0000000000 65535 f \n";
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+        $pdf .= "trailer\n<< /Size ".(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+
+        $path = $this->workDirectory.'/document-'.(++$this->imageCounter).'.pdf';
+        file_put_contents($path, $pdf);
+
+        return new UploadedFile($path, $fileName, 'application/pdf', null, true);
+    }
+
     private function image(string $name, int $width, int $height): UploadedFile
     {
         $this->imageCounter++;

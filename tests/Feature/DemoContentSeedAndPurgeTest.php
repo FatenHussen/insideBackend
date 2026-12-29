@@ -15,14 +15,17 @@ use Modules\Brokerage\Application\Services\BrokerageTermsService;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Content\Infrastructure\Persistence\Models\AppScreen;
+use Modules\Content\Infrastructure\Persistence\Models\Banner;
 use Modules\Content\Infrastructure\Persistence\Models\Faq;
 use Modules\Content\Infrastructure\Persistence\Models\LegalPage;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Infrastructure\Persistence\Models\Interest;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
+use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
@@ -88,6 +91,7 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame(11, Neighborhood::query()->count());
         $this->assertSame(0, Organization::query()->whereNull('logo_path')->count(), 'Every publisher card has a logo.');
         $this->assertPackagesScreens();
+        $this->assertSame([], $this->demoLabels(), 'Names and descriptions read as on the screens.');
 
         $this->artisan('inside:demo-purge', ['--force' => true])->assertSuccessful();
 
@@ -117,7 +121,11 @@ class DemoContentSeedAndPurgeTest extends TestCase
         SubscriptionPackage::query()->where('code', 'demo_elite')->update(['name_ar' => 'نخبة المكاتب']);
         app(BrokerageTermsService::class)->currentPublished()?->forceFill(['title_ar' => 'شروط الوساطة (نسخة تجريبية)'])->save();
         $developer = Organization::query()->where('owner_user_id', $this->user('developer')->id)->firstOrFail();
-        $developer->forceFill(['logo_path' => null])->save();
+        $developer->forceFill(['logo_path' => null, 'commercial_name' => $developer->commercial_name.' (تجريبي)'])->save();
+        $listing = Listing::query()->where('status', Listing::STATUS_PUBLISHED)->firstOrFail();
+        $listing->forceFill(['description' => 'إعلان تجريبي لاختبار تطبيق INSIDE.'])->save();
+        ProjectUnit::query()->update(['property_type_id' => null]);
+        OpportunityFile::query()->where('kind', OpportunityFile::KIND_DOCUMENT)->delete();
 
         $this->seed(DemoAccountSeeder::class);
 
@@ -125,6 +133,11 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame('نخبة المكاتب', SubscriptionPackage::query()->where('code', 'demo_elite')->value('name_ar'), 'A package renamed from the dashboard is left alone.');
         $this->assertSame('شروط الوساطة', app(BrokerageTermsService::class)->currentPublished()?->title_ar);
         $this->assertNotNull($developer->refresh()->logo_path);
+        $this->assertSame('شركة الإعمار للتطوير العقاري', $developer->commercial_name);
+        $this->assertStringStartsWith('مساحة ', (string) $listing->refresh()->description);
+        $this->assertSame([], $this->demoLabels());
+        $this->assertSame(0, ProjectUnit::query()->whereNull('property_type_id')->count());
+        $this->assertSame(0, Opportunity::query()->whereDoesntHave('files', fn ($files) => $files->where('kind', OpportunityFile::KIND_DOCUMENT))->count());
     }
 
     public function test_keep_accounts_removes_the_content_but_not_the_login_accounts(): void
@@ -220,27 +233,44 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame(['pending_review' => 1, 'published' => 3, 'rejected' => 1], (clone $opportunities)->pluck('status')->countBy()->sortKeys()->all());
         $this->assertSame(1, (clone $opportunities)->whereNotNull('closed_at')->count());
         $this->assertSame(3, Interest::query()->count());
+        $this->assertSame(0, ProjectUnit::query()->whereNull('property_type_id')->count(), 'Every unit names its type.');
+        foreach ($opportunities->get() as $opportunity) {
+            $this->assertSame(['دراسة الجدوى.pdf', 'نشرة الاكتتاب.pdf'], OpportunityFile::query()->where('opportunity_id', $opportunity->id)
+                ->where('kind', OpportunityFile::KIND_DOCUMENT)->where('is_public', true)->where('mime_type', 'application/pdf')->orderBy('original_name')->pluck('original_name')->all());
+        }
     }
 
     /**
-     * The packages screens (1:14648) with the trial on Professional (1:13957).
+     * The packages screens (1:14648) with the trial on Professional (1:13957)
+     * and no verified badge in Basic.
      *
      * @param  list<string>  $except
      */
     private function assertPackagesScreens(array $except = []): void
     {
         $expected = [
-            'demo_basic' => ['أساسية', 'للعقارات القليلة', 10, 2, 0, false],
-            'demo_professional' => ['احترافية', 'للمكاتب النشطة', 25, 5, 4, true],
-            'demo_elite' => ['نخبة', 'للمكاتب الكبيرة', 60, 12, 10, false],
+            'demo_basic' => ['أساسية', 'للعقارات القليلة', 10, 2, 0, false, false],
+            'demo_professional' => ['احترافية', 'للمكاتب النشطة', 25, 5, 4, true, true],
+            'demo_elite' => ['نخبة', 'للمكاتب الكبيرة', 60, 12, 10, false, true],
         ];
         foreach (array_diff_key($expected, array_flip($except)) as $code => $values) {
             $version = SubscriptionPackageVersion::query()->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
                 ->whereHas('package', fn ($package) => $package->where('code', $code))->firstOrFail();
             $this->assertSame($values, [$version->name_ar, $version->tagline_ar, $version->listing_limit, $version->featured_credit,
-                $version->social_publication_quota, $version->trial_available], $code);
+                $version->social_publication_quota, $version->trial_available, $version->includes_verified_badge], $code);
             $this->assertSame($values[0], $version->package->name_ar, $code);
         }
+    }
+
+    /** @return list<string> Names and descriptions still marked as demo. */
+    private function demoLabels(): array
+    {
+        return array_values(array_filter([
+            ...Organization::query()->pluck('commercial_name')->all(),
+            ...Project::query()->pluck('name')->all(), ...Project::query()->pluck('description')->all(),
+            ...Opportunity::query()->pluck('title')->all(), ...Opportunity::query()->pluck('underlying_description')->all(),
+            ...Listing::query()->pluck('description')->all(), ...Banner::query()->pluck('title_ar')->all(),
+        ], fn (?string $text): bool => $text !== null && (str_contains($text, 'تجريبي') || str_contains($text, 'INSIDE.'))));
     }
 
     /** @return array<string, int> */
