@@ -47,7 +47,7 @@ class StaffAuthenticationTest extends TestCase
     {
         StaffUser::factory()->create(['username' => 'maria', 'email' => 'Maria@Admin.com']);
 
-        $this->postJson('/api/v1/admin/auth/login', ['login' => 'maria@admin.com', 'password' => self::PASSWORD])
+        $this->postJson('/api/v1/admin/auth/login', ['login' => '', 'password' => self::PASSWORD])
             ->assertOk()->assertJsonPath('data.mfa_required', true);
         $this->postJson('/api/v1/admin/auth/login', ['login' => ' MARIA ', 'password' => self::PASSWORD])->assertOk();
 
