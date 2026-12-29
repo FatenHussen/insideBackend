@@ -4,7 +4,7 @@
 > **الجمهور:** مطوّرو تطبيق Flutter (الباحث، المالك، المكتب العقاري، المطوّر العقاري، شركة الاستثمار) ومن يختبر الـ API يدوياً عبر Postman.
 > **المرجع البصري:** شاشات التصميم المعتمد (الوضع الفاتح) في `docs/inside app/`. كل قسم يذكر الشاشات التي يغطيها.
 > **المصدر:** هذا المرجع مكتوب من الكود الفعلي (المسارات، الـ controllers، قواعد التحقق، الـ resources، أكواد الأخطاء). ما لم يُذكر هنا غير موجود في الخادم.
-> **Postman:** `docs/INSIDE.Flutter.postman_collection.json` مع البيئة `docs/INSIDE.Flutter.local.postman_environment.json`. مجلدات الـ collection مرقّمة بنفس أرقام أقسام هذا المرجع.
+> **Postman:** `docs/INSIDE.Flutter.postman_collection.json` مع البيئة `docs/INSIDE.Flutter.production.postman_environment.json` (خادم `https://api.insidesy.com`) أو `docs/INSIDE.Flutter.local.postman_environment.json` (خادم محلي على المنفذ 8001). مجلدات الـ collection مرقّمة بنفس أرقام أقسام هذا المرجع.
 > **دليل الربط:** [`FLUTTER_GUIDE.md`](FLUTTER_GUIDE.md) — ترتيب الشاشات والاستدعاءات وقواعد العرض. هذا الملف يبقى مرجع الحقول والأخطاء.
 
 ---
