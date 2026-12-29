@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Services\Domain\ServiceRequestStatus;
 
 /**
@@ -65,6 +66,16 @@ final class ServiceRequest extends Model
     public function region(): BelongsTo
     {
         return $this->belongsTo(Region::class, 'region_id');
+    }
+
+    /**
+     * The property the service is for, when the customer picked one.
+     *
+     * @return BelongsTo<Listing, $this>
+     */
+    public function listing(): BelongsTo
+    {
+        return $this->belongsTo(Listing::class, 'listing_id');
     }
 
     /** @return BelongsTo<User, $this> */

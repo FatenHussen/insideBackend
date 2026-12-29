@@ -189,7 +189,7 @@ class TrialAndEntitlementTest extends TestCase
             ->assertJsonPath('data.subscription.counters.featured_credit.used', 2)
             ->assertJsonPath('data.subscription.counters.featured_credit.remaining', 1)
             ->assertJsonPath('data.subscription.counters.social_publication_quota.remaining', 2)
-            ->assertJsonPath('data.subscription.features.verified_badge', true);
+            ->assertJsonPath('data.subscription.features.verified_badge', false);
     }
 
     public function test_credit_consumption_is_idempotent_and_cannot_exceed_the_allowance(): void

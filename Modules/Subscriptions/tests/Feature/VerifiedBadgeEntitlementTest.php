@@ -39,11 +39,11 @@ class VerifiedBadgeEntitlementTest extends TestCase
     public function test_badge_appears_only_while_a_badge_package_is_live(): void
     {
         $this->signInAdmin();
-        $versionId = $this->publishedVersion(['trial_available' => true, 'includes_verified_badge' => true]);
-        [$owner, $organization] = $this->verifiedOffice();
-
-        $this->actingAsCustomer($owner);
-        $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $versionId])->assertCreated();
+        $versionId = $this->publishedVersion(['includes_verified_badge' => true]);
+        [, $organization] = $this->verifiedOffice();
+        $this->postJson('/api/v1/admin/subscriptions/manual-activation', [
+            'organization_id' => $organization->id, 'package_version_id' => $versionId, 'duration_days' => 30, 'reason' => 'Badge package for a pilot office',
+        ])->assertCreated();
 
         $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk()
             ->assertJsonPath('data.organization.verified_badge_eligible', true);
@@ -58,6 +58,20 @@ class VerifiedBadgeEntitlementTest extends TestCase
             ->assertJsonPath('data.organization.verified_badge_eligible', false);
 
         CarbonImmutable::setTestNow();
+    }
+
+    public function test_the_free_trial_has_no_badge_even_on_a_badge_package(): void
+    {
+        $this->signInAdmin();
+        $versionId = $this->publishedVersion(['trial_available' => true, 'includes_verified_badge' => true]);
+        [$owner, $organization] = $this->verifiedOffice();
+
+        $this->actingAsCustomer($owner);
+        $this->postJson('/api/v1/mobile/subscriptions/trial', ['package_version_id' => $versionId])->assertCreated()
+            ->assertJsonPath('data.subscription.features.verified_badge', false);
+
+        $this->getJson('/api/v1/public/organizations/'.$organization->id)->assertOk()
+            ->assertJsonPath('data.organization.verified_badge_eligible', false);
     }
 
     public function test_package_without_the_badge_does_not_grant_it(): void

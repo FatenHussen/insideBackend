@@ -157,13 +157,14 @@ final class OpportunityResource extends JsonResource
      * Registrations go to INSIDE, so no company contact number is shown. The
      * "verified" badge needs a verified organization with an active
      * investment-company capability; INSIDE publications are always verified.
+     * `logo_url` is the card avatar (1:1388), null without an uploaded logo.
      *
-     * @return array{type: string, organization_id: string|null, name: string|null, verified: bool}
+     * @return array{type: string, organization_id: string|null, name: string|null, logo_url: string|null, verified: bool}
      */
     private function publisher(Opportunity $opportunity): array
     {
         if ($opportunity->publisher_type === Opportunity::PUBLISHER_INSIDE || $opportunity->company_organization_id === null) {
-            return ['type' => Opportunity::PUBLISHER_INSIDE, 'organization_id' => null, 'name' => 'INSIDE', 'verified' => true];
+            return ['type' => Opportunity::PUBLISHER_INSIDE, 'organization_id' => null, 'name' => 'INSIDE', 'logo_url' => null, 'verified' => true];
         }
         $organization = Organization::query()->find($opportunity->company_organization_id);
 
@@ -171,6 +172,7 @@ final class OpportunityResource extends JsonResource
             'type' => Opportunity::PUBLISHER_COMPANY,
             'organization_id' => $organization?->id,
             'name' => $organization?->commercial_name,
+            'logo_url' => ProjectResource::logoUrl($organization),
             'verified' => ProjectResource::isVerifiedPublisher($organization, OrganizationCapability::TYPE_INVESTMENT_COMPANY),
         ];
     }

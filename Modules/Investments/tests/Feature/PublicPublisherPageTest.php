@@ -46,6 +46,7 @@ class PublicPublisherPageTest extends TestCase
             ->assertJsonPath('data.stats.units_count', 3)
             ->assertJsonPath('data.stats.completed_projects_count', null)
             ->assertJsonCount(2, 'data.recent_projects')
+            ->assertJsonPath('data.recent_projects.0.publisher.logo_url', route('api.v1.public.organizations.logo', $organization->id))
             ->assertJsonPath('data.share_url', rtrim((string) config('inside.share_base_url'), '/').'/developers/'.$organization->id);
 
         $this->getJson('/api/v1/public/investments/companies/'.$organization->id)->assertNotFound();
@@ -72,6 +73,7 @@ class PublicPublisherPageTest extends TestCase
             ->assertJsonPath('data.organization.name', 'Al Sham Capital')
             ->assertJsonPath('data.organization.type', 'investment_company')
             ->assertJsonPath('data.organization.logo_url', null)
+            ->assertJsonPath('data.recent_opportunities.0.publisher.logo_url', null)
             ->assertJsonPath('data.stats.published_opportunities_count', 3)
             ->assertJsonPath('data.stats.closed_opportunities_count', 1)
             ->assertJsonPath('data.stats.total_capital', [

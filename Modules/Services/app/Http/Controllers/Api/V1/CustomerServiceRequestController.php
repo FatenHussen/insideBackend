@@ -31,7 +31,7 @@ final class CustomerServiceRequestController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
-        $query = ServiceRequest::query()->with(['serviceType', 'region'])
+        $query = ServiceRequest::query()->with(['serviceType', 'region', 'listing'])
             ->where('requester_user_id', $customer->id)->latest('created_at')->orderByDesc('id');
 
         if (isset($filters['status'])) {
@@ -75,7 +75,7 @@ final class CustomerServiceRequestController extends Controller
     /** @return array<string, mixed> */
     private function present(Request $request, ServiceRequest $serviceRequest): array
     {
-        $serviceRequest->refresh()->load(['serviceType', 'region', 'history']);
+        $serviceRequest->refresh()->load(['serviceType', 'region', 'listing', 'history']);
 
         return (new CustomerServiceRequestResource($serviceRequest))->resolve($request);
     }

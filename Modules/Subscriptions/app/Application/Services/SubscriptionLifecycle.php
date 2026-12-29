@@ -556,7 +556,8 @@ final class SubscriptionLifecycle
             'listing_limit' => $version->listing_limit,
             'featured_credit' => $version->featured_credit,
             'social_publication_quota' => $version->social_publication_quota,
-            'includes_verified_badge' => $version->includes_verified_badge,
+            // «بالتجربة المجانية ما في شارة» (Figma 1:13317): the badge comes with a package, not the trial.
+            'includes_verified_badge' => $origin !== Subscription::ORIGIN_TRIAL && $version->includes_verified_badge,
             'includes_search_priority' => $version->includes_search_priority,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,

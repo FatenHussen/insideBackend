@@ -9,6 +9,7 @@ use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Catalog\Database\Seeders\GeographySeeder;
 use Modules\Catalog\Database\Seeders\PropertyAttributeSeeder;
 use Modules\Catalog\Database\Seeders\PropertyReferenceSeeder;
+use Modules\Content\Database\Seeders\AppScreenImageSeeder;
 use Modules\Investments\Database\Seeders\InvestmentDisclaimerSeeder;
 use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
 use Modules\Services\Database\Seeders\ServicesDatabaseSeeder;
@@ -32,6 +33,8 @@ class DatabaseSeeder extends Seeder
             PropertyReferenceSeeder::class,
             PropertyAttributeSeeder::class,
             ServicesDatabaseSeeder::class,
+            // The approved splash and welcome backdrops, only while none is uploaded.
+            AppScreenImageSeeder::class,
             // D3 reference data; inert while the investments gate is closed.
             CapabilityDocumentRequirementSeeder::class,
             InvestmentDisclaimerSeeder::class,

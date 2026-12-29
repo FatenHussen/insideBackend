@@ -35,6 +35,13 @@ final class CustomerServiceRequestResource extends JsonResource
                 'price' => $this->serviceType->displayedPrice(),
             ],
             'listing_id' => $this->listing_id,
+            // «طلباتي من الخدمات» (Figma 1:6999) names the property the service is for.
+            'listing' => $this->listing === null ? null : [
+                'id' => $this->listing->id,
+                'reference' => $this->listing->reference,
+                'title_ar' => $this->listing->title_ar,
+                'title_en' => $this->listing->title_en,
+            ],
             'region' => ['id' => $this->region->id, 'name_ar' => $this->region->name_ar, 'name_en' => $this->region->name_en],
             'note' => $this->note,
             'preferred_contact_time' => $this->preferred_contact_time,

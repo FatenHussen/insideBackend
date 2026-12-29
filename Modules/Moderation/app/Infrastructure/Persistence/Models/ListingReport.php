@@ -65,15 +65,19 @@ final class ListingReport extends Model
         return 'RPT-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
     }
 
-    /** @return array{ar: string, en: string} */
+    /**
+     * The labels on the approved report sheet (Figma 1:3438).
+     *
+     * @return array{ar: string, en: string}
+     */
     public static function reasonLabels(string $reason): array
     {
         return match ($reason) {
-            'unavailable' => ['ar' => 'العقار لم يعد متاحاً', 'en' => 'The property is no longer available'],
+            'unavailable' => ['ar' => 'غير متاح', 'en' => 'Not available'],
             'incorrect_price' => ['ar' => 'سعر غير صحيح', 'en' => 'Incorrect price'],
-            'images_not_matching' => ['ar' => 'الصور لا تطابق العقار', 'en' => 'Images do not match the property'],
+            'images_not_matching' => ['ar' => 'صور غير مطابقة', 'en' => 'Images do not match'],
             'duplicate' => ['ar' => 'إعلان مكرر', 'en' => 'Duplicate listing'],
-            'suspected_fraud' => ['ar' => 'اشتباه احتيال', 'en' => 'Suspected fraud'],
+            'suspected_fraud' => ['ar' => 'احتيال مشتبه', 'en' => 'Suspected fraud'],
             default => ['ar' => 'أخرى', 'en' => 'Other'],
         };
     }

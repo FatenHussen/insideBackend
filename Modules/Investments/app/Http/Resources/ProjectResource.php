@@ -280,9 +280,11 @@ final class ProjectResource extends JsonResource
      * contact and WhatsApp numbers; INSIDE publications carry the INSIDE name
      * and the INSIDE team's numbers, null while unset so the app hides the
      * buttons. The "verified developer" badge needs a verified organization
-     * with an active developer capability.
+     * with an active developer capability. `logo_url` is the card avatar
+     * (1:1353), served by the public organization logo route; null when no
+     * logo is uploaded and for INSIDE.
      *
-     * @return array{type: string, organization_id: string|null, name: string|null, contact_number: string|null, verified: bool, whatsapp: string|null}
+     * @return array{type: string, organization_id: string|null, name: string|null, logo_url: string|null, contact_number: string|null, verified: bool, whatsapp: string|null}
      */
     private function publisher(Project $project): array
     {
@@ -291,6 +293,7 @@ final class ProjectResource extends JsonResource
                 'type' => Project::PUBLISHER_INSIDE,
                 'organization_id' => null,
                 'name' => 'INSIDE',
+                'logo_url' => null,
                 'contact_number' => self::insideContact('phone'),
                 'verified' => true,
                 'whatsapp' => self::insideContact('whatsapp'),
@@ -303,10 +306,19 @@ final class ProjectResource extends JsonResource
             'type' => Project::PUBLISHER_DEVELOPER,
             'organization_id' => $organization?->id,
             'name' => $organization?->commercial_name,
+            'logo_url' => self::logoUrl($organization),
             'contact_number' => $organization?->contact_numbers[0] ?? null,
             'verified' => self::isVerifiedPublisher($organization, OrganizationCapability::TYPE_DEVELOPER),
             'whatsapp' => is_string($whatsapp) && $whatsapp !== '' ? $whatsapp : null,
         ];
+    }
+
+    /** The organization logo the public organizations route serves, or null when none is uploaded. */
+    public static function logoUrl(?Organization $organization): ?string
+    {
+        return $organization !== null && $organization->logo_path
+            ? route('api.v1.public.organizations.logo', $organization->id)
+            : null;
     }
 
     /** An INSIDE team number from configuration; unset or blank stays null and is never invented. */

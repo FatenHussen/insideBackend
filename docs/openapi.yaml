@@ -3151,7 +3151,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '404': {description: PHONE_NOT_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '404': {description: PHONE_NOT_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/login/otp/verify:
     post:
       operationId: api.v1.mobile.auth.login.otp.verify
@@ -3161,7 +3161,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '404': {description: PHONE_NOT_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING'}, '404': {description: PHONE_NOT_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/request:
     post:
       operationId: api.v1.mobile.auth.otp.request
@@ -3171,7 +3171,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/otp/verify:
     post:
       operationId: api.v1.mobile.auth.otp.verify
@@ -3181,7 +3181,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING'}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/request:
     post:
       operationId: api.v1.mobile.auth.register.otp.request
@@ -3191,7 +3191,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '409': {description: PHONE_ALREADY_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'202': {description: 'Accepted; data = OTP challenge {challenge_id, expires_in, resend_after, attempt_limit, attempts_remaining}'}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING; no SMS is sent'}, '409': {description: PHONE_ALREADY_REGISTERED}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/auth/register/otp/verify:
     post:
       operationId: api.v1.mobile.auth.register.otp.verify
@@ -3201,7 +3201,7 @@ paths:
       x-requirements: [FR-ADM-12]
       x-delivery-phase: "D1"
       x-required-permissions: []
-      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, user_message) or ACCOUNT_DELETION_PENDING'}, '409': {description: PHONE_ALREADY_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: Success envelope}, '403': {description: 'ACCOUNT_SUSPENDED (details.suspended_at, reason) or ACCOUNT_DELETION_PENDING'}, '409': {description: PHONE_ALREADY_REGISTERED}, '422': {description: 'OTP_CODE_INCORRECT (details.code, attempts_remaining, attempt_limit) or VALIDATION_ERROR on code (expired, replaced or foreign challenge)'}, '429': {description: 'OTP_LOCKED (too many wrong codes; details.retry_after_seconds, locked_until, attempt_limit; Retry-After) or RATE_LIMITED (resend cooldown, quotas, throttle)'}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/company/opportunities:
     get:
       operationId: api.v1.mobile.investments.company.opportunities.index
