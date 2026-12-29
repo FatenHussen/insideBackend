@@ -9,11 +9,12 @@ use Modules\Content\Infrastructure\Persistence\Models\AppScreen;
 
 /**
  * The approved backdrops of «01 · Splash» (1:914, Damascus at night) and
- * «02 · Welcome» (1:947), bundled under resources/images/app-screens.
+ * «02 · Welcome» (1:947, the villa with the pool), bundled under
+ * resources/images/app-screens.
  *
- * Idempotent: a screen gets its bundled image only while it has none, or
- * while its stored file is missing, so an image the dashboard replaced is
- * never overwritten.
+ * Idempotent: a screen gets its bundled image while it has none, while its
+ * stored file is missing, or while it still shows an image an earlier release
+ * bundled by mistake. An image the dashboard uploaded is never overwritten.
  */
 class AppScreenImageSeeder extends Seeder
 {
@@ -23,6 +24,17 @@ class AppScreenImageSeeder extends Seeder
         AppScreen::WELCOME => 'welcome.jpg',
     ];
 
+    /**
+     * SHA-1 of images earlier releases bundled and later replaced: the
+     * apartment building first seeded as the welcome backdrop belongs to the
+     * phone-number screen (03), which the app draws from its own assets.
+     *
+     * @var list<string>
+     */
+    private const SUPERSEDED = [
+        'db2ed5fe83e22a0cfbaf6d116c1f297a26dce4a8',
+    ];
+
     public function run(): void
     {
         AppScreen::ensure();
@@ -30,13 +42,19 @@ class AppScreenImageSeeder extends Seeder
 
         foreach (self::IMAGES as $key => $file) {
             $screen = AppScreen::query()->where('key', $key)->firstOrFail();
-            if (is_string($screen->image_path) && $screen->image_path !== '' && $disk->exists($screen->image_path)) {
+            $current = $screen->image_path;
+            if (is_string($current) && $current !== '' && $disk->exists($current)
+                && ! in_array(sha1((string) $disk->get($current)), self::SUPERSEDED, true)) {
                 continue;
             }
 
             $path = AppScreen::DIRECTORY.'/'.Str::uuid()->toString().'.jpg';
             $disk->put($path, (string) file_get_contents(module_path('Content', 'resources/images/app-screens/'.$file)));
             $screen->forceFill(['image_path' => $path])->save();
+
+            if (is_string($current) && $current !== '' && $disk->exists($current)) {
+                $disk->delete($current);
+            }
         }
     }
 }

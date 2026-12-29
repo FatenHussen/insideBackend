@@ -46,4 +46,19 @@ class AppScreenImageSeederTest extends TestCase
         Storage::disk(AppScreen::DISK)->assertExists($welcome);
         $this->assertCount(2, Storage::disk(AppScreen::DISK)->files(AppScreen::DIRECTORY));
     }
+
+    public function test_the_building_backdrop_an_earlier_release_seeded_on_welcome_is_replaced_by_the_villa(): void
+    {
+        AppScreen::ensure();
+        $disk = Storage::disk(AppScreen::DISK);
+        $disk->put('content/app-screens/old-welcome.jpg', (string) file_get_contents(module_path('Content', 'tests/fixtures/superseded-welcome.jpg')));
+        AppScreen::query()->where('key', AppScreen::WELCOME)->update(['image_path' => 'content/app-screens/old-welcome.jpg']);
+
+        $this->seed(AppScreenImageSeeder::class);
+
+        $welcome = AppScreen::findByKey(AppScreen::WELCOME)->image_path;
+        $this->assertNotSame('content/app-screens/old-welcome.jpg', $welcome);
+        $disk->assertMissing('content/app-screens/old-welcome.jpg');
+        $this->assertSame(sha1_file(module_path('Content', 'resources/images/app-screens/welcome.jpg')), sha1((string) $disk->get($welcome)));
+    }
 }
