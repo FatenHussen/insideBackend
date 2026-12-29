@@ -105,6 +105,8 @@ final class SubscriptionResource extends JsonResource
             'listing_limit' => $target?->listing_limit,
             'effective_at' => $change->effective_at->toISOString(),
             'requested_at' => $change->created_at?->toISOString(),
+            /** The listings chosen to stay visible; null when the office left it to the newest. */
+            'keep_listing_ids' => $change->keep_listing_ids,
         ];
     }
 

@@ -144,9 +144,11 @@ final class ListingVisibility
             return $result;
         }
 
-        $restored = $this->restoreWithinLimit($organizationId, $subscription->listing_limit, $now);
+        // A downgrade may name the listings that stay visible (Figma 1:15335); they take the places first.
+        $kept = $this->subscriptions->keptListingIdsFor($subscription);
+        $restored = $this->restoreWithinLimit($organizationId, $subscription->listing_limit, $now, $kept);
         $result['restored'] = $restored['restored'];
-        $result['over_limit'] = $restored['over_limit'] + $this->keepWithinLimit($organizationId, $subscription->listing_limit, $now);
+        $result['over_limit'] = $restored['over_limit'] + $this->keepWithinLimit($organizationId, $subscription->listing_limit, $now, $kept);
 
         return $result;
     }
@@ -276,15 +278,17 @@ final class ListingVisibility
      * while the limit has room; past it, the listing stays hidden as over
      * the limit for the office to choose.
      *
+     * @param  list<string>  $kept  Listings the office chose to keep, placed first.
      * @return array{restored: int, over_limit: int}
      */
-    private function restoreWithinLimit(string $organizationId, int $limit, CarbonImmutable $now): array
+    private function restoreWithinLimit(string $organizationId, int $limit, CarbonImmutable $now, array $kept = []): array
     {
         $result = ['restored' => 0, 'over_limit' => 0];
         $ids = Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
             ->whereNull('archived_at')->where('hidden_reason', 'like', '%'.Listing::HIDDEN_SUBSCRIPTION.'%')
             ->orderByDesc('published_at')->orderBy('id')->pluck('id');
-        if ($ids->isEmpty()) {
+        $ids = $this->keptFirst($ids->all(), $kept);
+        if ($ids === []) {
             return $result;
         }
 
@@ -317,15 +321,18 @@ final class ListingVisibility
     /**
      * Hides the newest-first excess when more listings take a place than
      * the package allows, e.g. after a renewal into a smaller package. A
-     * listing awaiting review counts as the newest.
+     * listing awaiting review counts as the newest; the listings the office
+     * chose to keep come before all others.
+     *
+     * @param  list<string>  $kept
      */
-    private function keepWithinLimit(string $organizationId, int $limit, CarbonImmutable $now): int
+    private function keepWithinLimit(string $organizationId, int $limit, CarbonImmutable $now, array $kept = []): int
     {
         if ($this->officeActiveCount($organizationId) <= $limit) {
             return 0;
         }
 
-        return DB::transaction(function () use ($organizationId, $limit, $now): int {
+        return DB::transaction(function () use ($organizationId, $limit, $now, $kept): int {
             Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
             $placed = Listing::query()->where('organization_id', $organizationId)->where('publisher_type', Listing::PUBLISHER_OFFICE)
                 ->whereNull('archived_at')->whereNull('hidden_at')
@@ -334,7 +341,7 @@ final class ListingVisibility
                 ->pluck('id');
 
             $hidden = 0;
-            foreach ($placed->slice($limit) as $id) {
+            foreach (array_slice($this->keptFirst($placed->all(), $kept), $limit) as $id) {
                 $locked = Listing::query()->whereKey($id)->lockForUpdate()->firstOrFail();
                 if ($this->addHideReason($locked, Listing::HIDDEN_OVER_LIMIT, $now)) {
                     $hidden++;
@@ -343,6 +350,24 @@ final class ListingVisibility
 
             return $hidden;
         });
+    }
+
+    /**
+     * The ids in their order, with the ones the office chose to keep moved
+     * to the front.
+     *
+     * @param  array<int, mixed>  $ids
+     * @param  list<string>  $kept
+     * @return list<string>
+     */
+    private function keptFirst(array $ids, array $kept): array
+    {
+        $ids = array_values(array_map('strval', $ids));
+        if ($kept === []) {
+            return $ids;
+        }
+
+        return [...array_values(array_intersect($ids, $kept)), ...array_values(array_diff($ids, $kept))];
     }
 
     /** Adds one hide reason to every live listing of an office. */

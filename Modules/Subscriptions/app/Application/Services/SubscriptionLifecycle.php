@@ -38,7 +38,7 @@ final class SubscriptionLifecycle
     /** Events after which what the office may publish has changed. */
     private const ENTITLEMENT_EVENTS = [
         'subscription.trial_claimed', 'subscription.activated_manually', 'subscription.activated_by_payment',
-        'subscription.upgraded_by_payment', 'subscription.started', 'subscription.started_at_launch', 'subscription.expired',
+        'subscription.upgraded_by_payment', 'subscription.renewed_by_payment', 'subscription.started', 'subscription.started_at_launch', 'subscription.expired',
     ];
 
     public function __construct(private LaunchSchedule $launchSchedule) {}
@@ -242,7 +242,7 @@ final class SubscriptionLifecycle
             foreach ($pending as $change) {
                 $applied = $change->target_package_version_id === $version->id;
                 $change->forceFill($applied
-                    ? ['status' => SubscriptionScheduledChange::STATUS_APPLIED, 'applied_at' => $now]
+                    ? ['status' => SubscriptionScheduledChange::STATUS_APPLIED, 'applied_at' => $now, 'applied_subscription_id' => $renewal->id]
                     : ['status' => SubscriptionScheduledChange::STATUS_CANCELLED, 'cancelled_at' => $now])->save();
                 $this->recordEvent($current, $applied ? 'subscription.downgrade_applied' : 'subscription.downgrade_cancelled', [
                     'scheduled_change_id' => $change->id, 'renewal_subscription_id' => $renewal->id,
@@ -530,6 +530,23 @@ final class SubscriptionLifecycle
         } catch (UniqueConstraintViolationException) {
             return false;
         }
+    }
+
+    /**
+     * The listings the office chose to keep visible when the downgrade that
+     * became this subscription applied (Figma 1:15335); empty otherwise.
+     *
+     * @return list<string>
+     */
+    public function keptListingIdsFor(Subscription $subscription): array
+    {
+        $kept = SubscriptionScheduledChange::query()->where('applied_subscription_id', $subscription->id)
+            ->where('status', SubscriptionScheduledChange::STATUS_APPLIED)->latest('applied_at')->value('keep_listing_ids');
+        if (is_string($kept)) {
+            $kept = json_decode($kept, true);
+        }
+
+        return is_array($kept) ? array_values(array_filter($kept, 'is_string')) : [];
     }
 
     /** A scheduled or active subscription blocks a new one for the same office. */

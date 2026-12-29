@@ -161,11 +161,14 @@ final class SubscriptionChanges
 
     /**
      * Schedule a downgrade for the next renewal. A newer request replaces the
-     * pending one, so the office always has at most one.
+     * pending one, so the office always has at most one. The office may name
+     * the listings that stay visible when it applies (Figma 1:15335).
+     *
+     * @param  list<string>|null  $keepListingIds  Already checked against the office and the new limit.
      *
      * @throws SubscriptionException
      */
-    public function scheduleDowngrade(Organization $organization, SubscriptionPackageVersion $target, User $requester, ?CarbonImmutable $now = null): SubscriptionScheduledChange
+    public function scheduleDowngrade(Organization $organization, SubscriptionPackageVersion $target, User $requester, ?CarbonImmutable $now = null, ?array $keepListingIds = null): SubscriptionScheduledChange
     {
         $now ??= CarbonImmutable::now();
         $current = $this->lifecycle->entitledSubscriptionFor($organization->id, $now)
@@ -175,7 +178,7 @@ final class SubscriptionChanges
             throw SubscriptionException::packageChangeNotDowngrade();
         }
 
-        return DB::transaction(function () use ($current, $target, $requester, $now): SubscriptionScheduledChange {
+        return DB::transaction(function () use ($current, $target, $requester, $now, $keepListingIds): SubscriptionScheduledChange {
             $locked = Subscription::query()->whereKey($current->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $this->pendingChangeQuery($locked->id)->get();
@@ -191,6 +194,7 @@ final class SubscriptionChanges
                 'status' => SubscriptionScheduledChange::STATUS_PENDING,
                 'effective_at' => $locked->ends_at ?? $now,
                 'requested_by' => $requester->id,
+                'keep_listing_ids' => $keepListingIds,
             ])->save();
 
             $this->recordEvent($locked, 'subscription.downgrade_scheduled', [

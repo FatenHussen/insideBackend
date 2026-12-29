@@ -71,6 +71,8 @@ class SharePagesTest extends TestCase
             'inside.apps.android_package' => 'sy.inside.app',
             'inside.apps.android_sha256_fingerprints' => 'AA:BB, CC:DD',
             'inside.apps.ios_app_ids' => 'TEAM123.sy.inside.app',
+            // The investment paths join only with their gate (InvestmentSharePagesTest).
+            'inside.features.investments' => false,
         ]);
         $this->getJson('/.well-known/assetlinks.json')->assertOk()
             ->assertJsonPath('0.target.package_name', 'sy.inside.app')

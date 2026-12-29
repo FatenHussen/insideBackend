@@ -49,6 +49,9 @@ final class OrganizationController extends Controller
         $data = $this->profileData($request, true);
         $type = $data['type'] ?? OrganizationCapability::TYPE_OFFICE;
         unset($data['type']);
+        if (isset($data['past_projects_count']) && $type !== OrganizationCapability::TYPE_DEVELOPER) {
+            throw ValidationException::withMessages(['past_projects_count' => 'Only a property developer records past projects.']);
+        }
         /** Onboarding may leave the contact numbers out; the owner's verified phone is used until they are set. */
         $data['contact_numbers'] ??= [$user->phone];
         $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null);
@@ -90,6 +93,9 @@ final class OrganizationController extends Controller
         abort_unless($organization->owner_user_id === $user->id, 404);
         if ($organization->account_status !== 'active') {
             throw OrganizationException::suspended();
+        }
+        if ($request->has('past_projects_count') && ! in_array(OrganizationCapability::TYPE_DEVELOPER, $this->capabilityTypes($organization), true)) {
+            throw ValidationException::withMessages(['past_projects_count' => 'Only a property developer records past projects.']);
         }
         if ($organization->verification_status === 'verified') {
             return $this->updateVerified($request, $user, $organization);
@@ -485,6 +491,8 @@ final class OrganizationController extends Controller
             'description' => ['nullable', 'string', 'max:300'], 'logo' => $image, 'cover' => $image,
             /** «أوقات الدوام», free text such as «السبت – الخميس · 9:00 – 18:00». */
             'working_hours' => ['sometimes', 'nullable', 'string', 'max:120'],
+            /** «6 منفّذ سابقاً» (Figma 1:17748): a developer's projects delivered before INSIDE. */
+            'past_projects_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:999'],
             'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
             /** Chosen once, at registration (office, developer or investment company). */
             'type' => $creating ? ['sometimes', 'string', Rule::in(OrganizationCapability::TYPES)] : ['prohibited'],

@@ -37,6 +37,19 @@ final class ListingOfficeDirectory implements OfficeListingDirectory
             ]])->all();
     }
 
+    public function ownedOfficeListingIds(string $organizationId, array $listingIds): array
+    {
+        if ($listingIds === []) {
+            return [];
+        }
+
+        /** @var list<string> $ids */
+        $ids = Listing::query()->whereIn('id', $listingIds)->where('organization_id', $organizationId)
+            ->where('publisher_type', Listing::PUBLISHER_OFFICE)->whereNull('archived_at')->pluck('id')->values()->all();
+
+        return $ids;
+    }
+
     public function titleOf(string $listingId): ?string
     {
         $title = Listing::query()->whereKey($listingId)->value('title_ar');

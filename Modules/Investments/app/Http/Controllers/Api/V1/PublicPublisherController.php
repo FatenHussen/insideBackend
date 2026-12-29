@@ -40,8 +40,8 @@ final class PublicPublisherController extends Controller
             'stats' => [
                 'projects_count' => count($projectIds),
                 'units_count' => $projectIds === [] ? 0 : ProjectUnit::query()->whereIn('project_id', $projectIds)->count(),
-                /** «منفّذ سابقاً»: projects delivered before joining INSIDE are not recorded anywhere. */
-                'completed_projects_count' => null,
+                /** «منفّذ سابقاً»: projects delivered before joining INSIDE, as the developer states them. */
+                'completed_projects_count' => $record->past_projects_count,
             ],
             'recent_projects' => (clone $projects)->latest('published_at')->orderBy('id')->limit(self::RECENT_LIMIT)->get()
                 ->map(fn (Project $project): array => ProjectResource::for($project, ProjectResource::AUDIENCE_PUBLIC)->resolve($request))->values()->all(),

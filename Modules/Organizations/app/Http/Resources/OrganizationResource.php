@@ -37,6 +37,8 @@ final class OrganizationResource extends JsonResource
             'address' => $this->resource->address, 'contact_numbers' => $this->resource->contact_numbers,
             'description' => $this->resource->description,
             'working_hours' => $this->resource->working_hours,
+            /** A developer's «منفّذ سابقاً», as it stated it; null when not given. */
+            'past_projects_count' => $this->resource->past_projects_count,
             'verification_status' => $this->resource->verification_status,
             'account_status' => $this->resource->account_status,
             /** «على Inside منذ 2026» on the office page: when the office joined. */

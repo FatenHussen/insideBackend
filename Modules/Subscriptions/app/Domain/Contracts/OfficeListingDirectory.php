@@ -31,4 +31,12 @@ interface OfficeListingDirectory
      * @return array<string, array{id: string, reference: string|null, title_ar: string|null, title_en: string|null}>
      */
     public function summaries(array $listingIds): array;
+
+    /**
+     * The given ids that are the organization's own, live office listings.
+     *
+     * @param  list<string>  $listingIds
+     * @return list<string>
+     */
+    public function ownedOfficeListingIds(string $organizationId, array $listingIds): array;
 }

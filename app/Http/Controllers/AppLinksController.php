@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The files that let /p/… and /offices/… links open the installed app
+ * The files that let shared links (/p/…, /offices/…, and the investment
+ * pages while that gate is open) open the installed app
  * (Android App Links and iOS Universal Links). They are built from
  * `inside.apps`; until the apps are configured they list no app, so no link
  * is claimed by mistake.
@@ -14,6 +15,9 @@ final class AppLinksController extends Controller
 {
     /** Paths the app opens instead of the browser. */
     private const APP_PATHS = ['/p/*', '/offices/*'];
+
+    /** The investment pages, claimed only while the investments gate is open. */
+    private const INVESTMENT_PATHS = ['/projects/*', '/developers/*', '/companies/*'];
 
     public function assetLinks(): JsonResponse
     {
@@ -35,8 +39,14 @@ final class AppLinksController extends Controller
 
         return $this->json(['applinks' => [
             'apps' => [],
-            'details' => array_map(fn (string $appId): array => ['appIDs' => [$appId], 'paths' => self::APP_PATHS], $appIds),
+            'details' => array_map(fn (string $appId): array => ['appIDs' => [$appId], 'paths' => $this->paths()], $appIds),
         ]]);
+    }
+
+    /** @return list<string> */
+    private function paths(): array
+    {
+        return (bool) config('inside.features.investments', false) ? [...self::APP_PATHS, ...self::INVESTMENT_PATHS] : self::APP_PATHS;
     }
 
     /** @param array<mixed> $payload */

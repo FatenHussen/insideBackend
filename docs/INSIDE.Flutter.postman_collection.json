@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5b35936f-5bcc-4baa-8177-42db054c7c24",
     "name": "INSIDE | Flutter API",
-    "description": "# INSIDE — واجهات تطبيق Flutter\n\nمجموعة طلبات تغطي كل مسارات `public/*` و`mobile/*` والصحة في `/api/v1` كما هي في الكود الحالي (مسارات `admin/*` في مجموعة لوحة التحكم `docs/INSIDE.Dashboard.postman_collection.json`). آخر تحديث 2026-12-28، مبنية من `php artisan route:list` وقواعد التحقق في FormRequests والمتحكمات.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Flutter.postman_collection.json` و`docs/INSIDE.Flutter.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Flutter Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع في `customer_phone` رقماً تملكه (القيمة الحالية وهمية).\n\n## البيئة والمصادقة\n- المصادقة على مستوى المجموعة: `Bearer {{customer_token}}`، ويُحفظ التوكن تلقائياً بعد التحقق من OTP. المسارات العامة وطلب/تحقق OTP بلا مصادقة.\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID`. معرّف الجهاز `device_id` (UUID يولَّد مرة واحدة) يُرسل في جسم طلبات OTP فقط؛ الـ API لا يستخدم هيدر جهاز.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة). الطلب الذي ينقصه متغير مطلوب يُتخطّى مع رسالة في Console.\n\n## ترتيب التشغيل\nشغّل المجلدات بالترتيب من 00 إلى 23:\n1. **06**: الوثائق القانونية ← تسجيل (طلب الرمز ثم التحقق) للحساب الجديد، أو دخول (طلب الرمز ثم التحقق) للحساب الموجود ← اكتب الرمز في `customer_otp`.\n2. **08** و**09** يلتقطان معرّفات الكتالوج والعقارات العامة؛ **14** ينشئ مكتبك؛ **16** ينشئ عقارك (`my_listing_id`).\n3. خطوات المراجعة (توثيق المكتب، قبول العقار أو الطلب، القدرات) يتخذها الفريق من لوحة التحكم قبل الخطوات التي تعتمد عليها.\n4. تسجيل الخروج (06) لا يُرسل إلا إذا كانت `confirm_logout` = `yes`، وتأكيد حذف الحساب (07) يُنهي الجلسة؛ اتركهما للنهاية.\n\n## تنبيهات\n- ⚠️ إرسال OTP بالـ SMS يحتاج مزوّد SMS مُعدّاً على الخادم؛ بدونه يعيد طلب الرمز `503 SERVICE_UNAVAILABLE`. الرمز لا يُعاد في الاستجابة.\n- على خادم التطوير المحلي مع `INSIDE_FIXED_OTP_CODE=000000` يكون الرمز `000000` لكل رقم. الإنتاج يتجاهل هذا الإعداد.\n- الدفع في المجلد 23 خلف `INSIDE_FEATURE_PAYMENTS`. شام كاش يعمل بالتحويل اليدوي بعد أن ترفع الإدارة رمز QR من لوحة التحكم. الخدمات المضافة والاستثمار بلا دفع داخل التطبيق.\n- `POST /payments/callbacks/{method}` مسار خادم-لخادم لبوابة الدفع، لذلك لم يُدرج في هذه المجموعة.\n- المجلدات D2/D3 مغلقة افتراضياً وتعيد 404 حتى تُفتح على الخادم: `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_PAYMENTS` و`INSIDE_FEATURE_PAID_PROMOTIONS` و`INSIDE_FEATURE_INVESTMENTS`.\n- رفع الملفات multipart: اختر الملف من Body ← form-data. التعديل مع ملفات يُرسل POST مع `_method=PATCH`. الصور والملفات تُعاد بايتات لا JSON.\n- الغلاف: `{success, data, meta}` للنجاح و`{success:false, error:{code, message, details, request_id}}` للخطأ.\n\nالمرجع الكامل للحقول والأخطاء: `docs/FLUTTER_API.md`.",
+    "description": "# INSIDE — واجهات تطبيق Flutter\n\nمجموعة طلبات تغطي كل مسارات `public/*` و`mobile/*` والصحة في `/api/v1` كما هي في الكود الحالي (مسارات `admin/*` في مجموعة لوحة التحكم `docs/INSIDE.Dashboard.postman_collection.json`). آخر تحديث 2026-12-28، مبنية من `php artisan route:list` وقواعد التحقق في FormRequests والمتحكمات.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Flutter.postman_collection.json` و`docs/INSIDE.Flutter.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Flutter Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع في `customer_phone` رقماً تملكه (القيمة الحالية وهمية).\n\n## البيئة والمصادقة\n- المصادقة على مستوى المجموعة: `Bearer {{customer_token}}`، ويُحفظ التوكن تلقائياً بعد التحقق من OTP. المسارات العامة وطلب/تحقق OTP بلا مصادقة.\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID`. معرّف الجهاز `device_id` (UUID يولَّد مرة واحدة) يُرسل في جسم طلبات OTP فقط؛ الـ API لا يستخدم هيدر جهاز.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة). الطلب الذي ينقصه متغير مطلوب يُتخطّى مع رسالة في Console.\n\n## ترتيب التشغيل\nشغّل المجلدات بالترتيب من 00 إلى 23:\n1. **06**: الوثائق القانونية ← تسجيل (طلب الرمز ثم التحقق) للحساب الجديد، أو دخول (طلب الرمز ثم التحقق) للحساب الموجود ← اكتب الرمز في `customer_otp`.\n2. **08** و**09** يلتقطان معرّفات الكتالوج والعقارات العامة؛ **14** ينشئ مكتبك؛ **16** ينشئ عقارك (`my_listing_id`).\n3. خطوات المراجعة (توثيق المكتب، قبول العقار أو الطلب، القدرات) يتخذها الفريق من لوحة التحكم قبل الخطوات التي تعتمد عليها.\n4. تسجيل الخروج (06) لا يُرسل إلا إذا كانت `confirm_logout` = `yes`، وتأكيد حذف الحساب (07) يُنهي الجلسة؛ اتركهما للنهاية.\n\n## تنبيهات\n- ⚠️ إرسال OTP بالـ SMS يحتاج مزوّد SMS مُعدّاً على الخادم؛ بدونه يعيد طلب الرمز `503 SERVICE_UNAVAILABLE`. الرمز لا يُعاد في الاستجابة.\n- على خادم التطوير المحلي مع `INSIDE_FIXED_OTP_CODE=000000` يكون الرمز `000000` لكل رقم. الإنتاج يتجاهل هذا الإعداد.\n- الدفع في المجلد 23 خلف `INSIDE_FEATURE_PAYMENTS`. شام كاش يعمل بالتحويل اليدوي بعد أن ترفع الإدارة رمز QR من لوحة التحكم. الخدمات المضافة والاستثمار بلا دفع داخل التطبيق.\n- `POST /payments/callbacks/{method}` مسار خادم-لخادم لبوابة الدفع، لذلك لم يُدرج في هذه المجموعة.\n- المجلدات D2/D3 مغلقة افتراضياً وتعيد 404 حتى تُفتح على الخادم: `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_PAYMENTS` و`INSIDE_FEATURE_PAID_PROMOTIONS` و`INSIDE_FEATURE_INVESTMENTS`.\n- رفع الملفات multipart: اختر الملف من Body ← form-data. التعديل مع ملفات يُرسل POST مع `_method=PATCH`. الصور والملفات تُعاد بايتات لا JSON.\n- الغلاف: `{success, data, meta}` للنجاح و`{success:false, error:{code, message, details, request_id}}` للخطأ.\n\nالمرجع الكامل للحقول والأخطاء: `docs/FLUTTER_API.md`. دليل ترتيب الشاشات والربط: `docs/FLUTTER_GUIDE.md`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -6712,6 +6712,71 @@
                 }
               }
             }
+          }
+        },
+        {
+          "id": "c8e4a91b-2d70-4f3a-9c15-6b8e0d4a7f21",
+          "name": "إلغاء مسودة تعديل",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"my_listing_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.listing', () => pm.expect(data).to.have.property('listing'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/listings/{{my_listing_id}}/draft",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "listings",
+                "{{my_listing_id}}",
+                "draft"
+              ]
+            },
+            "description": "§16.6.1. يحذف مسودة تعديل غير مرسلة لإعلان منشور أو سبق اعتماده. 404 إن لم توجد مسودة. 409 INVALID_LISTING_TRANSITION إن كانت المسودة هي النسخة الوحيدة لإعلان جديد لم يُعتمد بعد."
           }
         },
         {

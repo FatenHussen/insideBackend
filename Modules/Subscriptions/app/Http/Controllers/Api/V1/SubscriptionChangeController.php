@@ -7,10 +7,12 @@ use App\Shared\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\ValidationException;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SubscriptionChanges;
+use Modules\Subscriptions\Domain\Contracts\OfficeListingDirectory;
 use Modules\Subscriptions\Http\Requests\PackageChangeRequest;
 use Modules\Subscriptions\Http\Resources\SubscriptionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
@@ -23,7 +25,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
  */
 final class SubscriptionChangeController extends Controller
 {
-    public function __construct(private SubscriptionChanges $changes, private AuditRecorder $audit) {}
+    public function __construct(private SubscriptionChanges $changes, private AuditRecorder $audit, private OfficeListingDirectory $listings) {}
 
     public function quote(PackageChangeRequest $request): JsonResponse
     {
@@ -43,14 +45,41 @@ final class SubscriptionChangeController extends Controller
         /** @var string $versionId */
         $versionId = $request->validated('package_version_id');
 
-        $change = $this->changes->scheduleDowngrade($organization, $this->changes->offeredVersion($versionId), $user);
+        $target = $this->changes->offeredVersion($versionId);
+        $keep = $this->keptListings($request, $organization, $target->listing_limit);
+        $change = $this->changes->scheduleDowngrade($organization, $target, $user, keepListingIds: $keep);
         $this->audit->record('subscription.downgrade_scheduled', $user, 'subscription', $change->subscription_id, [
             'organization_id' => $organization->id,
             'target_package_version_id' => $change->target_package_version_id,
             'effective_at' => $change->effective_at->toISOString(),
+            'kept_listings' => $keep === null ? null : count($keep),
         ]);
 
         return ApiResponse::success($request, ['subscription' => $this->subscriptionPayload($request, $change->subscription_id)], 201);
+    }
+
+    /**
+     * «اختر العقارات الظاهرة» (Figma 1:15335): the office's own listings, no
+     * more than the new package allows. Null when the office did not choose;
+     * the newest then stay visible.
+     *
+     * @return list<string>|null
+     */
+    private function keptListings(PackageChangeRequest $request, Organization $organization, int $limit): ?array
+    {
+        $chosen = $request->validated('keep_listing_ids');
+        if (! is_array($chosen)) {
+            return null;
+        }
+        $chosen = array_values(array_map('strval', $chosen));
+        if (count($chosen) > $limit) {
+            throw ValidationException::withMessages(['keep_listing_ids' => "The new package keeps at most {$limit} listings visible."]);
+        }
+        if (count($this->listings->ownedOfficeListingIds($organization->id, $chosen)) !== count($chosen)) {
+            throw ValidationException::withMessages(['keep_listing_ids' => 'Choose only your office\'s own listings.']);
+        }
+
+        return $chosen;
     }
 
     public function cancelScheduledChange(Request $request): JsonResponse

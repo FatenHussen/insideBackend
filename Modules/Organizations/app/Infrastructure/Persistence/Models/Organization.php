@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $suspended_at
  * @property string|null $suspension_reason The public reason shown to the office; the internal one is audited only
  * @property string|null $working_hours
+ * @property int|null $past_projects_count Projects a developer delivered before joining, as it states them
  * @property int $profile_version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,6 +47,7 @@ final class Organization extends Model
             'verified_at' => 'immutable_datetime',
             'suspended_at' => 'immutable_datetime',
             'profile_version' => 'integer',
+            'past_projects_count' => 'integer',
         ];
     }
 

@@ -18,8 +18,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $status
  * @property CarbonImmutable $effective_at
  * @property string $requested_by
+ * @property list<string>|null $keep_listing_ids The listings the office chose to keep visible (Figma 1:15335)
  * @property CarbonImmutable|null $cancelled_at
  * @property CarbonImmutable|null $applied_at
+ * @property string|null $applied_subscription_id The renewal the downgrade became
  * @property CarbonImmutable|null $created_at
  * @property-read SubscriptionPackageVersion|null $targetVersion
  */
@@ -44,6 +46,7 @@ final class SubscriptionScheduledChange extends Model
     protected function casts(): array
     {
         return [
+            'keep_listing_ids' => 'array',
             'effective_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
             'applied_at' => 'immutable_datetime',
