@@ -29,10 +29,14 @@ final class ReleaseDeletedCustomerPhones extends Command
 
         $cutoff = now()->subDays($days);
         $released = 0;
+        // Only numbers still held: the hourly run does not rescan every account ever deleted.
         $userIds = DB::table('account_deletion_requests')
-            ->where('confirmed_at', '<=', $cutoff)
-            ->orderBy('confirmed_at')
-            ->pluck('user_id');
+            ->join('identity_users', 'identity_users.id', '=', 'account_deletion_requests.user_id')
+            ->where('account_deletion_requests.confirmed_at', '<=', $cutoff)
+            ->where('identity_users.status', 'deletion_pending')
+            ->whereNull('identity_users.phone_released_at')
+            ->orderBy('account_deletion_requests.confirmed_at')
+            ->pluck('account_deletion_requests.user_id');
 
         foreach ($userIds as $userId) {
             $changed = DB::transaction(function () use ($userId, $audit): bool {

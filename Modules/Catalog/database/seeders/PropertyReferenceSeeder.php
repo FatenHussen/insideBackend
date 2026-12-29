@@ -15,10 +15,11 @@ use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
  * Idempotent on the stable code, and is_active is set only at creation so a
  * deliberate deactivation survives a re-run. Rows are never deleted.
  *
- * The types follow the app design's order (منزل، فيلا، مبنى، مزرعة، شقة،
- * مكتب، محل، أرض), with the warehouse type kept last. A house and an apartment
- * are distinct types; re-running this on an existing database renames the
- * `apartment` row to شقة and re-sequences display_order.
+ * The types follow the app design's type grid (Figma 1:1875, 1:11142: منزل،
+ * فيلا، مبنى، مزرعة، شقة، استراحة، محل، غرفة، مكتب، استوديو، مستودع، شاليه),
+ * with land, which the grid does not show, kept last. A house and an
+ * apartment are distinct types; re-running this on an existing database
+ * renames the `apartment` row to شقة and re-sequences display_order.
  */
 class PropertyReferenceSeeder extends Seeder
 {
@@ -29,10 +30,14 @@ class PropertyReferenceSeeder extends Seeder
         'building' => ['ar' => 'مبنى', 'en' => 'Building', 'icon' => 'building'],
         'farm' => ['ar' => 'مزرعة', 'en' => 'Farm', 'icon' => 'farm'],
         'apartment' => ['ar' => 'شقة', 'en' => 'Apartment', 'icon' => 'apartment'],
-        'office' => ['ar' => 'مكتب', 'en' => 'Office', 'icon' => 'office'],
+        'rest_house' => ['ar' => 'استراحة', 'en' => 'Rest house', 'icon' => 'rest_house'],
         'shop' => ['ar' => 'محل', 'en' => 'Shop', 'icon' => 'shop'],
-        'land' => ['ar' => 'أرض', 'en' => 'Land', 'icon' => 'land'],
+        'room' => ['ar' => 'غرفة', 'en' => 'Room', 'icon' => 'room'],
+        'office' => ['ar' => 'مكتب', 'en' => 'Office', 'icon' => 'office'],
+        'studio' => ['ar' => 'استوديو', 'en' => 'Studio', 'icon' => 'studio'],
         'warehouse' => ['ar' => 'مستودع', 'en' => 'Warehouse', 'icon' => 'warehouse'],
+        'chalet' => ['ar' => 'شاليه', 'en' => 'Chalet', 'icon' => 'chalet'],
+        'land' => ['ar' => 'أرض', 'en' => 'Land', 'icon' => 'land'],
     ];
 
     /** @var array<string, array{ar: string, en: string}> */

@@ -47,7 +47,8 @@ class NotificationActionsTest extends TestCase
             ['key' => 'rented', 'label_ar' => 'أُجّر', 'label_en' => 'Rented'],
         ], $items['listing.availability_question']['actions']);
         $this->assertSame([], $items['test.digest']['actions']);
-        $this->assertSame(['yes', 'no'], array_column(NotificationActions::for('request.continuation_question'), 'key'));
+        $this->assertSame(['yes', 'found', 'close'], array_column(NotificationActions::for('request.continuation_question'), 'key'));
+        $this->assertSame(['إي، لسا عم دوّر', 'لقيت عقار', 'ما عاد بدي، سكّر الطلب'], array_column(NotificationActions::for('request.continuation_question'), 'label_ar'));
 
         $id = $items['listing.availability_question']['id'];
         $this->postJson('/api/v1/mobile/notifications/'.$id.'/read')->assertOk()

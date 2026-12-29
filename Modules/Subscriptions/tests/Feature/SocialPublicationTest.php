@@ -7,6 +7,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Listings\Infrastructure\Persistence\Models\Listing;
 use Modules\Listings\Tests\Feature\ListingTestHelpers;
 use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SocialPublicationRequest;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
 use Tests\TestCase;
 
@@ -101,7 +102,11 @@ class SocialPublicationTest extends TestCase
             ->assertJsonPath('data.item.status', 'published');
         $this->postJson('/api/v1/admin/social-publications/'.$requestId.'/publish', ['post_url' => 'https://www.instagram.com/p/other'])->assertConflict();
 
-        $this->assertSame(1, InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'social_publication.published')->count());
+        $published = InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'social_publication.published')->sole();
+        $title = Listing::query()->whereKey(SocialPublicationRequest::query()->whereKey($requestId)->value('listing_id'))->value('title_ar');
+        $this->assertSame('نشرنا «'.$title.'» على حسابات Inside', $published->title_ar);
+        $this->assertSame('https://www.instagram.com/p/abc123', $published->data['post_url']);
+        $this->assertSame('اضغط لفتح رابط المنشور', $published->body_ar);
         $this->assertSame(1, InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'social_publication.scheduled')->count());
     }
 

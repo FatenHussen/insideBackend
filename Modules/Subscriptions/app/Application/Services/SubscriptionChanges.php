@@ -73,7 +73,7 @@ final class SubscriptionChanges
      *     remaining_days: int|null,
      *     period_days: int|null,
      *     amount: array{amount: string, currency: string}|null,
-     *     discount: array{special_discount_id: string, discount_type: string, percentage: string|null, amount: array{amount: string, currency: string}, valid_until: string}|null,
+     *     discount: array{special_discount_id: string, discount_type: string, percentage: string|null, amount: array{amount: string, currency: string}, valid_until: string, max_uses: int, uses_remaining: int}|null,
      *     gateway_amount: array{amount: string, currency: string, rate: string, rate_effective_at: string|null}|null,
      *     effective_at: string|null,
      *     listing_limit_after: int,
@@ -129,6 +129,9 @@ final class SubscriptionChanges
                     'percentage' => $offer->percentage === null ? null : (string) $offer->percentage,
                     'amount' => ['amount' => bcadd($off, '0.005', 2), 'currency' => $currency],
                     'valid_until' => $offer->valid_until->toISOString(),
+                    /** «مرة وحدة» on the payment summary (Figma 1:15910). */
+                    'max_uses' => $offer->max_uses,
+                    'uses_remaining' => max(0, $offer->max_uses - $offer->used_count),
                 ];
             }
         }

@@ -60,30 +60,33 @@ class SubscriptionsServiceProvider extends ServiceProvider
                 'title_ar' => 'تنتهي :subject_ar خلال 7 أيام', 'title_en' => 'Your :subject_en ends in 7 days',
                 'body_ar' => 'تنتهي في :ends_at. :action_ar', 'body_en' => 'It ends on :ends_at. :action_en',
             ],
+            // Figma 1:16069: «اشتراكك بينتهي بعد يوم · جدّد الآن حتى ما تنخفى عقاراتك».
             'subscription.expiring_one_day' => [
                 'category' => 'operational', 'screen' => 'subscription',
-                'title_ar' => 'تنتهي :subject_ar غدًا', 'title_en' => 'Your :subject_en ends tomorrow',
-                'body_ar' => 'تنتهي في :ends_at. :action_ar', 'body_en' => 'It ends on :ends_at. :action_en',
+                'title_ar' => ':last_day_ar', 'title_en' => ':last_day_en',
+                'body_ar' => ':act_now_ar', 'body_en' => ':act_now_en',
             ],
             'subscription.expired' => [
                 'category' => 'operational', 'screen' => 'subscription',
                 'title_ar' => 'انتهت :subject_ar', 'title_en' => 'Your :subject_en has ended',
                 'body_ar' => 'أُخفيت عقاراتك ولم يُحذف شيء. :action_ar', 'body_en' => 'Your listings are hidden; nothing was deleted. :action_en',
             ],
+            // Figma 1:16069: «إلك عرض خاص: خصم 20% … · ساري لحد 31 كانون الأول».
             'subscription.special_discount_offered' => [
                 'category' => 'operational', 'screen' => 'subscription',
-                'title_ar' => 'عرض خاص على باقة :package_ar', 'title_en' => 'A special offer on the :package_en package',
-                'body_ar' => 'خصم :discount لمكتبك حتى :valid_until.', 'body_en' => ':discount off for your office until :valid_until.',
+                'title_ar' => 'إلك عرض خاص: خصم :discount على باقة :package_ar', 'title_en' => 'A special offer: :discount off the :package_en package',
+                'body_ar' => 'ساري لحد :valid_until_ar', 'body_en' => 'Valid until :valid_until_en',
             ],
             'social_publication.scheduled' => [
                 'category' => 'operational', 'screen' => 'social_publications',
                 'title_ar' => 'تمت جدولة نشر عقارك', 'title_en' => 'Your listing post is scheduled',
                 'body_ar' => 'سيُنشر العقار :listing_reference على حسابات Inside في :scheduled_for.', 'body_en' => 'Listing :listing_reference will be posted on INSIDE accounts on :scheduled_for.',
             ],
+            // Figma 1:16069: «نشرنا «شقة مفروشة في المالكي» على حسابات Inside · اضغط لفتح رابط المنشور». The app opens data.post_url.
             'social_publication.published' => [
                 'category' => 'operational', 'screen' => 'social_publications',
-                'title_ar' => 'نُشر عقارك على حسابات Inside', 'title_en' => 'Your listing was posted by INSIDE',
-                'body_ar' => 'نُشر العقار :listing_reference. الرابط: :post_url', 'body_en' => 'Listing :listing_reference was posted: :post_url',
+                'title_ar' => 'نشرنا «:listing_title» على حسابات Inside', 'title_en' => 'We posted “:listing_title” on INSIDE accounts',
+                'body_ar' => 'اضغط لفتح رابط المنشور', 'body_en' => 'Tap to open the post',
             ],
         ];
     }

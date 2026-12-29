@@ -4,7 +4,6 @@ namespace Modules\Catalog\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;

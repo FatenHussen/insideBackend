@@ -82,7 +82,7 @@ final class ProcessSubscriptionLifecycle extends Command
      * trial ("تنتهي تجربة المكتب خلال 7 أيام") and a package ending as the
      * package; the next step differs too (subscribe vs renew).
      *
-     * @return array{subject_ar: string, subject_en: string, action_ar: string, action_en: string}
+     * @return array{subject_ar: string, subject_en: string, action_ar: string, action_en: string, last_day_ar: string, last_day_en: string, act_now_ar: string, act_now_en: string}
      */
     private function wording(bool $isTrial, bool $hasEnded): array
     {
@@ -91,6 +91,8 @@ final class ProcessSubscriptionLifecycle extends Command
                 'subject_ar' => 'تجربة المكتب', 'subject_en' => 'office trial',
                 'action_ar' => $hasEnded ? 'اشترك في باقة لإظهارها.' : 'اشترك في باقة لتبقى عقاراتك ظاهرة.',
                 'action_en' => $hasEnded ? 'Subscribe to a package to show them again.' : 'Subscribe to a package to keep your listings visible.',
+                'last_day_ar' => 'تجربة المكتب بتنتهي بعد يوم', 'last_day_en' => 'Your office trial ends in a day',
+                'act_now_ar' => 'اشترك بباقة الآن حتى ما تنخفى عقاراتك', 'act_now_en' => 'Subscribe now so your listings stay visible',
             ];
         }
 
@@ -98,6 +100,8 @@ final class ProcessSubscriptionLifecycle extends Command
             'subject_ar' => 'باقتك', 'subject_en' => 'package',
             'action_ar' => $hasEnded ? 'جدّد باقتك لإظهارها.' : 'جدّدها لتبقى عقاراتك ظاهرة.',
             'action_en' => $hasEnded ? 'Renew your package to show them again.' : 'Renew to keep your listings visible.',
+            'last_day_ar' => 'اشتراكك بينتهي بعد يوم', 'last_day_en' => 'Your package ends in a day',
+            'act_now_ar' => 'جدّد الآن حتى ما تنخفى عقاراتك', 'act_now_en' => 'Renew now so your listings stay visible',
         ];
     }
 }

@@ -146,6 +146,7 @@ final class SocialPublicationService
             $this->notifications->toCustomer($ownerId, $type, [
                 'request_id' => $request->id,
                 'listing_reference' => is_string($reference) ? $reference : '',
+                'listing_title' => $this->listings->titleOf($request->listing_id) ?? (is_string($reference) ? $reference : ''),
                 'scheduled_for' => $request->scheduled_for?->toDateTimeString(),
                 'post_url' => $request->post_url,
             ], $type.':'.$request->id.':'.($request->scheduled_for?->getTimestamp() ?? 0));

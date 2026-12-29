@@ -10,4 +10,10 @@ class SearchServiceProvider extends ServiceProvider
     {
         $this->app->register(RouteServiceProvider::class);
     }
+
+    public function boot(): void
+    {
+        /** The web pages behind shared /p/… and /offices/… links. */
+        $this->loadViewsFrom(module_path('Search', 'resources/views'), 'search');
+    }
 }

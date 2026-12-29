@@ -5,7 +5,6 @@ namespace Modules\Organizations\Http\Controllers\Api\V1;
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Http\ApiResponse;
 use App\Shared\Http\PageSize;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -15,7 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Organizations\Application\Services\CapabilityVerification;
-use Modules\Organizations\Domain\Exceptions\CapabilityException;
+use Modules\Organizations\Application\Services\DocumentRequirementRegistry;
 use Modules\Organizations\Http\Resources\CapabilityDocumentResource;
 use Modules\Organizations\Http\Resources\CapabilityRequestResource;
 use Modules\Organizations\Http\Resources\StaffOrganizationResource;
@@ -34,7 +33,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class StaffCapabilityController extends Controller
 {
-    public function __construct(private CapabilityVerification $capabilities, private AuditRecorder $audit) {}
+    public function __construct(private CapabilityVerification $capabilities, private AuditRecorder $audit, private DocumentRequirementRegistry $requirements) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -107,32 +106,18 @@ final class StaffCapabilityController extends Controller
     public function requirements(Request $request): JsonResponse
     {
         $filters = $request->validate(['organization_type' => ['sometimes', Rule::in(OrganizationCapability::VERIFIABLE_TYPES)]]);
-        $items = DocumentRequirement::query()->whereIn('organization_type', OrganizationCapability::VERIFIABLE_TYPES)
-            ->when(isset($filters['organization_type']), fn ($query) => $query->where('organization_type', $filters['organization_type']))
-            ->orderBy('organization_type')->orderBy('code')->get();
 
-        return ApiResponse::success($request, ['items' => $items->map(fn (DocumentRequirement $requirement): array => $this->requirementPayload($requirement))->values()->all()]);
+        return ApiResponse::success($request, ['items' => $this->requirements->list(OrganizationCapability::VERIFIABLE_TYPES, $filters['organization_type'] ?? null)]);
     }
 
     public function storeRequirement(Request $request): JsonResponse
     {
         $staff = $this->staff($request);
-        $data = $request->validate([
-            'organization_type' => ['required', Rule::in(OrganizationCapability::VERIFIABLE_TYPES)],
-            'code' => ['required', 'string', 'max:80', 'regex:/^[a-z0-9_-]+$/'],
-            'name_ar' => ['required', 'string', 'max:160'],
-            'name_en' => ['required', 'string', 'max:160'],
-            'is_required' => ['sometimes', 'boolean'],
-        ]);
+        /** @var array{organization_type: string, code: string, name_ar: string, name_en: string, is_required?: bool, display_order?: int} $data */
+        $data = $request->validate($this->requirements->creationRules(OrganizationCapability::VERIFIABLE_TYPES));
+        $requirement = $this->requirements->create($staff, $data);
 
-        try {
-            $requirement = DocumentRequirement::query()->create($data + ['is_required' => true, 'is_active' => true]);
-        } catch (UniqueConstraintViolationException) {
-            throw CapabilityException::requirementExists();
-        }
-        $this->audit->record('organization.document_requirement_created', $staff, 'organization_document_requirement', $requirement->id, [], [], $this->requirementPayload($requirement));
-
-        return ApiResponse::success($request, ['requirement' => $this->requirementPayload($requirement)], 201);
+        return ApiResponse::success($request, ['requirement' => $this->requirements->payload($requirement)], 201);
     }
 
     /** Code and type are immutable so submitted evidence keeps its meaning. */
@@ -140,33 +125,9 @@ final class StaffCapabilityController extends Controller
     {
         abort_unless(in_array($requirement->organization_type, OrganizationCapability::VERIFIABLE_TYPES, true), 404);
         $staff = $this->staff($request);
-        $data = $request->validate([
-            'name_ar' => ['sometimes', 'string', 'max:160'],
-            'name_en' => ['sometimes', 'string', 'max:160'],
-            'is_required' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
-            'code' => ['prohibited'],
-            'organization_type' => ['prohibited'],
-        ]);
+        $requirement = $this->requirements->update($staff, $requirement, $request->validate($this->requirements->updateRules()));
 
-        $before = $this->requirementPayload($requirement);
-        $requirement->fill($data)->save();
-        $this->audit->record('organization.document_requirement_updated', $staff, 'organization_document_requirement', $requirement->id, [], $before, $this->requirementPayload($requirement));
-
-        return ApiResponse::success($request, ['requirement' => $this->requirementPayload($requirement)]);
-    }
-
-    /** @return array<string, mixed> */
-    private function requirementPayload(DocumentRequirement $requirement): array
-    {
-        return [
-            'id' => $requirement->id,
-            'organization_type' => $requirement->organization_type,
-            'code' => $requirement->code,
-            'name' => ['ar' => $requirement->name_ar, 'en' => $requirement->name_en],
-            'is_required' => $requirement->is_required,
-            'is_active' => $requirement->is_active,
-        ];
+        return ApiResponse::success($request, ['requirement' => $this->requirements->payload($requirement)]);
     }
 
     private function staff(Request $request): StaffUser

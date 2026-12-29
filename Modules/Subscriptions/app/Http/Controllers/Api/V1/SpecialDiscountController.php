@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use Modules\Notifications\Domain\NotificationDates;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Http\Requests\SpecialDiscountRequest;
 use Modules\Subscriptions\Http\Resources\SpecialDiscountResource;
@@ -75,6 +76,7 @@ final class SpecialDiscountController extends Controller
             ? $this->plain((string) $discount->percentage).'%'
             : $this->plain((string) $discount->amount).' '.$discount->getAttribute('amount_currency');
 
+        $validUntil = NotificationDates::dayMonth($discount->valid_until);
         $this->notifications->toCustomer($organization->owner_user_id, 'subscription.special_discount_offered', [
             'special_discount_id' => $discount->id,
             'package_version_id' => $version->id,
@@ -82,6 +84,8 @@ final class SpecialDiscountController extends Controller
             'package_en' => $version->name_en,
             'discount' => $value,
             'valid_until' => $discount->valid_until->toDateString(),
+            'valid_until_ar' => $validUntil['ar'],
+            'valid_until_en' => $validUntil['en'],
         ], 'subscription.special_discount_offered:'.$discount->id);
     }
 

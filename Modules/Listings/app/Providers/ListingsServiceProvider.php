@@ -11,6 +11,7 @@ use Modules\Listings\Infrastructure\Integrations\HideListingsOnSuspension;
 use Modules\Listings\Infrastructure\Integrations\ListingOfficeDirectory;
 use Modules\Listings\Infrastructure\Integrations\ListingOwnerAudienceSource;
 use Modules\Listings\Infrastructure\Integrations\ListingWorkloadCounter;
+use Modules\Listings\Infrastructure\Integrations\SyncListingsOnEntitlementChange;
 use Modules\Notifications\Application\Services\NotificationTemplates;
 use Modules\Subscriptions\Domain\Contracts\OfficeListingDirectory;
 
@@ -25,6 +26,7 @@ class ListingsServiceProvider extends ServiceProvider
         $this->app->tag([ArchiveListingsOnDeletion::class], 'inside.customer_deletion_participants');
         $this->app->tag([HideListingsOnSuspension::class], 'inside.customer_suspension_participants');
         $this->app->tag([HideListingsOnSuspension::class], 'inside.organization_suspension_participants');
+        $this->app->tag([SyncListingsOnEntitlementChange::class], 'inside.organization_entitlement_participants');
         $this->app->tag([FeaturingPaymentFulfiller::class], 'inside.payment_fulfillers');
     }
 

@@ -8,9 +8,12 @@ namespace Modules\Notifications\Domain;
  *
  * - `listing.availability_question`: the key is the `answer` posted to the
  *   listing's availability endpoint.
- * - `request.continuation_question`: the app posts `still_searching = true`
- *   for `yes` and `false` for `no` to the request's continuation endpoint;
- *   `no` closes the request.
+ * - `request.continuation_question` («ما زلت تبحث؟», Figma 1:10538): `yes`
+ *   posts `still_searching = true` to the request's continuation endpoint;
+ *   `found` closes the request through its close endpoint with a found
+ *   reason (`found_via_inside` or `found_elsewhere`, which the app asks);
+ *   `close` posts `still_searching = false`, closing it as no longer
+ *   searching.
  */
 final class NotificationActions
 {
@@ -22,8 +25,9 @@ final class NotificationActions
             ['key' => 'rented', 'label_ar' => 'أُجّر', 'label_en' => 'Rented'],
         ],
         'request.continuation_question' => [
-            ['key' => 'yes', 'label_ar' => 'نعم، ما زلت أبحث', 'label_en' => 'Yes, still searching'],
-            ['key' => 'no', 'label_ar' => 'لا، أغلق الطلب', 'label_en' => 'No, close the request'],
+            ['key' => 'yes', 'label_ar' => 'إي، لسا عم دوّر', 'label_en' => 'Yes, still searching'],
+            ['key' => 'found', 'label_ar' => 'لقيت عقار', 'label_en' => 'I found a property'],
+            ['key' => 'close', 'label_ar' => 'ما عاد بدي، سكّر الطلب', 'label_en' => 'No longer needed, close the request'],
         ],
     ];
 

@@ -24,4 +24,11 @@ final class ListingOfficeDirectory implements OfficeListingDirectory
 
         return is_string($reference) ? $reference : null;
     }
+
+    public function titleOf(string $listingId): ?string
+    {
+        $title = Listing::query()->whereKey($listingId)->value('title_ar');
+
+        return is_string($title) && trim($title) !== '' ? $title : null;
+    }
 }

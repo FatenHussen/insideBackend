@@ -19,4 +19,7 @@ interface OfficeListingDirectory
     public function publicOfficeListings(string $organizationId, array $listingIds): array;
 
     public function referenceOf(string $listingId): ?string;
+
+    /** The listing's Arabic title as the app shows it, or null when it has none. */
+    public function titleOf(string $listingId): ?string;
 }

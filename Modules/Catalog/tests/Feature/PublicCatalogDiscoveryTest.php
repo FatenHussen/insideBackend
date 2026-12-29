@@ -139,7 +139,16 @@ class PublicCatalogDiscoveryTest extends TestCase
         $shopCodes = array_column($this->getJson('/api/v1/public/catalog/property-types/'.$shop->id.'/attributes')->json('data.attributes'), 'code');
         $this->assertNotContains('has_pool', $shopCodes);
         $this->assertContains('internet_4g', $shopCodes);
-        $this->getJson('/api/v1/public/catalog/property-types/'.$land->id.'/attributes')->assertOk()->assertJsonCount(0, 'data.attributes');
+        // Land carries only its legal status (Figma 1:11713); a farm also its finishing.
+        $this->getJson('/api/v1/public/catalog/property-types/'.$land->id.'/attributes')->assertOk()
+            ->assertJsonCount(1, 'data.attributes')->assertJsonPath('data.attributes.0.code', 'ownership_type')
+            ->assertJsonPath('data.attributes.0.label_ar', 'الوضع القانوني')
+            ->assertJsonPath('data.attributes.0.pivot.is_filterable', true);
+        $farm = PropertyType::query()->where('code', 'farm')->firstOrFail();
+        $this->assertEqualsCanonicalizing(['finishing', 'ownership_type'],
+            array_column($this->getJson('/api/v1/public/catalog/property-types/'.$farm->id.'/attributes')->json('data.attributes'), 'code'));
+        $this->assertTrue((bool) DB::table('catalog_property_type_attributes')->where('property_type_id', $apartment->id)
+            ->where('attribute_definition_id', AttributeDefinition::query()->where('code', 'finishing')->value('id'))->value('is_filterable'));
         $this->assertSame(1, DB::table('catalog_property_type_attributes')->where('property_type_id', $apartment->id)
             ->where('attribute_definition_id', AttributeDefinition::query()->where('code', 'finishing')->value('id'))->count());
 
@@ -159,14 +168,14 @@ class PublicCatalogDiscoveryTest extends TestCase
         $apartmentId = PropertyType::query()->where('code', 'apartment')->value('id');
         $this->seed(PropertyReferenceSeeder::class);
 
-        $this->assertDatabaseCount('catalog_property_types', 9);
+        $this->assertDatabaseCount('catalog_property_types', 13);
         $this->assertDatabaseHas('catalog_property_types', ['id' => $apartmentId, 'code' => 'apartment', 'name_ar' => 'شقة', 'name_en' => 'Apartment']);
         $this->assertDatabaseHas('catalog_property_types', ['code' => 'house', 'name_ar' => 'منزل', 'name_en' => 'House', 'icon_key' => 'home']);
         $this->assertDatabaseHas('catalog_property_types', ['code' => 'shop', 'name_ar' => 'محل']);
         $this->assertDatabaseHas('catalog_property_types', ['code' => 'warehouse', 'name_ar' => 'مستودع', 'is_active' => false]);
 
         $this->assertSame(
-            ['منزل', 'فيلا', 'مبنى', 'مزرعة', 'شقة', 'مكتب', 'محل', 'أرض'],
+            ['منزل', 'فيلا', 'مبنى', 'مزرعة', 'شقة', 'استراحة', 'محل', 'غرفة', 'مكتب', 'استوديو', 'شاليه', 'أرض'],
             array_column($this->getJson('/api/v1/public/catalog/property-types')->assertOk()->json('data.items'), 'name_ar'),
         );
     }

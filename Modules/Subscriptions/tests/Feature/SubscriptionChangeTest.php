@@ -144,6 +144,8 @@ class SubscriptionChangeTest extends TestCase
             ->assertJsonPath('data.quote.discount.discount_type', 'percentage')
             ->assertJsonPath('data.quote.discount.percentage', '15.00')
             ->assertJsonPath('data.quote.discount.amount', ['amount' => '8.85', 'currency' => 'USD'])
+            ->assertJsonPath('data.quote.discount.max_uses', 1)
+            ->assertJsonPath('data.quote.discount.uses_remaining', 1)
             ->assertJsonPath('data.quote.amount', ['amount' => '50.15', 'currency' => 'USD'])
             ->assertJsonPath('data.quote.gateway_amount.amount', '651950')
             ->assertJsonPath('data.quote.payment_required', true);

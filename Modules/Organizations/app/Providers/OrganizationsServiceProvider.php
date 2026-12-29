@@ -57,6 +57,18 @@ class OrganizationsServiceProvider extends ServiceProvider
                 'body_ar' => 'يحتاج طلب توثيق «:commercial_name» إلى تعديل: :reason',
                 'body_en' => 'Verification of ":commercial_name" needs changes: :reason',
             ],
+            'organization.profile_change_approved' => [
+                'category' => 'operational', 'screen' => 'my_office',
+                'title_ar' => 'تم اعتماد تعديل بيانات مكتبك', 'title_en' => 'Your office details were updated',
+                'body_ar' => 'صار اسم مكتبك على Inside «:commercial_name».',
+                'body_en' => 'Your office now appears on Inside as ":commercial_name".',
+            ],
+            'organization.profile_change_rejected' => [
+                'category' => 'operational', 'screen' => 'my_office',
+                'title_ar' => 'ما انقبل تعديل بيانات مكتبك', 'title_en' => 'Office details change not accepted',
+                'body_ar' => 'ما انقبل تغيير بيانات «:commercial_name». السبب: :reason',
+                'body_en' => 'The change to ":commercial_name" was not accepted. Reason: :reason',
+            ],
             'organization.capability_approved' => [
                 'category' => 'operational', 'screen' => 'my_office',
                 'title_ar' => 'تم تفعيل الحساب', 'title_en' => 'Account capability activated',

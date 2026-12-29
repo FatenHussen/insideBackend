@@ -4,6 +4,7 @@ namespace Modules\Organizations\Http\Controllers\Api\V1;
 
 use App\Shared\Contracts\AuditRecorder;
 use App\Shared\Contracts\NotificationDispatcher;
+use App\Shared\Contracts\OrganizationEntitlementParticipant;
 use App\Shared\Http\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,8 +27,10 @@ use Modules\Organizations\Infrastructure\Persistence\Models\DocumentRequirement;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationDocument;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationProfileChange;
 use Modules\Organizations\Infrastructure\Persistence\Models\VerificationRequest;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 final class OrganizationController extends Controller
 {
@@ -88,6 +91,9 @@ final class OrganizationController extends Controller
         if ($organization->account_status !== 'active') {
             throw OrganizationException::suspended();
         }
+        if ($organization->verification_status === 'verified') {
+            return $this->updateVerified($request, $user, $organization);
+        }
         if (! in_array($organization->verification_status, ['draft', 'rejected', 'changes_requested'], true)) {
             throw OrganizationException::notEditable($organization->verification_status);
         }
@@ -106,6 +112,49 @@ final class OrganizationController extends Controller
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['commercial_registration_number' => 'This commercial registration is already in use.']);
         }
+        $this->storeImages($request, $organization);
+
+        return $this->mine($request);
+    }
+
+    /**
+     * «تعديل صفحة المكتب» (Figma 1:16180) for a verified office: the page
+     * changes at once, while a new name or registration number waits for a
+     * reviewer («تغيير الاسم بيمر بمراجعة فريق Inside») and the old one stays
+     * public until then. A newer request replaces an open one.
+     */
+    private function updateVerified(Request $request, User $user, Organization $organization): JsonResponse
+    {
+        $data = $this->profileData($request, false);
+        $requested = [];
+        foreach (OrganizationProfileChange::REVIEWED_FIELDS as $field) {
+            if (array_key_exists($field, $data) && $data[$field] !== $organization->{$field}) {
+                $requested[$field] = is_string($data[$field]) ? trim($data[$field]) : $data[$field];
+            }
+        }
+        if (isset($requested['commercial_registration_number'])) {
+            $this->assertRegistrationAvailable(Organization::registrationHash($requested['commercial_registration_number']), $organization->id);
+        }
+        $immediate = array_diff_key($data, array_flip([...OrganizationProfileChange::REVIEWED_FIELDS, 'commercial_registration_hash', 'logo', 'cover']));
+
+        DB::transaction(function () use ($user, $organization, $immediate, $requested): void {
+            $locked = Organization::whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            if ($immediate !== []) {
+                $locked->fill($immediate);
+                $locked->profile_version++;
+                $locked->save();
+                $this->audit->record('organization.profile_updated', $user, 'organization', (string) $locked->id, ['changed_fields' => array_keys($immediate)]);
+            }
+            if ($requested !== []) {
+                OrganizationProfileChange::query()->where('organization_id', $locked->id)->where('status', OrganizationProfileChange::STATUS_PENDING)
+                    ->update(['status' => OrganizationProfileChange::STATUS_SUPERSEDED, 'updated_at' => now()]);
+                $change = OrganizationProfileChange::query()->create([
+                    'organization_id' => $locked->id, 'requested_by' => $user->id, 'changes' => $requested,
+                    'status' => OrganizationProfileChange::STATUS_PENDING,
+                ]);
+                $this->audit->record('organization.profile_change_requested', $user, 'organization_profile_change', $change->id, ['fields' => array_keys($requested)]);
+            }
+        });
         $this->storeImages($request, $organization);
 
         return $this->mine($request);
@@ -136,7 +185,7 @@ final class OrganizationController extends Controller
 
                 return $document;
             });
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;
         }
@@ -269,7 +318,7 @@ final class OrganizationController extends Controller
         abort_unless($staff->can($permission), 403);
         $registration = null;
         if ($data['decision'] === 'approved' && isset($data['commercial_registration_number'])) {
-            $registration = ['commercial_registration_number' => trim($data['commercial_registration_number']), 'commercial_registration_hash' => hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']))];
+            $registration = ['commercial_registration_number' => trim($data['commercial_registration_number']), 'commercial_registration_hash' => Organization::registrationHash($data['commercial_registration_number'])];
             $this->assertRegistrationAvailable($registration['commercial_registration_hash'], $subject->id);
         }
         try {
@@ -279,6 +328,17 @@ final class OrganizationController extends Controller
         }
 
         $this->notifyOwnerOfDecision($result, $data['decision'], $data['reason'] ?? null);
+        // e.g. Listings brings back the listings a package already covers.
+        // The decision stands; a failing participant is left to the scheduled run.
+        foreach (app()->tagged('inside.organization_entitlement_participants') as $participant) {
+            if ($participant instanceof OrganizationEntitlementParticipant) {
+                try {
+                    $participant->organizationEntitlementChanged($result->organization_id);
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
+            }
+        }
 
         $decision = DB::table('organization_verification_decisions')->where('verification_request_id', $result->id)->first();
 
@@ -441,7 +501,7 @@ final class OrganizationController extends Controller
         if (array_key_exists('commercial_registration_number', $data)) {
             $data['commercial_registration_hash'] = $data['commercial_registration_number'] === null
                 ? null
-                : hash('sha256', $this->normalizeRegistration($data['commercial_registration_number']));
+                : Organization::registrationHash($data['commercial_registration_number']);
         }
 
         return $data;
@@ -464,11 +524,6 @@ final class OrganizationController extends Controller
         } catch (ValidationException) {
             throw ValidationException::withMessages(['whatsapp_number' => 'A valid international phone number is required.']);
         }
-    }
-
-    private function normalizeRegistration(string $value): string
-    {
-        return mb_strtoupper((string) preg_replace('/\s+/u', ' ', trim($value)));
     }
 
     /** Offices without a registration number yet never collide with each other. */

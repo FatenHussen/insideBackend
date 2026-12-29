@@ -76,6 +76,11 @@ final class OrganizationException extends RuntimeException implements BusinessRu
         return new self('ORGANIZATION_NOT_EDITABLE', 'The office cannot be changed while its verification is pending or approved.', 409, ['verification_status' => $verificationStatus]);
     }
 
+    public static function profileChangeAlreadyDecided(): self
+    {
+        return new self('PROFILE_CHANGE_ALREADY_DECIDED', 'This profile change has already been decided or replaced.', 409);
+    }
+
     public static function verificationAlreadyDecided(): self
     {
         return new self('VERIFICATION_ALREADY_DECIDED', 'This verification request has already been decided.', 409);

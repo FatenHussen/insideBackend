@@ -4,7 +4,9 @@ use Illuminate\Support\Facades\Route;
 use Modules\Organizations\Http\Controllers\Api\V1\CapabilityController;
 use Modules\Organizations\Http\Controllers\Api\V1\OrganizationController;
 use Modules\Organizations\Http\Controllers\Api\V1\StaffCapabilityController;
+use Modules\Organizations\Http\Controllers\Api\V1\StaffOfficeRequirementController;
 use Modules\Organizations\Http\Controllers\Api\V1\StaffOrganizationController;
+use Modules\Organizations\Http\Controllers\Api\V1\StaffProfileChangeController;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 
 Route::get('public/organizations/{organization}', [OrganizationController::class, 'publicShow'])->whereUuid('organization')->name('public.organizations.show');
@@ -31,6 +33,13 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
     Route::post('verifications/{verification}/release', [StaffOrganizationController::class, 'releaseVerification'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.release');
     Route::get('documents/{document}', [OrganizationController::class, 'document'])->whereUuid('document')->middleware('permission:organizations.documents.view,staff')->name('documents.show');
     Route::post('verifications/{verification}/decision', [OrganizationController::class, 'decide'])->whereUuid('verification')->middleware('permission:organizations.review,staff')->name('verifications.decision');
+    /** A verified office's new name or registration number, waiting for review (Figma 1:16180). */
+    Route::get('profile-changes', [StaffProfileChangeController::class, 'index'])->middleware('permission:organizations.review,staff')->name('profile-changes.index');
+    Route::post('{organization}/profile-changes/{change}/decision', [StaffProfileChangeController::class, 'decide'])->whereUuid('organization')->whereUuid('change')->middleware('permission:organizations.review,staff')->name('profile-changes.decision');
+    /** The office verification documents the app asks for; editing them needs organizations.manage. */
+    Route::get('office-document-requirements', [StaffOfficeRequirementController::class, 'index'])->middleware('permission:organizations.review|organizations.manage,staff')->name('office-document-requirements.index');
+    Route::post('office-document-requirements', [StaffOfficeRequirementController::class, 'store'])->middleware('permission:organizations.manage,staff')->name('office-document-requirements.store');
+    Route::patch('office-document-requirements/{requirement}', [StaffOfficeRequirementController::class, 'update'])->whereUuid('requirement')->middleware('permission:organizations.manage,staff')->name('office-document-requirements.update');
     Route::get('{organization}', [StaffOrganizationController::class, 'show'])->whereUuid('organization')->middleware('permission:organizations.view,staff')->name('show');
     /** Both the office page (organizations.view) and the review screen (organizations.review) show the images. */
     Route::get('{organization}/logo', [StaffOrganizationController::class, 'logo'])->whereUuid('organization')->middleware('permission:organizations.view|organizations.review,staff')->name('logo');

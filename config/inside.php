@@ -19,6 +19,9 @@ return [
         'whatsapp' => env('INSIDE_CONTACT_WHATSAPP'),
         /** The help screen's email tile (Figma 1:7327 shows support@inside.sy). */
         'email' => env('INSIDE_CONTACT_EMAIL'),
+        /** «الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا» under the contact tiles. */
+        'hours_ar' => env('INSIDE_SUPPORT_HOURS_AR'),
+        'hours_en' => env('INSIDE_SUPPORT_HOURS_EN'),
     ],
 
     /**
@@ -27,6 +30,22 @@ return [
      * mobile app against the same host.
      */
     'share_base_url' => env('INSIDE_SHARE_BASE_URL', env('APP_URL')),
+
+    /**
+     * The mobile apps, for the website's download buttons and the files that
+     * let /p/… and /offices/… links open the installed app
+     * (/.well-known/assetlinks.json, /.well-known/apple-app-site-association).
+     * Unset values hide the button or leave the file empty; nothing is made up.
+     */
+    'apps' => [
+        'android_store_url' => env('INSIDE_ANDROID_STORE_URL'),
+        'ios_store_url' => env('INSIDE_IOS_STORE_URL'),
+        'android_package' => env('INSIDE_ANDROID_PACKAGE'),
+        /** Comma-separated SHA-256 signing certificate fingerprints (AA:BB:…). */
+        'android_sha256_fingerprints' => env('INSIDE_ANDROID_SHA256_FINGERPRINTS'),
+        /** Comma-separated TEAMID.bundle.id values. */
+        'ios_app_ids' => env('INSIDE_IOS_APP_IDS'),
+    ],
 
     /**
      * Staff dashboard origin, used to build links sent to staff by email,

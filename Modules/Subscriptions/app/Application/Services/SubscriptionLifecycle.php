@@ -2,6 +2,7 @@
 
 namespace Modules\Subscriptions\Application\Services;
 
+use App\Shared\Contracts\OrganizationEntitlementParticipant;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -17,6 +18,7 @@ use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionFeatureU
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionScheduledChange;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionTrialEligibility;
+use Throwable;
 
 /**
  * State-changing subscription operations. Every claim or consumption runs in a
@@ -32,6 +34,12 @@ final class SubscriptionLifecycle
 {
     /** One calendar month of free trial (FR-OFC-02). */
     private const TRIAL_MONTHS = 1;
+
+    /** Events after which what the office may publish has changed. */
+    private const ENTITLEMENT_EVENTS = [
+        'subscription.trial_claimed', 'subscription.activated_manually', 'subscription.activated_by_payment',
+        'subscription.upgraded_by_payment', 'subscription.started', 'subscription.started_at_launch', 'subscription.expired',
+    ];
 
     public function __construct(private LaunchSchedule $launchSchedule) {}
 
@@ -570,5 +578,28 @@ final class SubscriptionLifecycle
             'metadata' => $metadata === [] ? null : $metadata,
             'occurred_at' => $now,
         ]);
+        if (in_array($event, self::ENTITLEMENT_EVENTS, true)) {
+            $organizationId = $subscription->organization_id;
+            DB::afterCommit(fn () => $this->entitlementChanged($organizationId));
+        }
+    }
+
+    /**
+     * Tells the modules that follow the office's package, once the change is
+     * committed. The package change already stands, so a failing participant
+     * is reported and left to the scheduled run.
+     */
+    private function entitlementChanged(string $organizationId): void
+    {
+        foreach (app()->tagged('inside.organization_entitlement_participants') as $participant) {
+            if (! $participant instanceof OrganizationEntitlementParticipant) {
+                continue;
+            }
+            try {
+                $participant->organizationEntitlementChanged($organizationId);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 }

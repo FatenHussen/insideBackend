@@ -25,7 +25,7 @@ use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 class PropertyAttributeSeeder extends Seeder
 {
     /** @var list<string> */
-    private const RESIDENTIAL = ['house', 'apartment', 'villa', 'building'];
+    private const RESIDENTIAL = ['house', 'apartment', 'villa', 'building', 'rest_house', 'room', 'studio', 'chalet'];
 
     /** @var list<string> */
     private const COMMERCIAL = ['office', 'shop', 'warehouse'];
@@ -33,20 +33,25 @@ class PropertyAttributeSeeder extends Seeder
     /**
      * @var array<string, array{
      *     ar: string, en: string, type: string, group: string, icon: string|null, scope: string,
-     *     min?: int, max?: int, options?: array<string, array{ar: string, en: string}>
+     *     min?: int, max?: int, options?: array<string, array{ar: string, en: string}>,
+     *     also?: list<string>, filterable?: bool
      * }>
+     *
+     * `also` maps a definition to further types (the farm and land details in
+     * Figma 1:11713); `filterable` marks the search filters of Figma 1:1875
+     * («الإكساء», «الوضع القانوني») on new mappings.
      */
     private const DEFINITIONS = [
-        'finishing' => ['ar' => 'الإكساء', 'en' => 'Finishing', 'type' => 'select', 'group' => 'specification', 'icon' => 'finishing', 'scope' => 'all', 'options' => [
+        'finishing' => ['ar' => 'الإكساء', 'en' => 'Finishing', 'type' => 'select', 'group' => 'specification', 'icon' => 'finishing', 'scope' => 'all', 'also' => ['farm'], 'filterable' => true, 'options' => [
             'super_deluxe' => ['ar' => 'سوبر ديلوكس', 'en' => 'Super deluxe'],
             'deluxe' => ['ar' => 'ديلوكس', 'en' => 'Deluxe'],
             'standard' => ['ar' => 'عادي', 'en' => 'Standard'],
             'unfinished' => ['ar' => 'على العظم', 'en' => 'Unfinished'],
         ]],
-        'ownership_type' => ['ar' => 'نوع الملكية', 'en' => 'Ownership type', 'type' => 'select', 'group' => 'specification', 'icon' => 'ownership', 'scope' => 'all', 'options' => [
+        'ownership_type' => ['ar' => 'الوضع القانوني', 'en' => 'Legal status', 'type' => 'select', 'group' => 'specification', 'icon' => 'ownership', 'scope' => 'all', 'also' => ['farm', 'land'], 'filterable' => true, 'options' => [
             'green_tabu' => ['ar' => 'طابو أخضر', 'en' => 'Green title deed'],
             'court_ruling' => ['ar' => 'حكم محكمة', 'en' => 'Court ruling'],
-            'notary_agency' => ['ar' => 'وكالة كاتب عدل', 'en' => 'Notarized power of attorney'],
+            'notary_agency' => ['ar' => 'كاتب عدل', 'en' => 'Notarized power of attorney'],
             'housing_allocation' => ['ar' => 'تخصص سكني', 'en' => 'Housing allocation'],
             'other' => ['ar' => 'أخرى', 'en' => 'Other'],
         ]],
@@ -68,7 +73,7 @@ class PropertyAttributeSeeder extends Seeder
 
     public function run(): void
     {
-        $types = PropertyType::query()->whereIn('code', [...self::RESIDENTIAL, ...self::COMMERCIAL])->pluck('id', 'code');
+        $types = PropertyType::query()->whereIn('code', [...self::RESIDENTIAL, ...self::COMMERCIAL, 'farm', 'land'])->pluck('id', 'code');
 
         DB::transaction(function () use ($types): void {
             $order = 0;
@@ -83,9 +88,9 @@ class PropertyAttributeSeeder extends Seeder
                 }
 
                 $typeCodes = $definition['scope'] === 'residential' ? self::RESIDENTIAL : [...self::RESIDENTIAL, ...self::COMMERCIAL];
-                foreach ($typeCodes as $typeCode) {
+                foreach ([...$typeCodes, ...($definition['also'] ?? [])] as $typeCode) {
                     if ($types->has($typeCode)) {
-                        $this->mapToType((string) $types->get($typeCode), $record->id, $order);
+                        $this->mapToType((string) $types->get($typeCode), $record->id, $order, $definition['filterable'] ?? false);
                     }
                 }
             }
@@ -135,7 +140,7 @@ class PropertyAttributeSeeder extends Seeder
     }
 
     /** Adds the mapping once; an existing mapping keeps the administrator's settings. */
-    private function mapToType(string $propertyTypeId, string $definitionId, int $displayOrder): void
+    private function mapToType(string $propertyTypeId, string $definitionId, int $displayOrder, bool $filterable): void
     {
         $key = ['property_type_id' => $propertyTypeId, 'attribute_definition_id' => $definitionId];
         if (DB::table('catalog_property_type_attributes')->where($key)->exists()) {
@@ -143,7 +148,7 @@ class PropertyAttributeSeeder extends Seeder
         }
 
         DB::table('catalog_property_type_attributes')->insert($key + [
-            'id' => (string) Str::uuid(), 'is_required' => false, 'is_filterable' => false,
+            'id' => (string) Str::uuid(), 'is_required' => false, 'is_filterable' => $filterable,
             'display_order' => $displayOrder, 'validation_overrides' => null,
             'created_at' => now(), 'updated_at' => now(),
         ]);

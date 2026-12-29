@@ -7,6 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Identity\Infrastructure\Integrations\RegionDirectory;
 use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
+use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationProfileChange;
 
 final class OrganizationResource extends JsonResource
 {
@@ -66,6 +67,19 @@ final class OrganizationResource extends JsonResource
                 'suspended_at' => $this->resource->suspended_at?->toISOString(),
                 'reason' => $this->resource->suspension_reason,
             ] : null;
+            /** «تغيير الاسم بيمر بمراجعة فريق Inside»: what waits for a reviewer, field by field. */
+            $organization['pending_changes'] = OrganizationProfileChange::query()->where('organization_id', $this->resource->id)
+                ->where('status', OrganizationProfileChange::STATUS_PENDING)->latest()->get()
+                ->flatMap(fn (OrganizationProfileChange $change): array => array_map(fn (string $field): array => [
+                    'id' => $change->id, 'field' => $field, 'value' => $change->changes[$field], 'requested_at' => $change->created_at?->toISOString(),
+                ], array_keys($change->changes)))->values()->all();
+            /** The latest decision, so the app can say a name change was refused and why. */
+            $decided = OrganizationProfileChange::query()->where('organization_id', $this->resource->id)
+                ->whereIn('status', [OrganizationProfileChange::STATUS_APPROVED, OrganizationProfileChange::STATUS_REJECTED])->latest('decided_at')->first();
+            $organization['last_profile_change'] = $decided === null ? null : [
+                'id' => $decided->id, 'status' => $decided->status, 'changes' => (object) $decided->changes,
+                'reason' => $decided->decision_reason, 'decided_at' => $decided->decided_at?->toISOString(),
+            ];
             /** What the organization registered as, so the app resumes the right flow. */
             $organization['capabilities'] = OrganizationCapability::query()->where('organization_id', $this->resource->id)->orderBy('type')
                 ->get(['type', 'status'])

@@ -37,7 +37,14 @@ class LifecycleCommandTest extends TestCase
         $this->assertSame(1, InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_seven_days')->count());
         $this->assertSame('تنتهي باقتك خلال 7 أيام', InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_seven_days')->value('title_ar'));
 
-        $this->travel(7)->days();
+        // Figma 1:16069: the last-day reminder.
+        $this->travel(5)->days();
+        Artisan::call('subscriptions:process-lifecycle');
+        $lastDay = InboxNotification::query()->where('recipient_id', $owner->id)->where('type', 'subscription.expiring_one_day')->sole();
+        $this->assertSame('اشتراكك بينتهي بعد يوم', $lastDay->title_ar);
+        $this->assertSame('جدّد الآن حتى ما تنخفى عقاراتك', $lastDay->body_ar);
+
+        $this->travel(2)->days();
         Artisan::call('subscriptions:process-lifecycle');
         Artisan::call('subscriptions:process-lifecycle');
         $this->assertSame(Subscription::STATUS_EXPIRED, Subscription::query()->where('organization_id', $organization->id)->value('status'));

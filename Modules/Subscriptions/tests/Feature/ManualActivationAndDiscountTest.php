@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
+use Modules\Notifications\Domain\NotificationDates;
 use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
 use Tests\TestCase;
 
@@ -128,7 +129,8 @@ class ManualActivationAndDiscountTest extends TestCase
 
         // UC-42 step 4: the office owner hears about the offer.
         $notice = InboxNotification::query()->where('recipient_id', $targetOwner->id)->where('type', 'subscription.special_discount_offered')->sole();
-        $this->assertSame('خصم 15% لمكتبك حتى '.now()->addMonth()->toDateString().'.', $notice->body_ar);
+        $this->assertSame('إلك عرض خاص: خصم 15% على باقة '.$notice->data['package_ar'], $notice->title_ar);
+        $this->assertSame('ساري لحد '.NotificationDates::dayMonth(now()->addMonth())['ar'], $notice->body_ar);
         $this->assertSame(0, InboxNotification::query()->where('recipient_id', $otherOwner->id)->count());
 
         // AC-2: the targeted office sees the offer; another office does not.

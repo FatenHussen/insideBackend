@@ -41,7 +41,7 @@ class AppScreenTest extends TestCase
     {
         config(['inside.contact.phone' => null, 'inside.contact.whatsapp' => '  ']);
         $this->getJson('/api/v1/public/app-screens')->assertOk()
-            ->assertJsonPath('data.support', ['phone' => null, 'whatsapp' => null, 'whatsapp_url' => null, 'email' => null]);
+            ->assertJsonPath('data.support', ['phone' => null, 'whatsapp' => null, 'whatsapp_url' => null, 'email' => null, 'hours_ar' => null, 'hours_en' => null]);
 
         config(['inside.contact.phone' => '+963112223344', 'inside.contact.whatsapp' => '+963 955 111 222']);
         $this->getJson('/api/v1/public/app-screens')->assertOk()

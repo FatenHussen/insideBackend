@@ -9,7 +9,7 @@ namespace App\Shared\Http;
  */
 final class SupportContact
 {
-    /** @return array{phone: string|null, whatsapp: string|null, whatsapp_url: string|null, email: string|null} */
+    /** @return array{phone: string|null, whatsapp: string|null, whatsapp_url: string|null, email: string|null, hours_ar: string|null, hours_en: string|null} */
     public static function toArray(): array
     {
         $phone = self::configured('inside.contact.phone');
@@ -21,6 +21,8 @@ final class SupportContact
             'whatsapp' => $whatsapp,
             'whatsapp_url' => $digits === '' ? null : 'https://wa.me/'.$digits,
             'email' => self::configured('inside.contact.email'),
+            'hours_ar' => self::configured('inside.contact.hours_ar'),
+            'hours_en' => self::configured('inside.contact.hours_en'),
         ];
     }
 

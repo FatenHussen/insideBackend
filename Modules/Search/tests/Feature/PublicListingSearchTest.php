@@ -233,11 +233,14 @@ class PublicListingSearchTest extends TestCase
         $this->attributeValue($unfinished, $acUnits, ['numeric_value' => '1']);
         $unstated = $this->listing(['status' => Listing::STATUS_PUBLISHED]);
 
-        // Not yet marked filterable in the dashboard: rejected, not silently ignored.
-        $this->getJson('/api/v1/public/listings?attributes[finishing]=deluxe')->assertUnprocessable()
-            ->assertJsonValidationErrors(['attributes.finishing'], 'error.details');
+        // «الإكساء» is a search filter from the start (Figma 1:1875); the
+        // direction is not marked filterable: rejected, not silently ignored.
+        $this->assertTrue((bool) DB::table('catalog_property_type_attributes')
+            ->where(['property_type_id' => $apartment->id, 'attribute_definition_id' => $finishing->id])->value('is_filterable'));
+        $this->getJson('/api/v1/public/listings?attributes[direction]=south')->assertUnprocessable()
+            ->assertJsonValidationErrors(['attributes.direction'], 'error.details');
 
-        foreach ([$finishing, $pool, $acUnits] as $definition) {
+        foreach ([$pool, $acUnits] as $definition) {
             DB::table('catalog_property_type_attributes')
                 ->where(['property_type_id' => $apartment->id, 'attribute_definition_id' => $definition->id])
                 ->update(['is_filterable' => true]);
