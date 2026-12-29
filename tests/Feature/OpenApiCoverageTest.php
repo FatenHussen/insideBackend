@@ -175,7 +175,7 @@ class OpenApiCoverageTest extends TestCase
         $gates = [];
         $tag = null;
 
-        foreach (preg_split('/\R/', $spec) ?: [] as $line) {
+        foreach (preg_split('/\R/u', $spec) ?: [] as $line) {
             if (preg_match('~^      tags: \[([A-Za-z]+)\]~', $line, $match) === 1) {
                 $tag = $match[1];
             } elseif ($tag !== null && preg_match('~^      x-requirements: (\[.*\])\s*$~', $line, $match) === 1) {
@@ -232,7 +232,7 @@ class OpenApiCoverageTest extends TestCase
         $path = null;
         $method = null;
 
-        foreach (preg_split('/\R/', $spec) ?: [] as $line) {
+        foreach (preg_split('/\R/u', $spec) ?: [] as $line) {
             if (preg_match('~^  (/api/v1/\S+):\s*$~', $line, $match) === 1) {
                 [$path, $method] = [$match[1], null];
             } elseif (preg_match('~^\S~', $line) === 1) {

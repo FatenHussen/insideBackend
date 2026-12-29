@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Settings\Http\Controllers\Api\V1\AuthenticationSettingsController;
 use Modules\Settings\Http\Controllers\Api\V1\ExchangeRateController;
 use Modules\Settings\Http\Controllers\Api\V1\PublicExchangeRateController;
+use Modules\Settings\Http\Controllers\Api\V1\SupportContactSettingsController;
 
 Route::prefix('admin/settings/authentication')->name('admin.settings.authentication.')
     ->middleware(['staff.auth'])
@@ -12,6 +13,13 @@ Route::prefix('admin/settings/authentication')->name('admin.settings.authenticat
             ->middleware('permission:settings.view,staff')->name('show');
         Route::patch('', [AuthenticationSettingsController::class, 'update'])
             ->middleware('permission:settings.manage,staff')->name('update');
+    });
+
+/** «المساعدة والدعم»: the support phone, WhatsApp, email and hours the app shows. */
+Route::prefix('admin/settings/support-contact')->name('admin.settings.support-contact.')
+    ->middleware(['staff.auth'])->group(function (): void {
+        Route::get('', [SupportContactSettingsController::class, 'show'])->middleware('permission:settings.view,staff')->name('show');
+        Route::patch('', [SupportContactSettingsController::class, 'update'])->middleware('permission:settings.manage,staff')->name('update');
     });
 
 Route::prefix('admin/settings/exchange-rates')->name('admin.settings.exchange-rates.')

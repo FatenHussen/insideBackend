@@ -56,6 +56,8 @@ class PublicOfficeDirectoryTest extends TestCase
         $this->assertSame([0, 2, 1, 1], array_column($items, 'listings_count'));
         $this->assertSame(['id', 'slug', 'commercial_name', 'logo_url', 'cover_url', 'region', 'verified_badge', 'listings_count', 'member_since'], array_keys($items[1]));
         $this->assertNotContains($unverified->id, array_column($items, 'id'));
+        // «على Inside منذ …» on each card.
+        $this->assertNotContains(null, array_column($items, 'member_since'));
 
         // The same rule governs the office page itself.
         $this->getJson('/api/v1/public/offices/'.$suspended->slug)->assertNotFound();

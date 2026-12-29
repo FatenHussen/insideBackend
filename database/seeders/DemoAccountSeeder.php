@@ -374,14 +374,19 @@ class DemoAccountSeeder extends Seeder
     private function dropDemoLabels(): int
     {
         $changed = 0;
+        /** The project and opportunity texts once the note is gone, completed as the current seed writes them. */
+        $completed = [
+            'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة.' => 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة، وتسليم على مراحل حسب نسبة الإنجاز.',
+            'فرصة استثمارية مع تقارير دورية للمستثمرين.' => 'فرصة استثمارية مع تقارير دورية للمستثمرين وحساب مستقل لأموال المشروع.',
+        ];
         $targets = [
-            [Organization::class, ['commercial_name']],
-            [Project::class, ['name', 'description']],
-            [Opportunity::class, ['title', 'underlying_description']],
-            [Banner::class, ['title_ar']],
+            [new Organization, ['commercial_name']],
+            [new Project, ['name', 'description']],
+            [new Opportunity, ['title', 'underlying_description']],
+            [new Banner, ['title_ar']],
         ];
         foreach ($targets as [$model, $columns]) {
-            $records = $model::query()->whereIn('id', $this->ledger->ids((new $model)->getTable()))
+            $records = $model->newQuery()->whereIn('id', $this->ledger->ids($model->getTable()))
                 ->where(function ($query) use ($columns): void {
                     foreach ($columns as $column) {
                         $query->orWhere($column, 'like', '%(تجريبي)%')->orWhere($column, 'like', '%'.self::DEMO_NOTE.'%');
@@ -389,13 +394,8 @@ class DemoAccountSeeder extends Seeder
                 })->get();
             foreach ($records as $record) {
                 foreach ($columns as $column) {
-                    $record->{$column} = trim(str_replace([' (تجريبي)', ' '.self::DEMO_NOTE, self::DEMO_NOTE], '', (string) $record->{$column}));
-                }
-                if ($record instanceof Project && $record->description === 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة.') {
-                    $record->description = 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة، وتسليم على مراحل حسب نسبة الإنجاز.';
-                }
-                if ($record instanceof Opportunity && $record->underlying_description === 'فرصة استثمارية مع تقارير دورية للمستثمرين.') {
-                    $record->underlying_description = 'فرصة استثمارية مع تقارير دورية للمستثمرين وحساب مستقل لأموال المشروع.';
+                    $text = trim(str_replace([' (تجريبي)', ' '.self::DEMO_NOTE, self::DEMO_NOTE], '', (string) $record->getAttribute($column)));
+                    $record->setAttribute($column, $completed[$text] ?? $text);
                 }
                 $record->save();
                 $changed++;

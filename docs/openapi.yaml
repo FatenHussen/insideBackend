@@ -2059,7 +2059,7 @@ paths:
       x-requirements: [FR-ADM-15]
       x-delivery-phase: D1
       x-required-permissions: []
-      responses: {'200': {description: "{screens: {splash, welcome}, support: {phone|null, whatsapp|null, whatsapp_url|null}} — support numbers come from INSIDE_CONTACT_* and are null when unset"}, default: {$ref: '#/components/responses/ApiError'}}
+      responses: {'200': {description: "{screens: {splash, welcome}, support: {phone|null, whatsapp|null, whatsapp_url|null}} — support numbers are set from the dashboard (admin/settings/support-contact), fall back to INSIDE_CONTACT_*, and are null when neither is set"}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/public/app-screens/{screen}/image:
     get:
       operationId: api.v1.public.app-screens.image
@@ -2932,6 +2932,37 @@ paths:
       x-delivery-phase: "D1"
       x-required-permissions: [settings.manage]
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/settings/support-contact:
+    get:
+      operationId: api.v1.admin.settings.support-contact.show
+      summary: Support channels the app shows on its help and support screen (stored values, and the effective values with configuration filling empty fields)
+      tags: [Settings]
+      security: [{StaffBearer: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [settings.view]
+      responses: {'200': {description: 'Success envelope: data {stored {phone, whatsapp, email, hours_ar, hours_en}, effective {...same fields}, updated_at}'}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.settings.support-contact.update
+      summary: Edit the support phone, WhatsApp, email and hours; an empty or null field falls back to configuration
+      tags: [Settings]
+      security: [{StaffBearer: []}]
+      x-requirements: [see module tests]
+      x-delivery-phase: "D1"
+      x-required-permissions: [settings.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: {type: string, nullable: true, maxLength: 40}
+                whatsapp: {type: string, nullable: true, maxLength: 40}
+                email: {type: string, format: email, nullable: true, maxLength: 160}
+                hours_ar: {type: string, nullable: true, maxLength: 120}
+                hours_en: {type: string, nullable: true, maxLength: 120}
+      responses: {'200': {description: Success envelope with the same data as GET}, '422': {description: Validation failed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/social-publications:
     get:
       operationId: api.v1.admin.social-publications.index

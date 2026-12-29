@@ -47,7 +47,7 @@ final class PublicOfficeController extends Controller
         $at = CarbonImmutable::now();
 
         $query = $this->publicOffices()
-            ->select(['organizations.id', 'organizations.slug', 'organizations.commercial_name', 'organizations.logo_path', 'organizations.cover_path', 'organizations.region_id'])
+            ->select(['organizations.id', 'organizations.slug', 'organizations.commercial_name', 'organizations.logo_path', 'organizations.cover_path', 'organizations.region_id', 'organizations.created_at'])
             ->addSelect(['listings_count' => Listing::query()->selectRaw('count(*)')->publiclyVisible($at)
                 ->whereColumn('listings.organization_id', 'organizations.id')->where('listings.publisher_type', Listing::PUBLISHER_OFFICE)])
             /**

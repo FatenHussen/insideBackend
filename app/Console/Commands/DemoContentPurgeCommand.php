@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
+use stdClass;
 use Throwable;
 
 /**
@@ -114,7 +115,7 @@ class DemoContentPurgeCommand extends Command
     }
 
     /**
-     * @param  Collection<int, object>  $rows
+     * @param  Collection<int, stdClass>  $rows
      * @return list<string>
      */
     private function idsOf(Collection $rows, string $table): array
@@ -166,7 +167,7 @@ class DemoContentPurgeCommand extends Command
      * Rows a service wrote without Eloquent, or a scheduled job created while
      * the ledger was paused, that point at demo content.
      *
-     * @param  Collection<int, object>  $rows
+     * @param  Collection<int, stdClass>  $rows
      * @param  list<string>  $userIds
      * @param  list<string>  $accountIds
      * @param  list<string>  $staffIds
@@ -209,7 +210,10 @@ class DemoContentPurgeCommand extends Command
         $pending = array_keys($entries);
         $deleted = [];
         $skipped = [];
-        for ($pass = 0; $pass < self::MAX_PASSES && $pending !== []; $pass++) {
+        foreach (range(1, self::MAX_PASSES) as $pass) {
+            if ($pending === []) {
+                break;
+            }
             $failed = [];
             foreach ($pending as $index) {
                 $entry = $entries[$index];
@@ -264,7 +268,11 @@ class DemoContentPurgeCommand extends Command
         return $files;
     }
 
-    /** Files recorded on their own, deleted once no setting refers to them. */
+    /**
+     * Files recorded on their own, deleted once no setting refers to them.
+     *
+     * @param  Collection<int, stdClass>  $ledger
+     */
     private function deleteRecordedFiles(Collection $ledger): int
     {
         $removed = 0;

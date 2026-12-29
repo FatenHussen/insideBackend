@@ -39,5 +39,11 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="INSIDE_FIXED_OTP_CODE" value=""/>
+        <!-- Phase gates start closed in tests whatever the local .env opens; a test opens the one it covers. -->
+        <env name="INSIDE_FEATURE_SOCIAL_PUBLICATION" value="false"/>
+        <env name="INSIDE_FEATURE_PAYMENTS" value="false"/>
+        <env name="INSIDE_FEATURE_SUBSCRIPTION_CHANGES" value="false"/>
+        <env name="INSIDE_FEATURE_PAID_PROMOTIONS" value="false"/>
+        <env name="INSIDE_FEATURE_INVESTMENTS" value="false"/>
     </php>
 </phpunit>

@@ -463,7 +463,7 @@ Welcome (02)
 }
 ```
 
-`support`: الكائن نفسه الذي يعيده `GET /public/support` (§6.3.1) بالحقول نفسها: `phone` و`whatsapp` و`whatsapp_url` و`email` و`hours_ar` و`hours_en`، بعد حذف المسافات في طرفي كل قيمة. كل قيمة قد تكون `null` إن لم تُضبط، فأخفِ العنصر المقابل. وصولها مع شاشة Splash يعني أنها محفوظة في التطبيق قبل الدخول.
+`support`: الكائن نفسه الذي يعيده `GET /public/support` (§6.3.1) بالحقول نفسها: `phone` و`whatsapp` و`whatsapp_url` و`email` و`hours_ar` و`hours_en`، بعد حذف المسافات في طرفي كل قيمة، ومن المصدر نفسه: لوحة التحكم أولاً ثم إعدادات الخادم (§6.3.1). كل قيمة قد تكون `null` إن لم تُضبط في أيٍّ منهما، فأخفِ العنصر المقابل. وصولها مع شاشة Splash يعني أنها محفوظة في التطبيق قبل الدخول.
 
 `GET /api/v1/public/app-screens/{screen}/image` · **المصادقة:** بدون · `screen` هو `splash` أو `welcome`. يعيد بايتات الصورة، و`404` إن لم تُرفع صورة.
 
@@ -535,16 +535,16 @@ Welcome (02)
 
 `GET /api/v1/public/support` · **المصادقة:** بدون · **الشاشة:** أزرار «المساعدة» و«تواصل مع الدعم»، بما فيها شاشة الحساب الموقوف، والإعدادات ← «المساعدة والدعم» (مربعات «اتصال» و«واتساب» و«بريد» وزر «اكتب للفريق» وسطر أوقات العمل)، وزر «تواصل مع الدعم برقم المرجع» في شاشة الدفع «بانتظار التأكيد»
 
-يعيد قنوات دعم INSIDE لأزرار الدعم وشاشة «المساعدة والدعم». القيم من إعدادات الخادم، وما لم يُضبط منها يعود `null`، فأخفِ العنصر المقابل. المسار عام لأن المستخدم الموقوف لا يملك توكناً.
+يعيد قنوات دعم INSIDE لأزرار الدعم وشاشة «المساعدة والدعم». يضبط الفريق القيم من لوحة التحكم (إعدادات «قنوات الدعم»)، وكل حقل تركه فارغاً هناك يُؤخذ من إعدادات الخادم (المتغيّر المذكور أدناه). ما لم يُضبط في أيٍّ منهما يعود `null`، فأخفِ العنصر المقابل. التغيير من اللوحة يظهر في الطلب التالي دون تحديث التطبيق. المسار عام لأن المستخدم الموقوف لا يملك توكناً.
 
 | الحقل | النوع | المصدر والملاحظات |
 | --- | --- | --- |
-| `phone` | string\|null | `INSIDE_CONTACT_PHONE` |
-| `whatsapp` | string\|null | `INSIDE_CONTACT_WHATSAPP` |
-| `whatsapp_url` | string\|null | `https://wa.me/<أرقام whatsapp فقط>` جاهز، `null` إن لم يُضبط واتساب |
-| `email` | string\|null | `INSIDE_CONTACT_EMAIL`، لمربع «بريد» |
-| `hours_ar` | string\|null | `INSIDE_SUPPORT_HOURS_AR`، سطر أوقات عمل الفريق تحت مربعات التواصل |
-| `hours_en` | string\|null | `INSIDE_SUPPORT_HOURS_EN` |
+| `phone` | string\|null | لوحة التحكم، ثم `INSIDE_CONTACT_PHONE` |
+| `whatsapp` | string\|null | لوحة التحكم، ثم `INSIDE_CONTACT_WHATSAPP` |
+| `whatsapp_url` | string\|null | `https://wa.me/<أرقام whatsapp فقط>` جاهز من قيمة `whatsapp` أعلاه، `null` إن لم يُضبط واتساب |
+| `email` | string\|null | لوحة التحكم، ثم `INSIDE_CONTACT_EMAIL`، لمربع «بريد» |
+| `hours_ar` | string\|null | لوحة التحكم، ثم `INSIDE_SUPPORT_HOURS_AR`، سطر أوقات عمل الفريق تحت مربعات التواصل |
+| `hours_en` | string\|null | لوحة التحكم، ثم `INSIDE_SUPPORT_HOURS_EN` |
 
 **الاستجابة `200`:**
 ```json
@@ -1434,7 +1434,7 @@ await dio.post('/mobile/profile', data: form);
 **أخطاء خاصة بهذه العملية:** انظر §8.1.
 
 **ملاحظات للواجهة:**
-- ⚠️ الأحياء لا تأتي ضمن البيانات الأولية؛ يضيفها المشرف يدوياً. توقّع قائمة فارغة، واجعل حقل الحي اختيارياً في الواجهة عندما تكون القائمة فارغة.
+- ⚠️ الأحياء لا تأتي ضمن البيانات الأولية؛ يضيفها المشرف يدوياً. توقّع قائمة فارغة، واجعل حقل الحي اختيارياً في الواجهة عندما تكون القائمة فارغة. على خادم التجربة تزرع الحسابات التجريبية 11 حياً بدئياً إن لم يوجد أي حي (أ.4)، فلا تعتمد عليها.
 - إن عرضت أحياء في نتائج بحث منتقي المنطقة (شاشة 10) فاحفظ `region_id` التابع للحي في `home_region_id` (شاشة 06) أو في `region_id` عند إنشاء الجهة (07 و08 و09)، لأن الحقلين لا يقبلان معرّف حي.
 
 ### 8.4 أنواع العقار
@@ -2249,7 +2249,7 @@ await dio.post('/mobile/profile', data: form);
 **ملاحظات للواجهة:**
 - اعتمد قيمة `share_url` كما تأتي ولا تبنِ الرابط في التطبيق. الشكل المعتمد هو `…/p/IN-24017`.
 - إذا لم يُضبط `INSIDE_SHARE_BASE_URL` يشير الرابط إلى نطاق الخادم نفسه (`APP_URL`).
-- فتح التطبيق من الرابط (App Links على أندرويد / Universal Links على iOS): بعد فتح التطبيق استخرج آخر جزء من المسار واستدعِ §10.2 لـ `/p/{reference}`، أو §12.2 لـ `/offices/{slug}`.
+- فتح التطبيق من الرابط (App Links على أندرويد / Universal Links على iOS): بعد فتح التطبيق استخرج آخر جزء من المسار واستدعِ §10.2 لـ `/p/{reference}`، أو §12.2 لـ `/offices/{slug}`. وروابط الاستثمار (خلف بوابة الاستثمار): §22.3 لـ `/projects/{id}`، و§22.3.1 لـ `/developers/{id}`، و§22.6.1 لـ `/companies/{id}`. إن ردّ المسار بـ `404` (البوابة مغلقة أو العنصر لم يعد عاماً) فاعرض «غير متاح حالياً».
 - صفحة المكتب لها رابط مشاركة مماثل `office.share_url` بالشكل `…/offices/{slug}` (§12.2).
 - البطاقة المؤرشفة أو غير المتاحة في المفضلة لا تحمل `share_url`؛ أخفِ زر المشاركة لها.
 
@@ -2259,11 +2259,14 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- |
 | `/p/{reference}` | صفحة ملخّص العقار مع وسوم المعاينة (Open Graph) وأزرار المتجرين، لمن لا يملك التطبيق. العقار غير المنشور: `404` بنص «هذا العقار لم يعد متاحاً.» |
 | `/offices/{slug}` | صفحة ملخّص المكتب الموثّق النشط وعدد عقاراته. غيره: `404` بنص «هذا المكتب غير متاح حالياً.» |
-| `/.well-known/assetlinks.json` | ملف Android App Links للمسارين `/p/*` و`/offices/*`. يعيد `[]` حتى تُضبط `INSIDE_ANDROID_PACKAGE` و`INSIDE_ANDROID_SHA256_FINGERPRINTS` |
-| `/.well-known/apple-app-site-association` | ملف iOS Universal Links للمسارين نفسيهما. `details` فارغة حتى تُضبط `INSIDE_IOS_APP_IDS` |
+| `/projects/{id}` | ⚠️ بوابة الاستثمار. صفحة ملخّص المشروع المنشور (الاسم، الوصف، الموقع، «N وحدة · التسليم …») مع وسوم المعاينة وأزرار المتجرين. هو `share_url` في كائن المشروع (§22.0). غير المنشور: `404` بنص «هذا المشروع غير متاح حالياً.» |
+| `/developers/{id}` | ⚠️ بوابة الاستثمار. صفحة ملخّص المطوّر و«N مشروع منشور»، لمنظمة نشطة قدرتها `property_developer` مفعّلة. هو `share_url` في §22.3.1. غيرها: `404` بنص «هذا المطوّر غير متاح حالياً.» |
+| `/companies/{id}` | ⚠️ بوابة الاستثمار. صفحة ملخّص شركة الاستثمار و«N فرصة منشورة» (المفتوحة فقط)، لمنظمة نشطة قدرتها `investment_company` مفعّلة. هو `share_url` في §22.6.1. غيرها: `404` بنص «هذه الشركة غير متاحة حالياً.» |
+| `/.well-known/assetlinks.json` | ملف Android App Links (يوثّق النطاق للتطبيق، والمسارات نفسها تُحدَّد في `intent-filter`). يعيد `[]` حتى تُضبط `INSIDE_ANDROID_PACKAGE` و`INSIDE_ANDROID_SHA256_FINGERPRINTS` |
+| `/.well-known/apple-app-site-association` | ملف iOS Universal Links. `paths` فيه `/p/*` و`/offices/*`، ومعها `/projects/*` و`/developers/*` و`/companies/*` فقط ما دامت بوابة الاستثمار مفتوحة. `details` فارغة حتى تُضبط `INSIDE_IOS_APP_IDS` |
 | `/` و`/terms` و`/privacy` | الصفحة التعريفية، ونص الشروط والخصوصية (`404` قبل نشر نسخة، انظر §6.3.3) |
 
-مفاتيح الإعداد على الخادم: `INSIDE_ANDROID_STORE_URL` و`INSIDE_IOS_STORE_URL` (أزرار التحميل في الصفحات)، `INSIDE_ANDROID_PACKAGE`، `INSIDE_ANDROID_SHA256_FINGERPRINTS` (بصمات SHA-256 لشهادة التوقيع مفصولة بفواصل)، `INSIDE_IOS_APP_IDS` (قيم `TEAMID.bundle.id` مفصولة بفواصل). أرسل لفريق الخادم اسم الحزمة والبصمات ومعرّف iOS عند نشر التطبيق. في التطبيق: سجّل `intent-filter` مع `autoVerify` على host الرابط للمسارين `/p/` و`/offices/`، وأضف `applinks:<host>` في Associated Domains. الملفات تُقدَّم على نطاق الخادم، فإن كان `INSIDE_SHARE_BASE_URL` نطاقاً آخر يجب أن يمرّر ذلك النطاق هذه المسارات إلى الخادم.
+مفاتيح الإعداد على الخادم: `INSIDE_ANDROID_STORE_URL` و`INSIDE_IOS_STORE_URL` (أزرار التحميل في الصفحات)، `INSIDE_ANDROID_PACKAGE`، `INSIDE_ANDROID_SHA256_FINGERPRINTS` (بصمات SHA-256 لشهادة التوقيع مفصولة بفواصل)، `INSIDE_IOS_APP_IDS` (قيم `TEAMID.bundle.id` مفصولة بفواصل). أرسل لفريق الخادم اسم الحزمة والبصمات ومعرّف iOS عند نشر التطبيق. في التطبيق: سجّل `intent-filter` مع `autoVerify` على host الرابط للمسارين `/p/` و`/offices/`، ومعهما `/projects/` و`/developers/` و`/companies/` إن كانت أقسام الاستثمار مفعّلة في التطبيق، وأضف `applinks:<host>` في Associated Domains. الملفات تُقدَّم على نطاق الخادم، فإن كان `INSIDE_SHARE_BASE_URL` نطاقاً آخر يجب أن يمرّر ذلك النطاق هذه المسارات إلى الخادم.
 
 ### 10.6 الإبلاغ عن إعلان
 
@@ -2602,6 +2605,7 @@ await dio.post('/mobile/profile', data: form);
 | `region` | object\|null | `{id, name_ar, name_en, governorate}`. `governorate` = `{id, name_ar, name_en}` أو `null` إذا كانت منطقة المكتب نفسها محافظة |
 | `verified_badge` | bool | شارة "مكتب معتمد" (موثّق + باقة تتضمن الشارة) |
 | `listings_count` | int | عدد عقارات المكتب الظاهرة الآن |
+| `member_since` | string ISO-8601 | وقت إنشاء المكتب، لسطر «على Inside منذ 2026» في بطاقة الدليل. اعرض السنة فقط |
 
 #### ملف المكتب العام `PublicOrganization`
 
@@ -2617,6 +2621,7 @@ await dio.post('/mobile/profile', data: form);
 | `whatsapp_number` | string\|null | رقم واتساب |
 | `description` | string\|null | نبذة عن المكتب |
 | `working_hours` | string\|null | «أوقات الدوام» نصاً حراً. أخفِ السطر عند `null` |
+| `past_projects_count` | int\|null | «منفّذ سابقاً» للمطوّر كما أدخله (§14.3). `null` للمكتب ولمطوّر لم يُدخله |
 | `member_since` | string ISO-8601\|null | وقت إنشاء المكتب، لسطر «على Inside منذ 2026» |
 | `verification_status` | string | دائماً `verified` للمكتب في المسارات العامة. في §12.3 قد يصل غير `verified` لمطوّر أو شركة استثمار تظهر بقدرتها المفعّلة (`active_capabilities`) |
 | `account_status` | string | دائماً `active` في المسارات العامة |
@@ -2656,7 +2661,8 @@ await dio.post('/mobile/profile', data: form);
         "governorate": { "id": "d001…", "name_ar": "دمشق", "name_en": "Damascus" }
       },
       "verified_badge": true,
-      "listings_count": 12
+      "listings_count": 12,
+      "member_since": "2026-06-01T09:00:00.000000Z"
     }
   ],
   "pagination": { "current_page": 1, "per_page": 20, "total": 4, "last_page": 1 }
@@ -3042,11 +3048,12 @@ await dio.post('/mobile/profile', data: form);
 | `whatsapp_number` | string\|null | رقم واتساب بصيغة E.164 |
 | `description` | string\|null | وصف المكتب (حتى 300 حرف) |
 | `working_hours` | string\|null | «أوقات الدوام» نصاً حراً، مثل «السبت – الخميس · 9:00 – 18:00» |
+| `past_projects_count` | int\|null | للمطوّر فقط: «منفّذ سابقاً»، عدد المشاريع التي نفّذها قبل الانضمام كما أدخله (§14.3). `null` إن لم يُدخله. يظهر في صفحة المطوّر العامة `stats.completed_projects_count` (§22.3.1) |
 | `member_since` | string ISO-8601\|null | وقت إنشاء المكتب، لسطر «على Inside منذ 2026» |
 | `region` | object\|null | `{id, name_ar, name_en, governorate: {id, name_ar, name_en}\|null}` |
 | `verification_status` | string | `draft` \| `pending` \| `verified` \| `rejected` \| `changes_requested` |
 | `account_status` | string | `active` \| `suspended` (من الإدارة، أو تلقائياً عند حذف حساب المالك) |
-| `verified_badge_eligible` | bool | true فقط إن كان المكتب موثّقاً وباقته الحالية تتضمن شارة "معتمد". التجربة المجانية تُحسب باقة حالية، فإن كانت نسخة التجربة تتضمن الشارة ظهرت أثناء التجربة. لذلك اعرض ملاحظة «شارة معتمد بتظهر أول ما تشترك بباقة مدفوعة» في شاشة «تفعّل حسابك» فقط عندما تكون `subscription.features.verified_badge = false` |
+| `verified_badge_eligible` | bool | true فقط إن كان المكتب موثّقاً وباقته الحالية تتضمن شارة "معتمد". التجربة المجانية بلا شارة حتى لو كانت باقتها تتضمنها (`subscription.features.verified_badge = false` في §18.2)، فالشارة تأتي مع باقة مدفوعة أو مفعّلة من الإدارة، أو بعد ترقية مدفوعة أثناء التجربة. اعرض ملاحظة «شارة معتمد بتظهر…» في شاشة «تفعّل حسابك» عندما تكون `subscription.features.verified_badge = false` (§18.2) |
 | `has_commercial_registration_number` | bool | في عرض المالك فقط |
 | `commercial_registration_number` | string\|null | في عرض المالك فقط، لشاشة ملخص التفعيل |
 | `created_at` | string ISO-8601\|null | في عرض المالك |
@@ -3108,6 +3115,7 @@ await dio.post('/mobile/profile', data: form);
 | `whatsapp_number` | string\|null | لا | يُحوَّل إلى E.164 |
 | `description` | string\|null | لا | حتى 300 حرف (عدّاد «92 / 300 حرف») |
 | `working_hours` | string\|null | لا | حتى 120 حرفاً، نص حر لـ«أوقات الدوام». الفارغ يُحفظ `null` |
+| `past_projects_count` | int\|null | لا | للمطوّر فقط (`type = property_developer`): «منفّذ سابقاً»، عدد صحيح 0–999. مع نوع آخر يعيد `422` |
 | `type` | string | لا | `real_estate_office` (الافتراضي، شاشة 07) أو `property_developer` (08) أو `investment_company` (09). يُختار مرة واحدة عند الإنشاء ولا يتغير بعدها (`PATCH` به يعيد `422`) |
 | `verification_status`, `account_status`, `owner_user_id` | — | ممنوع | إرسالها يعيد `422` |
 
@@ -3150,6 +3158,7 @@ await dio.post('/mobile/profile', data: form);
 | `VALIDATION_ERROR` | 422 | `details.phone`: رقم غير صالح في `contact_numbers` (المفتاح `phone` وليس اسم الحقل) |
 | `VALIDATION_ERROR` | 422 | `details.whatsapp_number`: رقم واتساب غير صالح |
 | `VALIDATION_ERROR` | 422 | `details.type`: قيمة غير معروفة |
+| `VALIDATION_ERROR` | 422 | `details.past_projects_count`: خارج 0–999، أو أُرسل لنوع غير `property_developer` |
 
 **ملاحظات للواجهة:**
 - الشاشة تقول "JPG أو PNG". الخادم يقبل webp أيضاً، والحد الأقصى 2 MB، فاضغط الصورة قبل الرفع.
@@ -3187,7 +3196,7 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- |
 | الشريحة «مكتب · تجربة مجانية» / «مكتب · احترافية» | `subscription.origin = trial` في §18.2 ← «مكتب · تجربة مجانية»، وإلا «مكتب · » + `subscription.package.name_ar`. إن كان `subscription` = `null` أو `grants_entitlement = false` فاعرض «الاشتراك منتهٍ» |
 | شارة «معتمد» | `organization.verified_badge_eligible` |
-| ملاحظة «شارة معتمد بتظهر…» | تُعرض فقط إذا `verified_badge_eligible = false`، بنص مثل «شارة معتمد بتظهر أول ما تكون باقتك فيها الشارة». لا تكتب «بالتجربة ما في شارة»: التجربة على باقة فيها الشارة تُظهرها (§14.0) |
+| ملاحظة «شارة معتمد بتظهر…» | تُعرض فقط إذا `verified_badge_eligible = false`. أثناء التجربة (`subscription.origin = trial`) النص «بالتجربة المجانية ما في شارة» صحيح: التجربة بلا شارة حتى على باقة فيها الشارة (§14.0). وخارج التجربة نص مثل «شارة معتمد بتظهر أول ما تكون باقتك فيها الشارة» |
 | عدّادات قيد المراجعة / منشور / مخفي | §16.4 بـ `publisher_type=office`: `summary.counts.pending_review` و`summary.counts.published` و`summary.counts.hidden` |
 | شارة الإتاحة | `summary.awaiting_availability` من §16.4 |
 | «طلباتي» | `summary.open_count` من §19.1 |
@@ -3204,6 +3213,8 @@ await dio.post('/mobile/profile', data: form);
 في «تعديل صفحة المكتب»: «رقم الاتصال» = `contact_numbers[0]`. أرسل المصفوفة كاملة، لأن الخادم يستبدلها بما يصله. الرقم الأرضي مثل 011 222 3344 مقبول. «واتساب» اختياري، و`whatsapp_number: null` يمسحه.
 
 حساب المطوّر أو شركة الاستثمار يبقى `verification_status = draft` بعد تفعيل القدرة، فزر «تعديل» في «حسابي/مطوّر» و«حسابي/شركة استثمار» يعمل دائماً ولا يعيد أي مراجعة.
+
+`past_projects_count` («منفّذ سابقاً» في صفحة المطوّر، Figma 1:17748): عدد صحيح 0–999، و`null` يمسحه. يُقبل فقط لمنظمة لها قدرة `property_developer` (بأي حالة)، وإلا يعيد `422` بـ `details.past_projects_count` حتى لو كانت القيمة `null`. يظهر للعموم في `stats.completed_projects_count` (§22.3.1).
 
 **المكتب الموثّق (`verification_status = verified`):** التعديل مسموح ويعيد `200`، ولا يغيّر حالة التوثيق:
 
@@ -3232,6 +3243,7 @@ await dio.post('/mobile/profile', data: form);
 | `ORGANIZATION_SUSPENDED` | 403 | المكتب موقوف (`account_status` ليس `active`) ← شاشة «حسابك موقوف» |
 | `ORGANIZATION_NOT_EDITABLE` | 409 | `verification_status = pending` (أثناء المراجعة). `details = {"verification_status": "pending"}` |
 | `VALIDATION_ERROR` | 422 | `details.commercial_registration_number`: الرقم مستخدم لمكتب آخر (يُفحص أيضاً عند طلب التعديل للمكتب الموثّق) |
+| `VALIDATION_ERROR` | 422 | `details.past_projects_count`: خارج 0–999، أو المنظمة بلا قدرة `property_developer` |
 
 ### 14.4 شعار وغلاف المكتب (للمالك)
 
@@ -4157,6 +4169,8 @@ await dio.post('/mobile/profile', data: form);
 1. **عودة الباقة بعد انقطاع:** حين تعود باقة سارية لمكتب موثّق ونشِط أُخفيت إعلاناته بالسبب `subscription` (انتهاء الباقة، أو مكتب غير موثّق)، تعود هذه الإعلانات الأحدث نشراً أولاً (الإعلان قيد المراجعة الأولى يأتي آخراً)، ما دام عدد إعلاناته المحتسبة (المنشورة وقيد المراجعة غير المخفية) أقل من `listing_limit`. ما يزيد يبقى مخفياً بالسبب `over_limit`. المسودات والإعلانات التي لها سبب إخفاء آخر تفقد `subscription` فقط ولا تأخذ `over_limit`.
 2. **إعلانات أكثر من الحد والباقة سارية:** مثلاً بعد بدء تجديد بباقة أصغر، أو بعد ظهور إعلان كان مخفياً لسبب آخر (تأكيد الإتاحة §17.1، أو رفع الإخفاء الإداري، أو إعادة تفعيل مكتب موقوف)، أو بعد أن تنقل الإدارة إعلانات مالك إلى المكتب (وهنا يحدث فوراً). يُبقي الخادم الإعلانات قيد المراجعة الأولى والأحدث نشراً حتى الحد، ويُخفي الأقدم نشراً بالسبب `over_limit`. قد لا يكون الإعلان المخفي هو الذي ظهر للتو.
 
+إن اختار المكتب عند جدولة النزول العقارات التي تبقى ظاهرة (`keep_listing_ids`، §18.6)، فهذه تأخذ الأماكن قبل غيرها في الحالتين، طوال فترة الباقة التي صار إليها النزول، ثم يكمل الخادم بالترتيب أعلاه. الاختيار لا يُظهر إعلاناً مخفياً بالسبب `over_limit` من قبل أو بسبب آخر غير `subscription`؛ هذا يعود بهذا الطلب فقط.
+
 لا يصل إشعار بذلك، فاعتمد على `summary.over_limit` (§16.4). الخادم لا يزيل `over_limit` تلقائياً أبداً، حتى بعد ترقية الباقة: الإظهار دائماً بهذا الطلب.
 
 **المدخلات:** لا يوجد.
@@ -4448,15 +4462,15 @@ await dio.post('/mobile/profile', data: form);
 | `days_remaining` | int\|null | الأيام المتبقية مقرّبة للأعلى ("7 أيام متبقية") |
 | `period_progress` | float\|null | نسبة المنقضي من الفترة 0–1 (شريط التقدّم) |
 | `package` | object | `{name_ar, name_en, version_number}` من لقطة الاشتراك |
-| `counters` | object | `listing_limit`، و`featured_credit: {total, used, remaining}`، و`social_publication_quota: {total, used, remaining}` |
-| `features` | object | `{verified_badge, search_priority}` |
-| `scheduled_change` | object\|null | نزول مجدول عند التجديد: `{id, kind: "downgrade", package_version_id, package_id, name_ar, name_en, listing_limit, effective_at, requested_at}` |
+| `counters` | object | `listing_limit`، و`featured_credit: {total, used, remaining}`، و`social_publication_quota: {total, used, remaining, period_end}`. عدّاد النشر الاجتماعي يُحسب من طلبات النشر غير الملغاة في شهر الاشتراك الجاري (§18.8)، فهو نفس `quota.used` و`quota.remaining` هناك، و`period_end` (ISO-8601) نهاية هذا الشهر |
+| `features` | object | `{verified_badge, search_priority}`. `verified_badge` في التجربة (`origin = trial`) يكون `false` دائماً، حتى لو كانت `includes_verified_badge = true` للباقة في §18.1. يصبح `true` بعد ترقية مدفوعة أثناء التجربة إلى باقة فيها الشارة |
+| `scheduled_change` | object\|null | نزول مجدول عند التجديد: `{id, kind: "downgrade", package_version_id, package_id, name_ar, name_en, listing_limit, effective_at, requested_at, keep_listing_ids}`. `keep_listing_ids` (uuid[]\|null) العقارات التي اختارها المكتب لتبقى ظاهرة (§18.6)، و`null` إن لم يختر، فيبقى الأحدث نشراً |
 
 الحدود والأسعار في الاشتراك مثبّتة من لحظة الاشتراك، وتعديل الإدارة للباقة لاحقاً لا يغيّرها.
 
 **رمز الباقة `package_code`:**
 - تضعه الإدارة مرة واحدة عند إنشاء الباقة (حروف إنجليزية صغيرة وأرقام و`_`، ولا يتكرر بين باقتين)، ولا يمكن تعديله بعد ذلك، ولا يتغيّر بنشر نسخة جديدة.
-- الخادم لا يزرع باقات جاهزة، والإدارة تختار الرموز بنفسها. لذلك `basic` و`professional` و`elite` أمثلة وليست قائمة ثابتة. على خادم التجربة قد تظهر في القائمة باقة رمزها `demo_professional` تنشئها الحسابات التجريبية (أ.4).
+- الخادم لا يزرع باقات جاهزة، والإدارة تختار الرموز بنفسها. لذلك `basic` و`professional` و`elite` أمثلة وليست قائمة ثابتة. على خادم التجربة قد تظهر في القائمة الباقات `demo_basic` و`demo_professional` و`demo_elite` التي تنشئها الحسابات التجريبية (أ.4).
 - استعمله لاختيار شكل البطاقة فقط (اللون والأيقونة)، واعرض شكلاً افتراضياً لأي رمز لا يعرفه التطبيق.
 - لا تبنِ عليه أي منطق: السعر والحدود من حقولها، ونوع التغيير (ترقية / تجديد / نزول) من §18.5، وشارة "باقتك الحالية" من `is_current`، والاسم المعروض من `name_ar` و`name_en`.
 - يصل في كل كائن اشتراك، ومنه `next_subscription` في §18.2. لا يصل داخل `scheduled_change` ولا في عرض السعر §18.5؛ طابق `package_id` مع قائمة §18.1 لتعرفه، وإن لم تجد الباقة في القائمة (أُوقفت مثلاً) فاستعمل الشكل الافتراضي.
@@ -4536,7 +4550,7 @@ await dio.post('/mobile/profile', data: form);
     "counters": {
       "listing_limit": 10,
       "featured_credit": { "total": 2, "used": 1, "remaining": 1 },
-      "social_publication_quota": { "total": 0, "used": 0, "remaining": 0 }
+      "social_publication_quota": { "total": 0, "used": 0, "remaining": 0, "period_end": "2026-12-15T09:00:00.000Z" }
     },
     "features": { "verified_badge": false, "search_priority": false },
     "scheduled_change": null
@@ -4580,13 +4594,13 @@ await dio.post('/mobile/profile', data: form);
 - لا تعرض `days_remaining` و`period_progress` من `next_subscription` كأنها للفترة الحالية: `days_remaining` محسوب حتى نهاية الفترة التالية، و`period_progress` = 0.
 - ما دام التجديد مدفوعاً لا يصل تذكير انتهاء الباقة ولا إشعار انتهائها.
 - بعد تأكيد دفع تجديد باقة النزول المعلّق (§18.5) يصبح `scheduled_change` = `null`، وتظهر الباقة الجديدة في `next_subscription`.
-- عقارات المكتب تتبع الباقة فوراً، دون إشعار: عند التفعيل والتجربة وبدء الفترة المجدولة والترقية والانتهاء، وعند قرار توثيق المكتب. أعد جلب §16.4 بعد التفعيل لترى الأرقام الجديدة. بعد تفعيل باقة لمكتب موثّق ونشِط أُخفيت عقاراته لانتهاء الباقة، تعود العقارات التي ليس لها سبب إخفاء آخر حتى `counters.listing_limit`. وإن بدأت فترة بحد أصغر من عدد العقارات الظاهرة (تجديد بباقة أصغر مثلاً) يُخفي الخادم الأقدم نشراً. في الحالتين يبقى الزائد مخفياً بالسبب `over_limit`، ويختار المكتب ما يظهر منه (§16.14، §16.15).
+- عقارات المكتب تتبع الباقة فوراً، دون إشعار: عند التفعيل والتجربة وبدء الفترة المجدولة والترقية والانتهاء، وعند قرار توثيق المكتب. أعد جلب §16.4 بعد التفعيل لترى الأرقام الجديدة. بعد تفعيل باقة لمكتب موثّق ونشِط أُخفيت عقاراته لانتهاء الباقة، تعود العقارات التي ليس لها سبب إخفاء آخر حتى `counters.listing_limit`. وإن بدأت فترة بحد أصغر من عدد العقارات الظاهرة (تجديد بباقة أصغر مثلاً) يُخفي الخادم الأقدم نشراً، إلا العقارات التي اختارها المكتب عند جدولة النزول (`scheduled_change.keep_listing_ids`، §18.6) فتبقى ظاهرة أولاً. في الحالتين يبقى الزائد مخفياً بالسبب `over_limit`، ويختار المكتب ما يظهر منه (§16.14، §16.15).
 - حالة "الاشتراك منتهٍ": إن كان `grants_entitlement = false` و(`status = expired` أو `ends_at` مضى) فاعرض "الاشتراك منتهٍ" وتاريخ الانتهاء `ends_at`. الخادم لا يعيد `null` هنا، بل أحدث اشتراك.
 - سطر الباقة (مثل "باقة «احترافية» · تتجدد خلال 12 يوم" في الرئيسية وحسابي): اكتب "تتجدد خلال N يوم" فقط إن وُجد `next_subscription`، وإلا "تنتهي خلال N يوم"، و`N` = `subscription.days_remaining` (لا من `next_subscription`). عند `origin = trial` اكتب "التجربة المجانية" بدل اسم الباقة، وعند `status = scheduled` "تبدأ في `starts_at`".
 - بانر قرب الانتهاء ("تنتهي التجربة المجانية خلال 7 أيام…" / "تنتهي باقة «…» بعد 7 أيام (…)"): اعرضه حين `grants_entitlement = true` و`days_remaining ≤ 7` و`next_subscription = null`، فيختفي بعد دفع التجديد. النص "التجربة المجانية" إن كان `origin = trial`، وإلا "باقة «`package.name_ar`»" مع `ends_at`.
 - "العقارات النشطة used / limit" = `summary.active.used` من §16.4 مع `publisher_type=office` (أو `eligibility.active` من §16.2)، والحد `counters.listing_limit`. لا يوجد عدّاد مستخدم للعقارات في هذا المسار.
 - "N تمييزات" في لوحة المكتب = `counters.featured_credit.remaining`.
-- ملاحظة «شارة معتمد بتظهر…»: اعرضها فقط إن كانت `subscription.features.verified_badge = false`، وصِغها حسب `includes_verified_badge` للباقات في §18.1 (مثلاً «بتظهر أول ما تشترك بباقة فيها الشارة»).
+- ملاحظة «شارة معتمد بتظهر…»: اعرضها فقط إن كانت `subscription.features.verified_badge = false`، وصِغها حسب `includes_verified_badge` للباقات في §18.1 (مثلاً «بتظهر أول ما تشترك بباقة فيها الشارة»). في التجربة (`origin = trial`) تكون `false` دائماً، فنص «بالتجربة المجانية ما في شارة» صحيح هنا.
 
 ### 18.3 المطالبة بالتجربة المجانية
 
@@ -4608,7 +4622,7 @@ await dio.post('/mobile/profile', data: form);
 | `package_version_id` | uuid | نعم | نسخة باقة من §18.1 |
 | `organization_id`, `status`, `starts_at`, `ends_at`, `listing_limit`, `featured_credit` | — | ممنوع | `422` |
 
-**الاستجابة `201`:** `{ "subscription": { … "origin": "trial", "status": "active" } }`.
+**الاستجابة `201`:** `{ "subscription": { … "origin": "trial", "status": "active" } }`. التجربة لا تمنح شارة "معتمد" (Figma 1:13317): `features.verified_badge = false` حتى لو كانت `includes_verified_badge = true` للنسخة المختارة، و`verified_badge_eligible` للمكتب يبقى `false` (§14.0). بقية حقوق الباقة (الحدود والتمييز والنشر الاجتماعي وأولوية البحث) تُمنح كما هي.
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -4781,6 +4795,7 @@ await dio.post('/mobile/profile', data: form);
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
 | `package_version_id` | uuid | نعم | نسخة باقة أرخص (أو بنفس السعر) من باقة أخرى |
+| `keep_listing_ids` | uuid[] | لا | «اختر العقارات الظاهرة» (Figma 1:15335): العقارات التي تبقى ظاهرة عند بدء الباقة الأصغر. حتى 500 عنصر بلا تكرار، وعددها لا يزيد عن `listing_limit` للباقة الجديدة، وكلها إعلانات مكتب غير مؤرشفة لهذا المكتب. لا ترسل `null`: احذف الحقل ليبقى الأحدث نشراً |
 | `amount`, `effective_at` | — | ممنوع | `422` |
 
 **الاستجابة `201`:**
@@ -4799,7 +4814,8 @@ await dio.post('/mobile/profile', data: form);
       "name_en": "Basic",
       "listing_limit": 10,
       "effective_at": "2026-12-22T09:00:00.000Z",
-      "requested_at": "2026-12-15T09:10:00.000Z"
+      "requested_at": "2026-12-15T09:10:00.000Z",
+      "keep_listing_ids": ["a1b2c3d4-0000-4a00-9000-000000000010", "a1b2c3d4-0000-4a00-9000-000000000011"]
     },
     "…": "بقية كائن subscription §18.0"
   }
@@ -4815,12 +4831,17 @@ await dio.post('/mobile/profile', data: form);
 | `SUBSCRIPTION_NOT_ACTIVE` | 409 | لا اشتراك ساري للمكتب |
 | `PACKAGE_CHANGE_NOT_DOWNGRADE` | 422 | الباقة المختارة أغلى (ترقية) أو هي نفس الباقة (تجديد) |
 | `PACKAGE_CURRENCY_MISMATCH` | 422 | اختلاف العملة |
+| `VALIDATION_ERROR` | 422 | `details.keep_listing_ids`: ليس مصفوفة (ومنه `null`)، أو أكثر من 500، أو أكثر من `listing_limit` للباقة الجديدة، أو فيه إعلان ليس من إعلانات المكتب (مالك فردي، مؤرشف، أو لمكتب آخر). و`details.keep_listing_ids.N` لعنصر ليس uuid أو مكرر. يُفحص قبل `SUBSCRIPTION_NOT_ACTIVE` و`PACKAGE_CHANGE_NOT_DOWNGRADE` و`PACKAGE_CURRENCY_MISMATCH`، ولا يُسجَّل شيء |
 
 ⚠️ **ملاحظة:** الخادم يسجّل طلب النزول ويعرضه في `scheduled_change` ما دام الاشتراك `active`. بعد انتهاء الاشتراك يصل `scheduled_change = null`. لا يوجد تجديد تلقائي: يُنفَّذ النزول عندما يدفع المكتب تجديد باقة النزول (§18.5 يعطيها `renewal`، والدفع عبر §23.2)، فتظهر في `next_subscription` (§18.2) ويختفي `scheduled_change`. دفع تجديد الباقة الحالية أو ترقية يلغي النزول المعلّق. إن لم يدفع المكتب قبل نهاية الفترة ينتهي الاشتراك ولا يُطبَّق النزول.
 
-"العقارات التي تبقى ظاهرة ضمن الحد" في نص التصميم: لا يختارها المكتب مسبقاً. عند بدء الباقة الأصغر، إن كانت عقارات المكتب الظاهرة أكثر من حدها، يُخفي الخادم الأقدم نشراً بالسبب `over_limit` فوراً، ثم يبدّل المكتب ما يشاء عبر §16.14 و§16.15.
+**«اختر العقارات الظاهرة» (Figma 1:15335):** يختار المكتب مسبقاً حتى `listing_limit` للباقة الجديدة من عقاراته، ويرسلها في `keep_listing_ids` مع طلب النزول نفسه. يعيدها الخادم في `scheduled_change.keep_listing_ids` (§18.2)، فاعرض الاختيار منها عند فتح الشاشة مرة أخرى.
 
-قائمة «اختر العقارات الظاهرة» = `GET mobile/listings?publisher_type=office&section=active` (§16.4)، مع إسقاط كل إعلان يضم `hidden.reasons` فيه سبباً غير `over_limit`. والسطر «+ N عقار آخر» = `pagination.total` ناقص المعروض.
+- عند بدء الباقة الأصغر (تجديد النزول المدفوع)، إن كانت عقارات المكتب الظاهرة أكثر من حدها، تبقى العقارات المختارة ظاهرة أولاً، ثم الأحدث نشراً حتى الحد، ويُخفي الخادم الباقي بالسبب `over_limit` فوراً (§16.15). بعدها يبدّل المكتب ما يشاء عبر §16.14 و§16.15.
+- بدون اختيار (`scheduled_change.keep_listing_ids` = `null` إن حُذف الحقل، أو `[]` إن أُرسلت مصفوفة فارغة) يبقى الأحدث نشراً ويُخفى الأقدم.
+- لتغيير الاختيار أرسل هذا الطلب من جديد بالباقة نفسها والقائمة الجديدة: الطلب الجديد يحل محل السابق كاملاً، و`[]` أو حذف الحقل يلغي الاختيار. إلغاء النزول (§18.7) أو دفع تجديد الباقة الحالية أو ترقية يلغي الاختيار معه.
+
+قائمة الاختيار = `GET mobile/listings?publisher_type=office&section=active` (§16.4)، مع إسقاط كل إعلان يضم `hidden.reasons` فيه سبباً غير `over_limit`. والسطر «+ N عقار آخر» = `pagination.total` ناقص المعروض. الحد الأقصى للاختيار = `listing_limit` لنسخة الباقة الجديدة (من §18.1 أو `listing_limit_after` في §18.5). ⚠️ الاختيار يحجز الأماكن بين العقارات الظاهرة لحظة بدء الباقة فقط: عقار مخفي حينها بالسبب `over_limit` لا يُظهره الاختيار، فنبّه المستخدم أن يُظهره بـ §16.15 أو اعرض هذه العقارات غير محددة افتراضياً.
 
 ### 18.7 إلغاء النزول المجدول
 
@@ -4845,7 +4866,7 @@ await dio.post('/mobile/profile', data: form);
 
 يختار المكتب إعلانات منشورة ليتولى فريق INSIDE نشرها على حساباته الاجتماعية، ضمن الحصة الشهرية `social_publication_quota` في الباقة. الشهر يُحسب من تاريخ بدء الاشتراك. يتطلب مكتباً موثّقاً ونشِطاً، وإلا تُعاد `404`.
 
-**عنصر الطلب** `item`: `id`، `reference` (`SOC-` + 8 أرقام)، `listing_id`، `status` (`new` \| `scheduled` \| `published` \| `cancelled`)، `period_start`، `scheduled_for`، `post_url` (رابط المنشور بعد النشر)، `published_at`، `created_at`.
+**عنصر الطلب** `item` (الشكل نفسه في القائمة والإنشاء والإلغاء): `id`، `reference` (`SOC-` + 8 أرقام)، `listing_id`، `listing` (`{id, reference, title_ar, title_en}` للعقار بأي حالة، حتى المؤرشف، والعنوان قد يكون `null`؛ والكائن `null` إن لم يبقَ للعقار سجل)، `status` (`new` \| `scheduled` \| `published` \| `cancelled`)، `period_start`، `scheduled_for`، `post_url` (رابط المنشور بعد النشر)، `published_at`، `created_at`.
 **الحصة** `quota`: `{quota, used, remaining, period_start, period_end}`، أو `null` إن لم يكن للمكتب اشتراك ساري.
 
 `GET /api/v1/mobile/social-publications` · **المصادقة:** Bearer مطلوب
@@ -4869,11 +4890,11 @@ await dio.post('/mobile/profile', data: form);
 | `SOCIAL_PUBLICATION_INVALID_TRANSITION` | 409 | إلغاء طلب ليس بحالة `new` |
 
 **ملاحظات للواجهة:**
-- "N من M متبقٍ" والشريط = `quota.remaining` من `quota.quota`، و"حتى N" في الاختيار = `quota.remaining`. صف حسابي/مكتب "N من M مستخدمة هذا الشهر" = `quota.used` من `quota.quota`. خذ الأرقام من `quota` هنا لا من `counters.social_publication_quota` في §18.2. عند `404` أخفِ الصف.
+- "N من M متبقٍ" والشريط = `quota.remaining` من `quota.quota`، و"حتى N" في الاختيار = `quota.remaining`. صف حسابي/مكتب "N من M مستخدمة هذا الشهر" = `quota.used` من `quota.quota`. بطاقة الباقة في §18.2 تعدّ الطلبات نفسها، فـ `counters.social_publication_quota.used` و`remaining` تساوي `quota.used` و`quota.remaining` هنا، فاستعمل أيهما. عند `404` أخفِ الصف.
 - `quota = null` (لا اشتراك ساري، ومنه الاشتراك المنتهي): أخفِ "N من M".
 - اعرض الفترة `period_start` – `period_end` بدل اسم الشهر ("رصيد كانون الأول")، فالشهر يُحسب من بدء الاشتراك لا من أول الشهر التقويمي.
 - "غير متاح بباقتك" عند `quota.quota = 0` (أو `counters.social_publication_quota.total = 0` في §18.2)، واسم الباقة من `subscription.package.name_ar`. أما `quota.quota > 0` مع `remaining = 0` فحالة "استهلكت حصة هذا الشهر".
-- "طلبات سابقة": `new` = "بانتظار تحديد الموعد من الفريق" (قابل للإلغاء)، `scheduled` = "مجدول · `scheduled_for`"، `published` = "منشور" مع زر "عرض المنشور" = `post_url`. العنصر لا يحمل عنوان الإعلان، فطابق `listing_id` مع إعلانات §16.4.
+- "طلبات سابقة": `new` = "بانتظار تحديد الموعد من الفريق" (قابل للإلغاء)، `scheduled` = "مجدول · `scheduled_for`"، `published` = "منشور" مع زر "عرض المنشور" = `post_url`. اسم العقار في الصف (Figma 1:14471) = `listing.title_ar`، وإن كان `null` فـ `listing.reference`.
 - الإلغاء يعيد الوحدة للحصة، لكن الإعلان نفسه لا يُطلب مرة أخرى في الشهر نفسه (`409 LISTING_ALREADY_REQUESTED`)، فاستبعده من قائمة الاختيار.
 
 ### 18.x ملخّص سريع
@@ -5510,10 +5531,10 @@ await dio.post('/mobile/profile', data: form);
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `id` | uuid | |
-| `code` | string | رمز ثابت. القيم المزروعة: `social_media_marketing` (تسويق العقار على السوشال ميديا)، `inspection` (كشف ومعاينة)، `legal_consultation` (استشارة قانونية)، `professional_photography` (تصوير احترافي). اربط الأيقونة واللون بـ `code` |
-| `name_ar`, `name_en` | string | |
+| `code` | string | رمز ثابت. القيم المزروعة: `social_media_marketing` (تسويق السوشال)، `inspection` (كشف ومعاينة)، `legal_consultation` (استشارة قانونية)، `professional_photography` (تصوير احترافي). اربط الأيقونة واللون بـ `code` |
+| `name_ar`, `name_en` | string | اعرضه كما يصل. الاسم والوصف المزروعان يطابقان شاشة «الخدمات المضافة» (Figma 1:6440)، والفريق يعدّلهما من لوحة التحكم |
 | `description_ar`, `description_en` | string \| null | |
-| `price` | object \| null | `{amount, currency}`، مثل `{"amount": "25.0000", "currency": "USD"}`. يكون `null` إذا لم يحدّد الفريق سعراً، فاعرض "يحدد عند التواصل" |
+| `price` | object \| null | `{amount, currency}`، مثل `{"amount": "25.0000", "currency": "USD"}`. يكون `null` إذا لم يحدّد الفريق سعراً، فاعرض "يحدد عند التواصل". القيم المزروعة: `inspection` و`professional_photography` بـ `25.0000 USD`، و`social_media_marketing` و`legal_consultation` بلا سعر (`null`). الفريق يغيّرها من لوحة التحكم، فلا تثبّتها في التطبيق |
 | `is_active` | bool | دائماً `true` في مسارات التطبيق |
 | `display_order` | int | الترتيب. القائمة تصل مرتّبة به |
 
@@ -5528,6 +5549,7 @@ await dio.post('/mobile/profile', data: form);
 | `is_cancellable` | bool | `true` ما دامت الحالة ليست `executed` ولا `cancelled` |
 | `service_type` | object | `{id, code, name_ar, name_en, price}` |
 | `listing_id` | uuid \| null | العقار المرتبط إن وُجد |
+| `listing` | object \| null | العقار المرتبط `{id, reference, title_ar, title_en}` لتسمية العقار في «طلباتي من الخدمات» (Figma 1:6999). العنوان قد يكون `null` (مسودة بلا عنوان). الكائن `null` إن لم يُربط عقار أو لم يبقَ له سجل |
 | `region` | object | `{id, name_ar, name_en}` |
 | `note` | string \| null | ملاحظة المستخدم |
 | `preferred_contact_time` | string \| null | الوقت المفضّل للتواصل (نص حر) |
@@ -5562,7 +5584,7 @@ new ──► contacted ──► scheduled ──► executed
 
 | `status` | السطر الثاني المقترح |
 | --- | --- |
-| `new` | عنوان العقار المرتبط إن وُجد `listing_id`: استدعِ `GET mobile/listings/{listing_id}` (§16.5) مرة واحدة مع تخزين مؤقت، واعرض `published.title` أو `working_revision.suggested_title`. إن لم يوجد `listing_id` فاعرض "سيتواصل معك الفريق قريباً" |
+| `new` | عنوان العقار المرتبط من `listing.title_ar` (أو `listing.reference` إن كان العنوان `null`)، بلا استدعاء إضافي. إن كان `listing` = `null` فاعرض "سيتواصل معك الفريق قريباً" |
 | `contacted` | "اتصلنا فيك" + `contacted_at` نسبياً (اليوم، أمس، أو التاريخ) |
 | `scheduled` | `region.name_ar` · اليوم والساعة من `scheduled_at`، مثل "المزة · الخميس 10 ص" |
 | `executed` | شهر `executed_at`، مثل "تشرين الثاني" |
@@ -5583,24 +5605,24 @@ new ──► contacted ──► scheduled ──► executed
     {
       "id": "3c1d2e4f-0000-4a00-9000-000000000001",
       "code": "social_media_marketing",
-      "name_ar": "تسويق العقار على السوشال ميديا",
-      "name_en": "Social media property marketing",
-      "description_ar": "ترويج عقارك عبر حسابات التواصل الاجتماعي.",
-      "description_en": "Promotion of your property on social media accounts.",
+      "name_ar": "تسويق السوشال",
+      "name_en": "Social media marketing",
+      "description_ar": "نشر عقارك على حسابات Inside مع تصميم منشور احترافي.",
+      "description_en": "Your property posted on INSIDE accounts with a professionally designed post.",
       "price": null,
       "is_active": true,
-      "display_order": 0
+      "display_order": 10
     },
     {
       "id": "3c1d2e4f-0000-4a00-9000-000000000002",
       "code": "inspection",
       "name_ar": "كشف ومعاينة",
       "name_en": "Inspection and viewing",
-      "description_ar": "كشف ومعاينة ميدانية للعقار.",
-      "description_en": "On-site inspection and viewing of the property.",
+      "description_ar": "زيارة مهندس للكشف على العقار وتقرير حالة مختصر.",
+      "description_en": "An engineer visits the property and writes a short condition report.",
       "price": { "amount": "25.0000", "currency": "USD" },
       "is_active": true,
-      "display_order": 1
+      "display_order": 20
     }
   ]
 }
@@ -5655,6 +5677,7 @@ new ──► contacted ──► scheduled ──► executed
         "price": { "amount": "25.0000", "currency": "USD" }
       },
       "listing_id": "a1b2c3d4-0000-4a00-9000-000000000010",
+      "listing": { "id": "a1b2c3d4-0000-4a00-9000-000000000010", "reference": "IN-24017", "title_ar": "شقة مفروشة في المالكي", "title_en": null },
       "region": { "id": "0b5a1c2d-3333-4e2f-9a3b-000000000003", "name_ar": "المزة", "name_en": "Mazzeh" },
       "note": null,
       "preferred_contact_time": "مساءً بعد الخامسة",
@@ -6174,7 +6197,7 @@ new ──► contacted ──► scheduled ──► executed
 | `publisher` | object | الناشر (انظر كائن ناشر المشروع) |
 | `disclaimer` | object أو null | التنبيه الإلزامي الساري (انظر كائن التنبيه) |
 | `published_at` | ISO أو null | وقت النشر |
-| `share_url` | string | رابط المشاركة `<share_base_url>/projects/{id}` |
+| `share_url` | string | رابط المشاركة `<share_base_url>/projects/{id}`. يفتح صفحة ويب للمشروع لمن لا يملك التطبيق، أو التطبيق نفسه عبر App Links (§10.5) |
 | `is_favorite` | bool أو null | القلب: `true` إن حفظ المستخدم المشروع في مفضلته (§22.10.2). يكون `null` للزائر، أو التوكن غير الصالح، أو الحساب الموقوف. المسارات العامة لا تفرض المصادقة، فأرسل Bearer إن كان المستخدم مسجّلاً ليصل `true` أو `false` |
 
 **حقول إضافية تظهر في مسارات المطوّر فقط** (`mobile/investments/developer/projects`):
@@ -6215,6 +6238,7 @@ new ──► contacted ──► scheduled ──► executed
 | `type` | string | `developer` لمطوّر، أو `inside` لمشروع ينشره فريق INSIDE |
 | `organization_id` | uuid أو null | منظمة المطوّر. يكون `null` إذا كان الناشر INSIDE |
 | `name` | string أو null | الاسم التجاري للمطوّر، أو `"INSIDE"` |
+| `logo_url` | string أو null | صورة الناشر في البطاقة (Figma 1:1353): رابط الشعار العام (§12.4). `null` إن لم يُرفع شعار، ودائماً لـ INSIDE، فاعرض الحرف الأول من `name` أو شعار INSIDE من التطبيق |
 | `contact_number` | string أو null | للمطوّر: أول رقم من `contact_numbers` للمنظمة، وإن لم تُرسل عند إنشائها فهو رقم دخول المالك. ولـ INSIDE: رقم الفريق من الإعدادات. عند `null` أخفِ زر «اتصل بالمطوّر» |
 | `whatsapp` | string أو null | رقم واتساب المنظمة، أو رقم واتساب فريق INSIDE. عند `null` أخفِ زر «واتساب» |
 | `verified` | bool | شارة «مطوّر موثّق» (انظر قاعدة الشارة أدناه) |
@@ -6252,7 +6276,7 @@ new ──► contacted ──► scheduled ──► executed
 | `completion_percentage` | int من 0 إلى 100 | «نسبة الاكتمال» **المعتمدة**. تُدخلها الشركة قبل النشر، وبعده تتغير فقط حين يُقبل تحديث نسبة الاكتمال (§22.32.2). لا يغلق الخادم الفرصة عند 100% |
 | `cover_image_url` | string أو null | أول ملف من نوع `image` يكون عاماً |
 | `files` | array | الملفات (انظر كائن الملف). المستندات تأتي قبل الصور. في المسارات العامة تصل الملفات العامة (`is_public = true`) فقط |
-| `publisher` | object | `{type, organization_id, name, verified}`. قيمة `type` هي `company` أو `inside`. لا يوجد رقم تواصل، لأن تسجيلات الاهتمام تذهب إلى فريق INSIDE وحده |
+| `publisher` | object | `{type, organization_id, name, logo_url, verified}`. قيمة `type` هي `company` أو `inside`. `logo_url` صورة الشركة في البطاقة (Figma 1:1388) من الشعار العام (§12.4)، و`null` بلا شعار ودائماً لـ INSIDE. لا يوجد رقم تواصل، لأن تسجيلات الاهتمام تذهب إلى فريق INSIDE وحده |
 | `disclaimer` | object أو null | التنبيه الإلزامي الساري |
 | `published_at` | ISO أو null | وقت النشر |
 | `viewer_interest` | object | **في تفاصيل الفرصة العامة فقط (§22.6)، وعند إرسال توكن عميل نشط فقط**: `{registered, interest_id}`. بدون توكن صالح لا يظهر هذا المفتاح إطلاقاً |
@@ -6467,7 +6491,7 @@ new ──► contacted ──► scheduled ──► executed
       "cover_image_url": "https://<api-host>/api/v1/public/investments/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11/media/7a1e4c2b-9d3f-4e5a-8b6c-0f1e2d3c4b5a",
       "units_count": 40,
       "available_units_count": 28,
-      "publisher": { "type": "developer", "organization_id": "e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c", "name": "دار الإعمار للتطوير", "contact_number": "+963944000222", "verified": true, "whatsapp": "+963955000111" },
+      "publisher": { "type": "developer", "organization_id": "e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c", "name": "دار الإعمار للتطوير", "logo_url": "https://<api-host>/api/v1/public/organizations/e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c/logo", "contact_number": "+963944000222", "verified": true, "whatsapp": "+963955000111" },
       "share_url": "https://<share-host>/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11",
       "is_favorite": false
     }
@@ -6568,6 +6592,7 @@ new ──► contacted ──► scheduled ──► executed
       "type": "developer",
       "organization_id": "e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c",
       "name": "دار الإعمار للتطوير",
+      "logo_url": "https://<api-host>/api/v1/public/organizations/e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c/logo",
       "contact_number": "+963944000222",
       "verified": true,
       "whatsapp": "+963955000111"
@@ -6668,7 +6693,7 @@ new ──► contacted ──► scheduled ──► executed
     "verified": true,
     "member_since": "2026-06-01T09:00:00.000000Z"
   },
-  "stats": { "projects_count": 3, "units_count": 86, "completed_projects_count": null },
+  "stats": { "projects_count": 3, "units_count": 86, "completed_projects_count": 6 },
   "recent_projects": [
     { "id": "3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11", "reference": "PRJ-0031", "name": "أبراج قاسيون ريزيدنس", "completion_percentage": 45, "is_favorite": null }
   ],
@@ -6689,9 +6714,9 @@ new ──► contacted ──► scheduled ──► executed
 | `organization.member_since` | وقت إنشاء المنظمة، لسطر «على INSIDE منذ 2026» |
 | `stats.projects_count` | عدد المشاريع المنشورة الظاهرة للعموم |
 | `stats.units_count` | مجموع وحدات تلك المشاريع |
-| `stats.completed_projects_count` | `null` دائماً: المشاريع المنفّذة قبل الانضمام لا تُسجّل. أخفِ خانة «منفّذ سابقاً» |
+| `stats.completed_projects_count` | int أو `null`: خانة «6 منفّذ سابقاً» (Figma 1:17748)، وهي `past_projects_count` الذي أدخله المطوّر بنفسه (§14.3)، لا عدّاداً يحسبه الخادم. `null` إن لم يُدخله، فأخفِ الخانة. `0` قيمة صحيحة تُعرض |
 | `recent_projects` | حتى 5 مشاريع منشورة، الأحدث نشراً أولاً |
-| `share_url` | `<share_base_url>/developers/{id}` |
+| `share_url` | `<share_base_url>/developers/{id}`، ويفتح صفحة ويب للمطوّر أو التطبيق (§10.5) |
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -6811,7 +6836,7 @@ new ──► contacted ──► scheduled ──► executed
       { "id": "3f4a5b6c-7d8e-4f9a-8b1c-2d3e4f5a6b7c", "kind": "document", "is_public": true, "original_name": "دراسة الجدوى.pdf", "mime_type": "application/pdf", "size_bytes": 842113, "url": "https://<api-host>/api/v1/public/investments/opportunities/c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19/files/3f4a5b6c-7d8e-4f9a-8b1c-2d3e4f5a6b7c" },
       { "id": "1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a", "kind": "image", "is_public": true, "original_name": "cover.png", "mime_type": "image/jpeg", "size_bytes": 214530, "url": "https://<api-host>/api/v1/public/investments/opportunities/c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19/files/1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a" }
     ],
-    "publisher": { "type": "company", "organization_id": "f7c9e1a3-8b0d-4c2e-9f4a-6b8d0c2e4a7f", "name": "شركة الأفق للاستثمار", "verified": true },
+    "publisher": { "type": "company", "organization_id": "f7c9e1a3-8b0d-4c2e-9f4a-6b8d0c2e4a7f", "name": "شركة الأفق للاستثمار", "logo_url": null, "verified": true },
     "disclaimer": {
       "id": "5b0e9c4a-2d7f-4a1b-9e63-8c2f1d7a4e05",
       "version_number": 1,
@@ -6904,7 +6929,7 @@ new ──► contacted ──► scheduled ──► executed
 | `stats.total_capital` | مجموع `total_cost` للفرص المفتوحة لكل عملة `{amount, currency}`، والدولار أولاً («570K $ رأس مال مطروح»). مصفوفة فارغة إن لم تبقَ فرصة مفتوحة |
 | `stats.closed_opportunities_count` | الفرص المنشورة التي لم تعد تقبل تسجيلات («1 مغلقة») |
 | `recent_opportunities` | حتى 5 فرص مفتوحة، الأحدث نشراً أولاً. الفرص المغلقة لا تظهر هنا |
-| `share_url` | `<share_base_url>/companies/{id}` |
+| `share_url` | `<share_base_url>/companies/{id}`، ويفتح صفحة ويب للشركة أو التطبيق (§10.5) |
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -8539,6 +8564,9 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 - الكتالوج (§8.4، §8.6): أُضيفت الأنواع `rest_house` (استراحة) و`room` (غرفة) و`studio` (استوديو) و`chalet` (شاليه) بخصائص السكني، وأُعيد ترتيب الأنواع ليطابق شبكة التصميم مع `land` أخيراً. صار للمزرعة خاصيتا «الإكساء» و«الوضع القانوني» وللأرض «الوضع القانوني». `finishing` و`ownership_type` صارتا قابلتين للفلترة في البحث (§9)، وتسمية `ownership_type` صارت «الوضع القانوني» وخيار `notary_agency` «كاتب عدل».
 - المكتب الموثّق يعدّل صفحته الآن (§14.3) بدل `409`: الاسم ورقم السجل يمرّان بمراجعة (`pending_changes` و`last_profile_change` في §14.0). وصار في كائن المكتب `working_hours` و`member_since`، والإيقاف في `suspension {suspended_at, reason}`.
 - عقارات المكتب تظهر وتختفي فور تغيّر الباقة أو قرار التوثيق، لا بعد الجولة المجدولة (§16.15، §18).
+- التجربة المجانية بلا شارة "معتمد" (§18.3): التجارب القائمة فقدت الشارة أيضاً، فـ `features.verified_badge` و`verified_badge_eligible` صارا `false` أثناء التجربة.
+- عدّاد النشر الاجتماعي في §18.2 (`counters.social_publication_quota`) صار يُحسب من طلبات الشهر الجاري مثل `quota` في §18.8، ومعه `period_end`. وعناصر §18.8 وطلبات الخدمات (§20.0) تحمل `listing {id, reference, title_ar, title_en}`.
+- جدولة النزول تقبل `keep_listing_ids` (§18.6)، و`stats.completed_projects_count` في صفحة المطوّر صار `past_projects_count` الذي يُدخله المطوّر (§14.3، §22.3.1). `publisher.logo_url` جديد في المشروع والفرصة (§22.0).
 
 ### أ.4 الحسابات التجريبية
 
@@ -8556,12 +8584,15 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | --- | --- |
 | الباحث | عقاران في المفضلة، استفسار وساطة عبر واتساب، طلب عقار مقبول وصله عرض، وطلب ثانٍ قيد المراجعة |
 | المالك | عقاران منشوران (شقة للبيع بالدولار، ومنزل للإيجار بالليرة)، عقار قيد المراجعة، عقار مرفوض مع السبب والملاحظة، ومسودة متوقفة عند الخطوة 2 |
-| المكتب | مكتب موثّق بشعار وغلاف وباقة فعّالة 30 يوماً، ثلاثة عقارات منشورة أحدها مميّز، وعقار قيد المراجعة |
-| المطوّر (D3) | قدرة «مطوّر عقاري» مفعّلة، ومشروع منشور فيه ثلاث وحدات (متاحة ومحجوزة) |
-| شركة الاستثمار (D3) | قدرة «شركة استثمار» مفعّلة، وفرصة استثمار منشورة بصورة |
+| المكتب | مكتب موثّق بشعار وغلاف، وباقة مفعّلة يدوياً تقترب من نهايتها (`demo_professional` إن لم تكن على الخادم باقة مناسبة)، عقارات منشورة منها مميّز ومروّج ومخفي لإفساح مكان، عقار قيد المراجعة، وطلبات نشر اجتماعي |
+| المطوّر (D3) | قدرة «مطوّر عقاري» مفعّلة، وشعار وغلاف، و«منفّذ سابقاً» = 12 (`past_projects_count`)، ومشاريع منشورة وقيد المراجعة ومرفوضة. وحدات المشاريع من نوع «شقة» (`apartment`) |
+| شركة الاستثمار (D3) | قدرة «شركة استثمار» مفعّلة، وشعار وغلاف، وفرص منشورة ومغلقة وقيد المراجعة ومرفوضة. لكل فرصة صورة وملفان عامان «نشرة الاكتتاب.pdf» و«دراسة الجدوى.pdf» |
 
 - المشروع والفرصة وحالة القدرة (§22.11) لا تظهر ما دامت بوابة الاستثمار مغلقة (أ.1).
-- أسماء الحسابات فيها كلمة «تجريبي»، ووصف كل عقار يقول إنه إعلان تجريبي، والصور مرسومة وعليها `INSIDE DEMO`.
+- محتوى بدئي يُزرع فقط إن كان فارغاً في لوحة التحكم: 9 أسئلة شائعة (§6.3.2)، ونص منشور للشروط والخصوصية (§6.3.3)، و11 حياً في المزة وكفرسوسة والمالكي (§8.3)، ونص شروط الوساطة (§15).
+- الباقات التجريبية (حين لا توجد باقة مناسبة): «أساسية» `demo_basic` و«احترافية» `demo_professional` و«نخبة» `demo_elite`. التجربة المجانية على «احترافية» فقط، و«أساسية» بلا شارة "معتمد" وبلا نشر اجتماعي.
+- أسماء المكاتب والمشاريع والفرص والبانرات بلا «(تجريبي)»، وأوصاف العقارات مكتوبة من مواصفاتها. أسماء المستخدمين الخمسة ما زالت فيها «تجريبي»، والصور مرسومة وعليها `INSIDE DEMO`.
+- لا تثبّت شيئاً من هذا في التطبيق (أسماء، رموز باقات، أحياء، أسئلة): كله يأتي من الاستجابات، والإدارة تعدّله أو تحذفه قبل الإطلاق.
 - هذا المحتوى لا يُزرع على خادم الإنتاج. على الإنتاج (وعلى أي خادم لم تُزرع فيه الحسابات التجريبية) لا يوجد حساب للرقم التجريبي، فيقبل طلب رمز التسجيل الرقم مباشرة (`202`). أكمل تحقق التسجيل (§6.5) بالرمز الثابت (إن فُتحت الميزة) مع نسختي الوثيقتين، فيُنشأ حساب فارغ. في المرات التالية يمر الرقم بخطوات الدخول أعلاه. شاشة 03 الواحدة (§6.4) تختار المسار الصحيح تلقائياً في الحالتين.
 
 ---

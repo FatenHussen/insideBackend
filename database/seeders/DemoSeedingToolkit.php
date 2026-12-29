@@ -423,7 +423,7 @@ trait DemoSeedingToolkit
         $updated = 0;
         foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, , $limit, $featured, $social, $priority, , $trial, $badge]) {
             $package = SubscriptionPackage::query()->where('code', $code)->first();
-            if (! $package instanceof SubscriptionPackage || ! $this->ledger->owns($package) || ! str_ends_with((string) $package->name_ar, '(تجريبية)')) {
+            if (! $package instanceof SubscriptionPackage || ! $this->ledger->owns($package) || ! str_ends_with((string) $package->getAttribute('name_ar'), '(تجريبية)')) {
                 continue;
             }
             $package->forceFill(['name_ar' => $nameAr, 'name_en' => $nameEn])->save();

@@ -34,9 +34,11 @@ class ServiceRequestCustomerTest extends TestCase
         $this->seed(ServicesDatabaseSeeder::class);
 
         $this->assertDatabaseCount('service_types', 4);
-        foreach (['social_media_marketing', 'inspection', 'legal_consultation', 'professional_photography'] as $code) {
-            $this->assertDatabaseHas('service_types', ['code' => $code, 'is_active' => true, 'price_amount' => null]);
+        // Figma 1:6440: two services show «25 USD», the other two «يحدد عند التواصل».
+        foreach (['social_media_marketing' => null, 'inspection' => '25.0000', 'legal_consultation' => null, 'professional_photography' => '25.0000'] as $code => $price) {
+            $this->assertDatabaseHas('service_types', ['code' => $code, 'is_active' => true, 'price_amount' => $price, 'price_currency' => $price === null ? null : 'USD']);
         }
+        $this->assertDatabaseHas('service_types', ['code' => 'social_media_marketing', 'name_ar' => 'تسويق السوشال']);
     }
 
     public function test_customer_lists_active_services_and_a_price_only_when_one_is_set(): void
@@ -49,7 +51,8 @@ class ServiceRequestCustomerTest extends TestCase
 
         $this->assertSame(['social_media_marketing', 'inspection', 'legal_consultation'], $items->keys()->all());
         $this->assertSame(['amount' => '50.0000', 'currency' => 'USD'], $items['legal_consultation']['price']);
-        $this->assertNull($items['inspection']['price']);
+        $this->assertSame(['amount' => '25.0000', 'currency' => 'USD'], $items['inspection']['price']);
+        $this->assertNull($items['social_media_marketing']['price']);
         $this->assertSame('كشف ومعاينة', $items['inspection']['name_ar']);
     }
 
