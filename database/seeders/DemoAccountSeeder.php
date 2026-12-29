@@ -384,7 +384,7 @@ class DemoAccountSeeder extends Seeder
 
         foreach ($offices as [$phone, $name, $region, $address, $description, $listings]) {
             $owner = $this->customer($phone, 'مالك '.$name, ['individual', 'office'], $region, isLoginAccount: false);
-            $office = $this->organization($owner, $name.' (تجريبي)', $region, $address, $description);
+            $office = $this->organization($owner, $name, $region, $address, $description);
             $this->verifyOffice($office);
             if ($listings === []) {
                 continue;
@@ -457,7 +457,7 @@ class DemoAccountSeeder extends Seeder
         ], termsVersionId: $termsId);
 
         // «تعديل إعلان منشور»: a price change waiting for review while the listing stays public.
-        $publishing->updateDraft($apartment->refresh(), $owner, ['price_amount' => '115000', 'description' => 'خصم على السعر للبيع السريع. '.self::DEMO_NOTE]);
+        $publishing->updateDraft($apartment->refresh(), $owner, ['price_amount' => '115000', 'description' => 'خصم على السعر للبيع السريع. '.$apartment->description]);
         $publishing->submit($apartment->refresh(), $owner, $termsId, '127.0.0.1', 'DemoAccountSeeder');
 
         // An individual account is also a seeker: one request waiting for review.
@@ -493,7 +493,7 @@ class DemoAccountSeeder extends Seeder
     {
         $owner = $this->customer($phone, self::ROLE_NAMES['office'], ['individual', 'office'], 'damascus-malki');
         $office = $this->at($this->daysAgo(60), function () use ($owner): Organization {
-            $office = $this->organization($owner, 'مكتب الشام العقاري (تجريبي)', 'damascus-malki', 'دمشق، المالكي، شارع عبد المنعم رياض',
+            $office = $this->organization($owner, 'مكتب الشام العقاري', 'damascus-malki', 'دمشق، المالكي، شارع عبد المنعم رياض',
                 'مكتب عقاري في قلب المالكي: بيع وتأجير الشقق والفيلات والمكاتب التجارية في دمشق.');
             $this->verifyOffice($office);
 
@@ -655,7 +655,7 @@ class DemoAccountSeeder extends Seeder
         ] as [$title, $subtitle, $cta, $screen, $targetId, $order]) {
             $banner = new Banner;
             $banner->forceFill([
-                'title_ar' => $title.' (تجريبي)', 'subtitle_ar' => $subtitle, 'cta_label_ar' => $cta,
+                'title_ar' => $title, 'subtitle_ar' => $subtitle, 'cta_label_ar' => $cta,
                 'image_path' => $this->image('banner', 1200, 500)->store('content/banners', 'public'),
                 'placement' => 'home_top', 'link_type' => 'internal', 'link_screen' => $screen, 'link_target_id' => $targetId,
                 'starts_at' => $this->daysAgo(1), 'ends_at' => $this->startedAt->addDays(60), 'is_active' => true,
@@ -825,7 +825,7 @@ class DemoAccountSeeder extends Seeder
     {
         $owner = $this->customer($phone, self::ROLE_NAMES['developer'], ['individual', 'developer'], 'damascus-mazzeh');
         $organization = $this->at($this->daysAgo(70), function () use ($owner): Organization {
-            $organization = $this->organization($owner, 'شركة الإعمار للتطوير العقاري (تجريبي)', 'damascus-mazzeh', 'دمشق، المزة، فيلات غربية',
+            $organization = $this->organization($owner, 'شركة الإعمار للتطوير العقاري', 'damascus-mazzeh', 'دمشق، المزة، فيلات غربية',
                 'شركة تطوير عقاري تعمل في دمشق منذ 2005، نفذنا أكثر من 12 مشروعاً سكنياً.');
             $this->approveCapability($owner, $organization, OrganizationCapability::TYPE_DEVELOPER);
 
@@ -869,8 +869,8 @@ class DemoAccountSeeder extends Seeder
     {
         $projects = app(ProjectPublishing::class);
         $project = $projects->createDraft([
-            'name' => $name.' (تجريبي)',
-            'description' => 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة. '.self::DEMO_NOTE,
+            'name' => $name,
+            'description' => 'مشروع سكني بمواقف وحديقة داخلية وخدمات متكاملة، وتسليم على مراحل حسب نسبة الإنجاز.',
             'region_id' => $this->regionId($region),
             'address_line' => $address,
             'current_status_note' => 'الأعمال جارية حسب الجدول الزمني',
@@ -880,7 +880,7 @@ class DemoAccountSeeder extends Seeder
             'delivery_precision' => Project::PRECISION_QUARTER,
             'payment_method' => Project::PAYMENT_BOTH,
             'units' => array_map(fn (array $unit): array => [
-                'unit_code' => $unit[0], 'details' => $unit[1], 'rooms' => $unit[2], 'area_sqm' => $unit[3],
+                'unit_code' => $unit[0], 'property_type_id' => $apartmentTypeId, 'details' => $unit[1], 'rooms' => $unit[2], 'area_sqm' => $unit[3],
                 'price_amount' => $unit[4], 'price_currency' => strlen($unit[4]) > 7 ? 'SYP' : 'USD', 'availability' => $unit[5],
             ], $units),
         ], Project::PUBLISHER_DEVELOPER, $organization->id, $owner);
@@ -903,7 +903,7 @@ class DemoAccountSeeder extends Seeder
     {
         $owner = $this->customer($phone, self::ROLE_NAMES['investment_company'], ['individual', 'investment_company'], 'damascus-old-city');
         $organization = $this->at($this->daysAgo(50), function () use ($owner): Organization {
-            $organization = $this->organization($owner, 'صندوق الشام للاستثمار (تجريبي)', 'damascus-old-city', 'دمشق القديمة، باب توما',
+            $organization = $this->organization($owner, 'صندوق الشام للاستثمار', 'damascus-old-city', 'دمشق القديمة، باب توما',
                 'شركة استثمار عقاري متخصصة في المشاريع التجارية والسياحية في دمشق وريفها.');
             $this->approveCapability($owner, $organization, OrganizationCapability::TYPE_INVESTMENT_COMPANY);
 
@@ -935,8 +935,8 @@ class DemoAccountSeeder extends Seeder
         $opportunities = app(OpportunityPublishing::class);
         $opportunity = $opportunities->createDraft([
             'kind' => $kind,
-            'title' => $title.' (تجريبي)',
-            'underlying_description' => 'فرصة استثمارية مع تقارير دورية للمستثمرين. '.self::DEMO_NOTE,
+            'title' => $title,
+            'underlying_description' => 'فرصة استثمارية مع تقارير دورية للمستثمرين وحساب مستقل لأموال المشروع.',
             'region_id' => $this->regionId($region),
             'currency' => 'USD',
             'total_cost_amount' => $cost,
