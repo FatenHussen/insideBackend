@@ -17,6 +17,7 @@ use Modules\Organizations\Domain\Contracts\OrganizationEntitlements;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Domain\Exceptions\SubscriptionException;
 use Modules\Subscriptions\Http\Requests\ManualPromotionRequest;
+use Modules\Subscriptions\Http\Resources\OrganizationSummaries;
 use Modules\Subscriptions\Http\Resources\PromotionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
 
@@ -58,7 +59,7 @@ final class PromotionController extends Controller
         $page = $query->paginate((int) ($filters['per_page'] ?? 20));
 
         return ApiResponse::success($request, [
-            'items' => PromotionResource::collection($page->items())->resolve($request),
+            'items' => $this->withTargets(PromotionResource::collection($page->items())->resolve($request)),
             'pagination' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(),
                 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
@@ -108,7 +109,39 @@ final class PromotionController extends Controller
 
     public function adminShow(Request $request, SubscriptionPromotion $promotion): JsonResponse
     {
-        return ApiResponse::success($request, ['promotion' => (new PromotionResource($promotion))->resolve($request)]);
+        return ApiResponse::success($request, ['promotion' => $this->withTargets([(new PromotionResource($promotion))->resolve($request)])[0]]);
+    }
+
+    /**
+     * Names what each promoted row points at, for the admin lists: the office
+     * (the target itself, or the office that published the listing) and, for
+     * a listing, its reference and title. One query per kind for the page.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     * @return array<int, array<string, mixed>>
+     */
+    private function withTargets(array $items): array
+    {
+        $listingIds = array_values(array_unique(array_map(fn (array $item): string => (string) $item['target_id'],
+            array_filter($items, fn (array $item): bool => $item['target_type'] === SubscriptionPromotion::TARGET_LISTING))));
+        $listings = $listingIds === [] ? collect() : Listing::query()->whereIn('id', $listingIds)
+            ->get(['id', 'reference', 'title_ar', 'title_en', 'organization_id'])->keyBy('id');
+        $organizationIds = array_map(fn (array $item): ?string => $item['target_type'] === SubscriptionPromotion::TARGET_LISTING
+            ? $listings->get($item['target_id'])?->organization_id
+            : (string) $item['target_id'], $items);
+        $organizations = OrganizationSummaries::of($organizationIds);
+
+        return array_map(function (array $item, ?string $organizationId) use ($listings, $organizations): array {
+            $listing = $item['target_type'] === SubscriptionPromotion::TARGET_LISTING ? $listings->get($item['target_id']) : null;
+
+            return $item + [
+                'organization' => $organizationId === null ? null : ($organizations[$organizationId] ?? null),
+                'listing' => $listing === null ? null : [
+                    'id' => $listing->id, 'reference' => $listing->reference,
+                    'title_ar' => $listing->title_ar, 'title_en' => $listing->title_en,
+                ],
+            ];
+        }, $items, $organizationIds);
     }
 
     public function cancel(Request $request, SubscriptionPromotion $promotion): JsonResponse

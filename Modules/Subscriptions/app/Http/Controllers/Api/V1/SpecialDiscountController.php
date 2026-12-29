@@ -14,6 +14,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Notifications\Domain\NotificationDates;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Http\Requests\SpecialDiscountRequest;
+use Modules\Subscriptions\Http\Resources\OrganizationSummaries;
 use Modules\Subscriptions\Http\Resources\SpecialDiscountResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionSpecialDiscount;
@@ -36,7 +37,12 @@ final class SpecialDiscountController extends Controller
             $query->where('organization_id', $filters['organization_id']);
         }
 
-        return ApiResponse::success($request, ['items' => SpecialDiscountResource::collection($query->paginate(PageSize::from($request, 25)))->toResponse($request)->getData(true)]);
+        $page = $query->paginate(PageSize::from($request, 25));
+        $items = SpecialDiscountResource::collection($page)->toResponse($request)->getData(true);
+        $organizations = OrganizationSummaries::of($page->getCollection()->pluck('organization_id'));
+        $items['data'] = array_map(fn (array $item): array => $item + ['organization' => $organizations[$item['organization_id']] ?? null], $items['data']);
+
+        return ApiResponse::success($request, ['items' => $items]);
     }
 
     public function store(SpecialDiscountRequest $request): JsonResponse

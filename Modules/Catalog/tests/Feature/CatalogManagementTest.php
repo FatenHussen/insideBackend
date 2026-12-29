@@ -4,6 +4,7 @@ namespace Modules\Catalog\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Audit\Infrastructure\Persistence\Models\AuditLog;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
@@ -68,6 +69,53 @@ class CatalogManagementTest extends TestCase
         $this->patchJson('/api/v1/admin/catalog/attributes/'.$attribute, ['value_type' => 'text'])->assertUnprocessable();
         $this->postJson('/api/v1/admin/catalog/attribute-options', ['attribute_definition_id' => $attribute, 'code' => 'invalid', 'label_ar' => 'خاطئ', 'label_en' => 'Invalid'])->assertUnprocessable();
         $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $attribute, 'is_required' => true, 'is_filterable' => true, 'display_order' => 1, 'validation_overrides' => ['text_max_length' => 50]])->assertUnprocessable();
+    }
+
+    public function test_a_region_cannot_move_under_itself_or_its_own_sub_region(): void
+    {
+        $this->signInAdmin();
+        $governorate = (string) Str::uuid();
+        DB::table('catalog_regions')->insert(['id' => $governorate, 'code' => 'damascus-gov', 'name_ar' => 'دمشق', 'name_en' => 'Damascus',
+            'kind' => 'governorate', 'display_order' => 0, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $area = $this->postJson('/api/v1/admin/catalog/regions', ['code' => 'mazzeh', 'name_ar' => 'المزة', 'name_en' => 'Mazzeh', 'kind' => 'region', 'parent_id' => $governorate])->assertCreated()->json('data.item.id');
+        $district = $this->postJson('/api/v1/admin/catalog/regions', ['code' => 'mazzeh-west', 'name_ar' => 'المزة الغربية', 'name_en' => 'West Mazzeh', 'kind' => 'district', 'parent_id' => $area])->assertCreated()->json('data.item.id');
+
+        $this->patchJson('/api/v1/admin/catalog/regions/'.$area, ['parent_id' => $area])
+            ->assertUnprocessable()->assertJsonValidationErrors(['parent_id'], 'error.details');
+        $this->patchJson('/api/v1/admin/catalog/regions/'.$area, ['parent_id' => $district])
+            ->assertUnprocessable()->assertJsonValidationErrors(['parent_id'], 'error.details');
+        $this->patchJson('/api/v1/admin/catalog/regions/'.$governorate, ['parent_id' => $area])
+            ->assertUnprocessable()->assertJsonValidationErrors(['parent_id'], 'error.details');
+        $this->assertDatabaseHas('catalog_regions', ['id' => $area, 'parent_id' => $governorate]);
+
+        // Moving a sub-region to another valid parent still works.
+        $this->patchJson('/api/v1/admin/catalog/regions/'.$district, ['parent_id' => $governorate])->assertOk()->assertJsonPath('data.item.parent_id', $governorate);
+    }
+
+    public function test_attribute_definitions_refuse_a_display_order_and_staff_read_every_mapping(): void
+    {
+        $this->signInAdmin();
+        $attribute = ['code' => 'area', 'label_ar' => 'المساحة', 'label_en' => 'Area', 'value_type' => 'numeric'];
+        $this->postJson('/api/v1/admin/catalog/attributes', $attribute + ['display_order' => 3])
+            ->assertUnprocessable()->assertJsonValidationErrors(['display_order'], 'error.details');
+        $area = $this->postJson('/api/v1/admin/catalog/attributes', $attribute)->assertCreated()->json('data.item.id');
+        $this->patchJson('/api/v1/admin/catalog/attributes/'.$area, ['display_order' => 1])->assertUnprocessable();
+
+        $finish = $this->postJson('/api/v1/admin/catalog/attributes', ['code' => 'finish', 'label_ar' => 'الإكساء', 'label_en' => 'Finish', 'value_type' => 'select', 'is_active' => false])->assertCreated()->json('data.item.id');
+        $this->postJson('/api/v1/admin/catalog/attribute-options', ['attribute_definition_id' => $finish, 'code' => 'deluxe', 'label_ar' => 'ديلوكس', 'label_en' => 'Deluxe', 'is_active' => false])->assertCreated();
+        $type = $this->postJson('/api/v1/admin/catalog/property-types', ['code' => 'apartment', 'name_ar' => 'شقة', 'name_en' => 'Apartment', 'is_active' => false])->json('data.item.id');
+        $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $area, 'is_required' => true, 'is_filterable' => true, 'display_order' => 2])->assertOk();
+        $this->putJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes', ['attribute_definition_id' => $finish, 'is_required' => false, 'is_filterable' => false, 'display_order' => 1])->assertOk();
+
+        // The public form hides an inactive type; the staff read shows every mapping.
+        $this->getJson('/api/v1/public/catalog/property-types/'.$type.'/attributes')->assertNotFound();
+        $this->getJson('/api/v1/admin/catalog/property-types/'.$type.'/attributes')->assertOk()
+            ->assertJsonCount(2, 'data.attributes')
+            ->assertJsonPath('data.attributes.0.code', 'finish')
+            ->assertJsonPath('data.attributes.0.is_active', false)
+            ->assertJsonPath('data.attributes.0.options.0.code', 'deluxe')
+            ->assertJsonPath('data.attributes.1.code', 'area')
+            ->assertJsonPath('data.attributes.1.pivot.is_required', true);
     }
 
     /**

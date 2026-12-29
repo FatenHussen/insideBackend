@@ -15,6 +15,7 @@ use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Subscriptions\Application\Services\SubscriptionLifecycle;
 use Modules\Subscriptions\Http\Requests\ManualActivationRequest;
 use Modules\Subscriptions\Http\Requests\TrialClaimRequest;
+use Modules\Subscriptions\Http\Resources\OrganizationSummaries;
 use Modules\Subscriptions\Http\Resources\PackageVersionResource;
 use Modules\Subscriptions\Http\Resources\SubscriptionResource;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
@@ -108,7 +109,13 @@ final class SubscriptionController extends Controller
             $query->where($column, $value);
         }
 
-        return ApiResponse::success($request, ['items' => SubscriptionResource::collection($query->paginate(PageSize::from($request, 25)))->toResponse($request)->getData(true)]);
+        $page = $query->paginate(PageSize::from($request, 25));
+        $items = SubscriptionResource::collection($page)->toResponse($request)->getData(true);
+        // The list names the office, as the subscription record does.
+        $organizations = OrganizationSummaries::of($page->getCollection()->pluck('organization_id'));
+        $items['data'] = array_map(fn (array $item): array => $item + ['organization' => $organizations[$item['organization_id']] ?? null], $items['data']);
+
+        return ApiResponse::success($request, ['items' => $items]);
     }
 
     /**

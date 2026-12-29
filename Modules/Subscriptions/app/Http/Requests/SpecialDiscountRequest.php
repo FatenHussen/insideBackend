@@ -5,6 +5,7 @@ namespace Modules\Subscriptions\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionSpecialDiscount;
 
 /**
@@ -24,7 +25,8 @@ class SpecialDiscountRequest extends FormRequest
     {
         return [
             'organization_id' => ['required', 'uuid'],
-            'package_version_id' => ['required', 'uuid', Rule::exists('subscription_package_versions', 'id')],
+            // Only a version offices can buy: a draft or retired version would be an offer nobody can redeem.
+            'package_version_id' => ['required', 'uuid', Rule::exists('subscription_package_versions', 'id')->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)],
             'discount_type' => ['required', 'string', 'in:percentage,fixed_amount'],
             'percentage' => ['required_if:discount_type,percentage', 'prohibited_unless:discount_type,percentage', 'decimal:0,2', 'gt:0', 'max:100'],
             'amount' => ['required_if:discount_type,fixed_amount', 'prohibited_unless:discount_type,fixed_amount', 'decimal:0,4', 'gt:0'],

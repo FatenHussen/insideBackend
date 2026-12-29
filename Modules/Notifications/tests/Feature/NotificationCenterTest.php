@@ -5,6 +5,8 @@ namespace Modules\Notifications\Tests\Feature;
 use App\Shared\Contracts\NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
@@ -167,6 +169,36 @@ class NotificationCenterTest extends TestCase
         Artisan::call('notifications:dispatch-campaigns');
         $this->getJson('/api/v1/admin/campaigns/'.$waiting)->assertOk()->assertJsonPath('data.campaign.status', 'sent');
         $this->assertDatabaseCount('notifications_inbox', 2);
+    }
+
+    public function test_unsent_campaigns_can_be_deleted_and_inactive_catalog_rows_are_not_an_audience(): void
+    {
+        User::factory()->create(['marketing_opt_in' => true]);
+        $this->signIn('admin');
+        $inactiveRegion = (string) Str::uuid();
+        DB::table('catalog_regions')->insert(['id' => $inactiveRegion, 'code' => 'closed-area', 'name_ar' => 'منطقة مغلقة', 'name_en' => 'Closed area',
+            'kind' => 'region', 'display_order' => 0, 'is_active' => false, 'created_at' => now(), 'updated_at' => now()]);
+        $content = ['category' => 'operational', 'title_ar' => 'صيانة', 'title_en' => 'Maintenance', 'body_ar' => 'نص', 'body_en' => 'Body', 'audience' => []];
+
+        $this->postJson('/api/v1/admin/campaigns', ['audience' => ['region_ids' => [$inactiveRegion]]] + $content)
+            ->assertUnprocessable()->assertJsonValidationErrors(['audience.region_ids.0'], 'error.details');
+
+        $draft = $this->postJson('/api/v1/admin/campaigns', $content)->assertCreated()->json('data.campaign.id');
+        $this->deleteJson('/api/v1/admin/campaigns/'.$draft)->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertDatabaseMissing('notification_campaigns', ['id' => $draft]);
+        $this->assertDatabaseHas('audit_logs', ['event_type' => 'campaign.deleted', 'target_id' => $draft]);
+
+        $scheduled = $this->postJson('/api/v1/admin/campaigns', $content)->json('data.campaign.id');
+        $this->postJson('/api/v1/admin/campaigns/'.$scheduled.'/send', ['scheduled_at' => now()->addHour()->toIso8601String()])->assertOk();
+        $this->deleteJson('/api/v1/admin/campaigns/'.$scheduled)->assertConflict()->assertJsonPath('error.code', 'CAMPAIGN_NOT_DELETABLE');
+        $this->postJson('/api/v1/admin/campaigns/'.$scheduled.'/cancel')->assertOk();
+        $this->deleteJson('/api/v1/admin/campaigns/'.$scheduled)->assertOk();
+
+        // A campaign that reached anyone keeps its record and statistics.
+        $sent = $this->postJson('/api/v1/admin/campaigns', $content)->json('data.campaign.id');
+        $this->postJson('/api/v1/admin/campaigns/'.$sent.'/send')->assertOk()->assertJsonPath('data.campaign.status', 'sent');
+        $this->deleteJson('/api/v1/admin/campaigns/'.$sent)->assertConflict();
+        $this->assertDatabaseHas('notification_campaigns', ['id' => $sent]);
     }
 
     public function test_staff_counters_aggregate_module_queues(): void

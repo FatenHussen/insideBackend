@@ -147,6 +147,20 @@ final class CatalogController extends Controller
         return ApiResponse::success($request, ['item' => (new CatalogRecordResource($record))->resolve($request)]);
     }
 
+    /**
+     * Staff read of a property type's attribute mappings, in the shape of the
+     * public form schema but with inactive types, attributes and options
+     * included, so the mapping screen shows everything it can change.
+     */
+    public function attributeMappings(Request $request, PropertyType $propertyType): JsonResponse
+    {
+        $attributes = $propertyType->attributes()
+            ->with(['options' => fn ($query) => $query->orderBy('display_order')->orderBy('code')])
+            ->orderByPivot('display_order')->orderBy('catalog_attribute_definitions.code')->get();
+
+        return ApiResponse::success($request, ['property_type' => $propertyType, 'attributes' => $attributes]);
+    }
+
     public function mapAttribute(Request $request, PropertyType $propertyType): JsonResponse
     {
         $data = $request->validate([
@@ -186,7 +200,8 @@ final class CatalogController extends Controller
                 ]);
         });
 
-        return $this->formSchema($request, $propertyType->refresh());
+        // The staff read, so mapping an inactive type (not yet public) answers with its mappings too.
+        return $this->attributeMappings($request, $propertyType->refresh());
     }
 
     /** @return class-string<Model> */
@@ -212,12 +227,16 @@ final class CatalogController extends Controller
             'neighborhoods' => $common + ['region_id' => [$presence, 'uuid', 'exists:catalog_regions,id'], 'name_ar' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_ar')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)], 'name_en' => [$presence, 'string', 'max:160', Rule::unique($table, 'name_en')->where(fn ($query) => $query->where('region_id', $request->input('region_id', $record?->getAttribute('region_id'))))->ignore($id)]],
             'property-types' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:3000'], 'icon_key' => ['nullable', 'string', 'max:120']],
             'property-purposes' => $common + ['name_ar' => [$presence, 'string', 'max:160'], 'name_en' => [$presence, 'string', 'max:160']],
-            'attributes' => $common + ['label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160'], 'value_type' => [$presence, Rule::in(['numeric', 'text', 'select', 'boolean'])], 'unit' => ['nullable', 'string', 'max:40'], 'numeric_min' => ['nullable', 'numeric'], 'numeric_max' => ['nullable', 'numeric', 'gte:numeric_min'], 'text_min_length' => ['nullable', 'integer', 'min:0'], 'text_max_length' => ['nullable', 'integer', 'gte:text_min_length', 'max:10000'], 'display_group' => ['sometimes', 'string', Rule::in(AttributeDefinition::DISPLAY_GROUPS)], 'icon_key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_.-]+$/']],
+            // An attribute's order lives on its property-type mapping; the definition has no such column.
+            'attributes' => ['display_order' => ['prohibited']] + $common + ['label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160'], 'value_type' => [$presence, Rule::in(['numeric', 'text', 'select', 'boolean'])], 'unit' => ['nullable', 'string', 'max:40'], 'numeric_min' => ['nullable', 'numeric'], 'numeric_max' => ['nullable', 'numeric', 'gte:numeric_min'], 'text_min_length' => ['nullable', 'integer', 'min:0'], 'text_max_length' => ['nullable', 'integer', 'gte:text_min_length', 'max:10000'], 'display_group' => ['sometimes', 'string', Rule::in(AttributeDefinition::DISPLAY_GROUPS)], 'icon_key' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_.-]+$/']],
             'attribute-options' => $common + ['attribute_definition_id' => [$presence, 'uuid', 'exists:catalog_attribute_definitions,id'], 'label_ar' => [$presence, 'string', 'max:160'], 'label_en' => [$presence, 'string', 'max:160']],
             default => [],
         };
 
         $data = $request->validate($rules);
+        if ($resource === 'regions' && $record instanceof Region && isset($data['parent_id'])) {
+            $this->assertRegionParent($record, (string) $data['parent_id']);
+        }
         if ($resource === 'attributes') {
             $valueType = $data['value_type'] ?? $record?->getAttribute('value_type');
             $typedFields = [
@@ -239,5 +258,25 @@ final class CatalogController extends Controller
         }
 
         return $data;
+    }
+
+    /**
+     * A governorate is the top of the tree, and a region cannot sit under
+     * itself or under one of its own sub-regions: walking up from the new
+     * parent must never reach the region being moved.
+     */
+    private function assertRegionParent(Region $region, string $parentId): void
+    {
+        if ($region->kind === 'governorate') {
+            throw ValidationException::withMessages(['parent_id' => 'A governorate has no parent region.']);
+        }
+
+        $ancestorId = $parentId;
+        for ($depth = 0; $ancestorId !== null && $depth < 20; $depth++) {
+            if ($ancestorId === $region->id) {
+                throw ValidationException::withMessages(['parent_id' => 'A region cannot be placed under itself or one of its own sub-regions.']);
+            }
+            $ancestorId = Region::query()->whereKey($ancestorId)->value('parent_id');
+        }
     }
 }

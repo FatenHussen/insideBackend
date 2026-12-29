@@ -35,5 +35,6 @@ Route::prefix('admin/campaigns')->name('admin.campaigns.')->middleware(['staff.a
     Route::get('{campaign}', [CampaignController::class, 'show'])->whereUuid('campaign')->middleware('permission:campaigns.view,staff')->name('show');
     Route::patch('{campaign}', [CampaignController::class, 'update'])->whereUuid('campaign')->middleware('permission:campaigns.manage,staff')->name('update');
     Route::post('{campaign}/send', [CampaignController::class, 'send'])->whereUuid('campaign')->middleware('permission:campaigns.send,staff')->name('send');
+    Route::delete('{campaign}', [CampaignController::class, 'destroy'])->whereUuid('campaign')->middleware('permission:campaigns.manage,staff')->name('destroy');
     Route::post('{campaign}/cancel', [CampaignController::class, 'cancel'])->whereUuid('campaign')->middleware('permission:campaigns.manage,staff')->name('cancel');
 });

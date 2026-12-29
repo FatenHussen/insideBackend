@@ -37,6 +37,17 @@ class ExchangeRateTest extends TestCase
         $this->postJson('/api/v1/admin/settings/exchange-rates', ['base_currency' => 'USD', 'quote_currency' => 'SYP', 'rate' => '1.12345678901', 'effective_at' => now()->toISOString(), 'reason' => 'Too precise'])->assertUnprocessable();
     }
 
+    public function test_a_whole_number_rate_is_accepted(): void
+    {
+        $this->signInAdmin();
+        $rate = ['base_currency' => 'USD', 'quote_currency' => 'SYP', 'reason' => 'Whole-number rate'];
+        $this->postJson('/api/v1/admin/settings/exchange-rates', $rate + ['rate' => 13000, 'effective_at' => '2026-11-01T00:00:00Z'])->assertCreated();
+        $this->postJson('/api/v1/admin/settings/exchange-rates', $rate + ['rate' => '13100', 'effective_at' => '2026-11-02T00:00:00Z'])->assertCreated();
+
+        $this->assertDatabaseHas('exchange_rates', ['rate' => '13000.0000000000']);
+        $this->assertDatabaseHas('exchange_rates', ['rate' => '13100.0000000000']);
+    }
+
     public function test_second_rate_for_the_same_pair_and_effective_time_is_a_validation_error(): void
     {
         $this->signInAdmin();

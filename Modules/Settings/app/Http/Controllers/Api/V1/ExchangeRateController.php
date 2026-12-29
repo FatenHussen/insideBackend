@@ -41,7 +41,8 @@ final class ExchangeRateController extends Controller
         $data = $request->validate([
             'base_currency' => ['required', 'string', 'regex:/^[A-Za-z]{3}$/'],
             'quote_currency' => ['required', 'string', 'regex:/^[A-Za-z]{3}$/'],
-            'rate' => ['required', 'decimal:1,10', 'gt:0'],
+            // A whole number (13000) is a valid rate; the column keeps up to 10 decimals.
+            'rate' => ['required', 'decimal:0,10', 'gt:0'],
             'effective_at' => ['required', 'date'], 'reason' => ['required', 'string', 'min:3', 'max:1000'],
         ]);
         $data['base_currency'] = mb_strtoupper($data['base_currency']);

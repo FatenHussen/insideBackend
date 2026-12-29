@@ -65,7 +65,11 @@ class ManualPromotionTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event_type' => 'promotion.activated_manually', 'target_id' => $promotionId]);
         $this->getJson('/api/v1/admin/promotions/'.$promotionId)->assertOk()
             ->assertJsonPath('data.promotion.id', $promotionId)
-            ->assertJsonPath('data.promotion.placement', 'home');
+            ->assertJsonPath('data.promotion.placement', 'home')
+            ->assertJsonPath('data.promotion.organization', ['id' => $organization->id, 'commercial_name' => $organization->commercial_name])
+            ->assertJsonPath('data.promotion.listing', null);
+        $this->getJson('/api/v1/admin/promotions')->assertOk()
+            ->assertJsonPath('data.items.0.organization.commercial_name', $organization->commercial_name);
     }
 
     public function test_promotion_requires_placement_duration_and_reason_and_rejects_derived_fields(): void
@@ -238,7 +242,11 @@ class ManualPromotionTest extends TestCase
             ->json('data.promotion.id');
         $this->postJson('/api/v1/admin/promotions', $payload + ['target_id' => $promoted->id])->assertUnprocessable();
         $this->getJson('/api/v1/admin/promotions?target_type=listing')->assertOk()
-            ->assertJsonPath('data.pagination.total', 1)->assertJsonPath('data.items.0.id', $promotionId);
+            ->assertJsonPath('data.pagination.total', 1)->assertJsonPath('data.items.0.id', $promotionId)
+            // An owner's listing has no office; the row names the listing itself.
+            ->assertJsonPath('data.items.0.organization', null)
+            ->assertJsonPath('data.items.0.listing.id', $promoted->id)
+            ->assertJsonPath('data.items.0.listing.reference', $promoted->refresh()->reference);
         $audit = AuditLog::query()->where('event_type', 'promotion.activated_manually')->where('target_id', $promotionId)->firstOrFail();
         $this->assertSame('listing', $audit->metadata['target_type']);
 

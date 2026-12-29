@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Notifications\Application\Services\CampaignService;
@@ -108,6 +109,28 @@ final class CampaignController extends Controller
         $this->audit->record('campaign.cancelled', $staff, 'notification_campaign', $cancelled->id);
 
         return ApiResponse::success($request, ['campaign' => (new CampaignResource($cancelled))->resolve($request)]);
+    }
+
+    /**
+     * Removes a draft, or a campaign cancelled before it started sending, so
+     * abandoned drafts leave the list. A campaign that reached anyone stays,
+     * with its statistics. The audit log keeps what was deleted.
+     */
+    public function destroy(Request $request, NotificationCampaign $campaign): JsonResponse
+    {
+        $staff = $this->staff($request);
+        DB::transaction(function () use ($staff, $campaign): void {
+            $locked = NotificationCampaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            $neverSent = $locked->dispatch_started_at === null && $locked->sent_at === null;
+            if (! $neverSent || ! in_array($locked->status, [NotificationCampaign::STATUS_DRAFT, NotificationCampaign::STATUS_CANCELLED], true)) {
+                throw NotificationException::campaignNotDeletable();
+            }
+            $this->audit->record('campaign.deleted', $staff, 'notification_campaign', $locked->id, ['status' => $locked->status],
+                ['category' => $locked->category, 'title_ar' => $locked->title_ar, 'title_en' => $locked->title_en, 'audience' => $locked->audience]);
+            $locked->delete();
+        });
+
+        return ApiResponse::success($request, ['deleted' => true]);
     }
 
     private function staff(Request $request): StaffUser

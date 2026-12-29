@@ -141,6 +141,30 @@ class ManualActivationAndDiscountTest extends TestCase
         $this->getJson('/api/v1/mobile/subscriptions/discounts')->assertOk()->assertJsonCount(0, 'data.items');
     }
 
+    public function test_a_discount_needs_a_published_version_and_admin_lists_name_the_office(): void
+    {
+        $this->signInAdmin();
+        $versionId = $this->publishedVersion();
+        $draftVersionId = $this->postJson('/api/v1/admin/packages/'.$this->createPackage('silver').'/versions', $this->versionPayload())
+            ->assertCreated()->json('data.package_version.id');
+        [, $organization] = $this->verifiedOffice();
+        $offer = [
+            'organization_id' => $organization->id, 'discount_type' => 'percentage', 'percentage' => '10.00',
+            'valid_from' => now()->subDay()->toISOString(), 'valid_until' => now()->addMonth()->toISOString(),
+        ];
+
+        $this->postJson('/api/v1/admin/discounts', $offer + ['package_version_id' => $draftVersionId])
+            ->assertUnprocessable()->assertJsonValidationErrors(['package_version_id'], 'error.details');
+        $this->postJson('/api/v1/admin/discounts', $offer + ['package_version_id' => $versionId])->assertCreated();
+        $this->postJson('/api/v1/admin/subscriptions/manual-activation', [
+            'organization_id' => $organization->id, 'package_version_id' => $versionId, 'duration_days' => 30, 'reason' => 'Agreed',
+        ])->assertCreated();
+
+        $office = ['id' => $organization->id, 'commercial_name' => $organization->commercial_name];
+        $this->getJson('/api/v1/admin/discounts')->assertOk()->assertJsonPath('data.items.data.0.organization', $office);
+        $this->getJson('/api/v1/admin/subscriptions')->assertOk()->assertJsonPath('data.items.data.0.organization', $office);
+    }
+
     public function test_discount_requires_exactly_one_value_shape_and_a_valid_window(): void
     {
         $this->signInAdmin();
