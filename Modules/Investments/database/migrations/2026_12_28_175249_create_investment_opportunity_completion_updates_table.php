@@ -13,16 +13,22 @@ return new class extends Migration
 {
     public function up(): void
     {
+        /**
+         * MySQL does not roll back DDL: a first run that stopped on an
+         * over-long foreign key name left this new, still empty table behind.
+         */
+        Schema::dropIfExists('investment_opportunity_completion_updates');
+
         Schema::create('investment_opportunity_completion_updates', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->foreignUuid('opportunity_id')->constrained('investment_opportunities')->cascadeOnDelete();
+            $table->foreignUuid('opportunity_id')->constrained('investment_opportunities', 'id', 'inv_completion_updates_opportunity_fk')->cascadeOnDelete();
             $table->unsignedTinyInteger('completion_percentage');
             $table->unsignedTinyInteger('previous_percentage');
             $table->text('note')->nullable();
             $table->string('status', 40)->default('pending_review');
             /** Set only while pending: one pending update per opportunity. */
             $table->uuid('pending_opportunity_id')->nullable()->unique('inv_completion_updates_pending_uq');
-            $table->foreignUuid('submitted_by_user_id')->nullable()->constrained('identity_users')->nullOnDelete();
+            $table->foreignUuid('submitted_by_user_id')->nullable()->constrained('identity_users', 'id', 'inv_completion_updates_submitter_fk')->nullOnDelete();
             $table->dateTime('submitted_at');
             $table->dateTime('decided_at')->nullable();
             $table->text('decision_reason')->nullable();
