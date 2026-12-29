@@ -5,13 +5,18 @@ namespace Tests\Feature;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoAccountSeeder;
 use Database\Seeders\DemoContentLedger;
+use Database\Seeders\DemoHelpContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Brokerage\Application\Services\BrokerageTermsService;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
+use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Content\Infrastructure\Persistence\Models\AppScreen;
+use Modules\Content\Infrastructure\Persistence\Models\Faq;
+use Modules\Content\Infrastructure\Persistence\Models\LegalPage;
 use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Infrastructure\Persistence\Models\Interest;
@@ -31,6 +36,8 @@ use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
 use Modules\Services\Infrastructure\Persistence\Models\ServiceRequest;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SocialPublicationRequest;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\Subscription;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackage;
+use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPackageVersion;
 use Modules\Subscriptions\Infrastructure\Persistence\Models\SubscriptionPromotion;
 use Tests\TestCase;
 
@@ -74,6 +81,13 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSeekerScreens($this->user('seeker'));
         $this->assertInvestmentScreens($this->user('developer'), $this->user('investment_company'));
         $this->getJson('/api/v1/public/offices')->assertOk()->assertJsonPath('data.pagination.total', 5);
+        $this->getJson('/api/v1/public/faqs')->assertOk()->assertJsonCount(count(DemoHelpContent::faqs()), 'data.items');
+        $this->getJson('/api/v1/public/legal-documents/terms')->assertOk()->assertJsonPath('data.document.title_ar', 'شروط الاستخدام');
+        $this->getJson('/api/v1/public/legal-documents/privacy')->assertOk()->assertJsonPath('data.document.title_ar', 'سياسة الخصوصية');
+        $this->assertSame('شروط الوساطة', app(BrokerageTermsService::class)->currentPublished()?->title_ar);
+        $this->assertSame(11, Neighborhood::query()->count());
+        $this->assertSame(0, Organization::query()->whereNull('logo_path')->count(), 'Every publisher card has a logo.');
+        $this->assertPackagesScreens();
 
         $this->artisan('inside:demo-purge', ['--force' => true])->assertSuccessful();
 
@@ -81,7 +95,7 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame(0, StaffUser::query()->where('username', 'inside-demo-content')->count());
         foreach ([Listing::class, Organization::class, Subscription::class, Payment::class, PaymentReceipt::class, PropertyRequest::class,
             ServiceRequest::class, BrokerageInquiry::class, ListingReport::class, Project::class, Opportunity::class, InboxNotification::class,
-            SubscriptionPromotion::class, SocialPublicationRequest::class] as $model) {
+            SubscriptionPromotion::class, SocialPublicationRequest::class, Faq::class, LegalPage::class, Neighborhood::class, SubscriptionPackage::class] as $model) {
             $this->assertSame(0, $model::query()->count(), $model.' should be empty after the purge.');
         }
         $this->assertSame($settingsBefore, DB::table('payment_settings')->pluck('key')->all(), 'Only the payment settings the seed added are removed.');
@@ -91,6 +105,26 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
 
         $this->artisan('inside:demo-purge', ['--force' => true])->expectsOutputToContain('Nothing to delete')->assertSuccessful();
+    }
+
+    public function test_a_later_run_brings_an_earlier_demo_seed_to_the_screens(): void
+    {
+        config(['identity.demo_accounts.phones' => ['owner' => self::PHONES['owner'], 'office' => self::PHONES['office'], 'developer' => self::PHONES['developer']]]);
+        $this->seed(DemoAccountSeeder::class);
+        SubscriptionPackage::query()->where('code', 'demo_professional')->update(['name_ar' => 'الباقة الاحترافية (تجريبية)']);
+        SubscriptionPackageVersion::query()->whereHas('package', fn ($package) => $package->where('code', 'demo_professional'))
+            ->update(['name_ar' => 'الباقة الاحترافية (تجريبية)', 'tagline_ar' => 'للمكاتب المتوسطة', 'trial_available' => false]);
+        SubscriptionPackage::query()->where('code', 'demo_elite')->update(['name_ar' => 'نخبة المكاتب']);
+        app(BrokerageTermsService::class)->currentPublished()?->forceFill(['title_ar' => 'شروط الوساطة (نسخة تجريبية)'])->save();
+        $developer = Organization::query()->where('owner_user_id', $this->user('developer')->id)->firstOrFail();
+        $developer->forceFill(['logo_path' => null])->save();
+
+        $this->seed(DemoAccountSeeder::class);
+
+        $this->assertPackagesScreens(except: ['demo_elite']);
+        $this->assertSame('نخبة المكاتب', SubscriptionPackage::query()->where('code', 'demo_elite')->value('name_ar'), 'A package renamed from the dashboard is left alone.');
+        $this->assertSame('شروط الوساطة', app(BrokerageTermsService::class)->currentPublished()?->title_ar);
+        $this->assertNotNull($developer->refresh()->logo_path);
     }
 
     public function test_keep_accounts_removes_the_content_but_not_the_login_accounts(): void
@@ -186,6 +220,27 @@ class DemoContentSeedAndPurgeTest extends TestCase
         $this->assertSame(['pending_review' => 1, 'published' => 3, 'rejected' => 1], (clone $opportunities)->pluck('status')->countBy()->sortKeys()->all());
         $this->assertSame(1, (clone $opportunities)->whereNotNull('closed_at')->count());
         $this->assertSame(3, Interest::query()->count());
+    }
+
+    /**
+     * The packages screens (1:14648) with the trial on Professional (1:13957).
+     *
+     * @param  list<string>  $except
+     */
+    private function assertPackagesScreens(array $except = []): void
+    {
+        $expected = [
+            'demo_basic' => ['أساسية', 'للعقارات القليلة', 10, 2, 0, false],
+            'demo_professional' => ['احترافية', 'للمكاتب النشطة', 25, 5, 4, true],
+            'demo_elite' => ['نخبة', 'للمكاتب الكبيرة', 60, 12, 10, false],
+        ];
+        foreach (array_diff_key($expected, array_flip($except)) as $code => $values) {
+            $version = SubscriptionPackageVersion::query()->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)
+                ->whereHas('package', fn ($package) => $package->where('code', $code))->firstOrFail();
+            $this->assertSame($values, [$version->name_ar, $version->tagline_ar, $version->listing_limit, $version->featured_credit,
+                $version->social_publication_quota, $version->trial_available], $code);
+            $this->assertSame($values[0], $version->package->name_ar, $code);
+        }
     }
 
     /** @return array<string, int> */

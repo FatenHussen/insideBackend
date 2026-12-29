@@ -14,10 +14,14 @@ use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Brokerage\Application\Services\InquiryFollowUp;
 use Modules\Brokerage\Application\Services\InquiryIntake;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
+use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
 use Modules\Content\Infrastructure\Persistence\Models\Banner;
+use Modules\Content\Infrastructure\Persistence\Models\Faq;
+use Modules\Content\Infrastructure\Persistence\Models\LegalPage;
 use Modules\Identity\Application\Services\DemoAccounts;
+use Modules\Identity\Infrastructure\Persistence\Models\StaffUser;
 use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Application\Services\InterestRegistry;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
@@ -88,6 +92,32 @@ class DemoAccountSeeder extends Seeder
     /** Sections in order: later sections link to content of earlier ones. */
     private const ROLES = ['owner', 'office', 'seeker', 'developer', 'investment_company'];
 
+    /**
+     * Starter neighborhoods for the location pickers, by region code: code,
+     * Arabic and English name. Added only while the catalog has none.
+     *
+     * @var array<string, list<array{0: string, 1: string, 2: string}>>
+     */
+    private const DEMO_NEIGHBORHOODS = [
+        'damascus-mazzeh' => [
+            ['damascus-mazzeh-western-villas', 'فيلات غربية', 'Western Villas'],
+            ['damascus-mazzeh-eastern-villas', 'فيلات شرقية', 'Eastern Villas'],
+            ['damascus-mazzeh-86', 'المزة 86', 'Mazzeh 86'],
+            ['damascus-mazzeh-sheikh-saad', 'الشيخ سعد', 'Sheikh Saad'],
+            ['damascus-mazzeh-highway', 'أوتوستراد المزة', 'Mazzeh Highway'],
+            ['damascus-mazzeh-jabal', 'المزة جبل', 'Mazzeh Jabal'],
+        ],
+        'damascus-kafr-souseh' => [
+            ['damascus-kafr-souseh-village', 'كفرسوسة البلد', 'Kafr Souseh Village'],
+            ['damascus-kafr-souseh-southern-ring', 'المتحلق الجنوبي', 'Southern Ring Road'],
+            ['damascus-kafr-souseh-lawan', 'اللوان', 'Al-Lawan'],
+        ],
+        'damascus-malki' => [
+            ['damascus-malki-square', 'ساحة المالكي', 'Malki Square'],
+            ['damascus-malki-jisr-abyad', 'الجسر الأبيض', 'Jisr al-Abyad'],
+        ],
+    ];
+
     /** @var array<string, string> */
     private const ROLE_NAMES = [
         'owner' => 'محمد (مالك تجريبي)',
@@ -148,6 +178,20 @@ class DemoAccountSeeder extends Seeder
             $this->ledger->label('shared');
             $this->reviewer = $this->contentReviewer();
 
+            if (! $this->ledger->hasSection('help_content')) {
+                $this->ledger->label('help_content');
+                $added = $this->seedHelpContent();
+                $this->ledger->markSection('help_content');
+                $rows[] = ['help_content', '-', 'أسئلة شائعة وشروط وخصوصية', $added ? 'created' : 'already set in the dashboard; left unchanged'];
+            }
+
+            if (! $this->ledger->hasSection('neighborhoods')) {
+                $this->ledger->label('neighborhoods');
+                $added = $this->seedNeighborhoods();
+                $this->ledger->markSection('neighborhoods');
+                $rows[] = ['neighborhoods', '-', 'أحياء للاختيار', $added ? 'created' : 'already set in the dashboard; left unchanged'];
+            }
+
             if (! $this->ledger->hasSection('offices') && $phones !== []) {
                 $this->ledger->label('offices');
                 $this->seedDirectoryOffices();
@@ -187,6 +231,9 @@ class DemoAccountSeeder extends Seeder
             if (array_intersect(['owner', 'office'], $created) !== []) {
                 $this->askAvailabilityQuestions();
             }
+
+            $this->ledger->label('shared');
+            $rows = [...$rows, ...$this->alignEarlierDemoContent()];
         } finally {
             $this->ledger->stop();
             File::deleteDirectory($this->workDirectory);
@@ -194,6 +241,106 @@ class DemoAccountSeeder extends Seeder
 
         $this->command?->table(['Role', 'Phone', 'Name', 'Result'], $rows);
         $this->command?->info('Sign in with these phones and the code in INSIDE_DEMO_OTP_CODE. Remove everything before launch with `php artisan inside:demo-purge`.');
+    }
+
+    /**
+     * Starter FAQs (1:7327) and published terms and privacy texts (1:7444),
+     * each only while the dashboard has none. They are written by the first
+     * active staff account when there is one, so an admin's later edits never
+     * depend on the demo reviewer. An FAQ is guarded on `updated_by`: once
+     * edited from the dashboard, the purge keeps it.
+     */
+    private function seedHelpContent(): bool
+    {
+        $author = (string) (StaffUser::query()->where('status', 'active')->where('username', '!=', 'inside-demo-content')
+            ->orderBy('created_at')->value('id') ?? $this->reviewer->id);
+        $added = false;
+
+        if (! Faq::query()->exists()) {
+            foreach (DemoHelpContent::faqs() as $index => $faq) {
+                $record = $this->ledger->paused(fn (): Faq => Faq::query()->create($faq + [
+                    'display_order' => ($index + 1) * 10, 'is_active' => true, 'created_by' => $author,
+                ]));
+                $this->ledger->recordRow($record->getTable(), $record->getKeyName(), (string) $record->getKey(), 'updated_by', model: Faq::class);
+            }
+            $this->command?->warn('No FAQ existed: starter questions were added. Edit them from the dashboard.');
+            $added = true;
+        }
+
+        $documents = [
+            LegalPage::TYPE_TERMS => [DemoHelpContent::terms(), config('identity.terms_version')],
+            LegalPage::TYPE_PRIVACY => [DemoHelpContent::privacy(), config('identity.privacy_policy_version')],
+        ];
+        foreach ($documents as $type => [$text, $configuredVersion]) {
+            if (LegalPage::current($type) !== null) {
+                continue;
+            }
+            $version = is_string($configuredVersion) && preg_match('/^[A-Za-z0-9._-]{1,40}$/', $configuredVersion) === 1 ? $configuredVersion : 'demo-1';
+            if (LegalPage::query()->where('type', $type)->where('version', $version)->exists()) {
+                continue;
+            }
+            LegalPage::query()->create($text + [
+                'type' => $type, 'version' => $version, 'created_by' => $author,
+                'published_at' => CarbonImmutable::now(), 'published_by' => $author,
+            ]);
+            $this->command?->warn("No {$type} text was published: a starter version {$version} was published. Publish the approved text from the dashboard before launch.");
+            $added = true;
+        }
+
+        return $added;
+    }
+
+    /** UC-02 location pickers: {@see self::DEMO_NEIGHBORHOODS}, only while the catalog has no neighborhood. */
+    private function seedNeighborhoods(): bool
+    {
+        if (Neighborhood::query()->exists()) {
+            return false;
+        }
+        foreach (self::DEMO_NEIGHBORHOODS as $region => $neighborhoods) {
+            $regionId = Region::query()->where('code', $region)->value('id');
+            if ($regionId === null) {
+                continue;
+            }
+            foreach ($neighborhoods as $index => [$code, $nameAr, $nameEn]) {
+                Neighborhood::query()->create([
+                    'region_id' => $regionId, 'code' => $code, 'name_ar' => $nameAr, 'name_en' => $nameEn,
+                    'display_order' => ($index + 1) * 10, 'is_active' => true,
+                ]);
+            }
+        }
+        $this->command?->warn('No neighborhood existed: starter neighborhoods were added. Curate them from the dashboard.');
+
+        return true;
+    }
+
+    /**
+     * Brings content an earlier run of this seeder created up to the approved
+     * screens. Each step touches only demo records the dashboard has not
+     * changed, so it runs every time and does nothing once applied.
+     *
+     * @return list<array{0: string, 1: string, 2: string, 3: string}>
+     */
+    private function alignEarlierDemoContent(): array
+    {
+        $rows = [];
+        $packages = $this->alignDemoPackages();
+        if ($packages > 0) {
+            $rows[] = ['packages', '-', 'أساسية، احترافية، نخبة', $packages.' updated to the packages screens'];
+        }
+        if ($this->replaceDemoBrokerageTerms()) {
+            $rows[] = ['brokerage_terms', '-', 'شروط الوساطة', 'placeholder replaced with the starter text'];
+        }
+        $organizations = Organization::query()->whereIn('id', $this->ledger->ids('organizations'))
+            ->where(fn ($query) => $query->whereNull('logo_path')->orWhereNull('cover_path'))->get();
+        foreach ($organizations as $organization) {
+            $organization->forceFill([
+                'logo_path' => $organization->logo_path ?? $this->image('logo', 320, 320)->store('organization-logos/'.$organization->id, 'public'),
+                'cover_path' => $organization->cover_path ?? $this->image('cover', 960, 480)->store('organization-covers/'.$organization->id, 'public'),
+            ])->save();
+            $rows[] = ['organization', '-', (string) $organization->commercial_name, 'logo and cover added'];
+        }
+
+        return $rows;
     }
 
     private function productionSeedAllowed(): bool

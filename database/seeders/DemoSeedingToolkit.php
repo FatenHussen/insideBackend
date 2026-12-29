@@ -50,6 +50,20 @@ use RuntimeException;
  */
 trait DemoSeedingToolkit
 {
+    /**
+     * The packages screens (1:14648): name, tagline, monthly USD price, active
+     * listings, featured credits, social posts, search priority, order, and
+     * whether the one-month free trial runs on it (1:13957 shows the trial on
+     * Professional).
+     *
+     * @var list<array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int, 7: int, 8: int, 9: bool, 10: int, 11: bool}>
+     */
+    private const DEMO_PACKAGES = [
+        ['demo_basic', 'أساسية', 'Basic', 'للعقارات القليلة', 'For a few properties', '29', 10, 2, 0, false, 97, false],
+        ['demo_professional', 'احترافية', 'Professional', 'للمكاتب النشطة', 'For active offices', '59', 25, 5, 4, true, 98, true],
+        ['demo_elite', 'نخبة', 'Elite', 'للمكاتب الكبيرة', 'For large offices', '99', 60, 12, 10, true, 99, false],
+    ];
+
     private const DEMO_NOTE = 'إعلان تجريبي لاختبار تطبيق INSIDE.';
 
     /** The manual-transfer method the demo payments use. */
@@ -308,7 +322,7 @@ trait DemoSeedingToolkit
         ];
     }
 
-    /** The brokerage terms in force; a demo version is published when none is. */
+    /** The brokerage terms in force; the starter text is published when none is. */
     private function brokerageTermsId(): string
     {
         $terms = app(BrokerageTermsService::class);
@@ -317,13 +331,8 @@ trait DemoSeedingToolkit
             return $current->id;
         }
 
-        $draft = $terms->draft([
-            'title_ar' => 'شروط الوساطة (نسخة تجريبية)',
-            'title_en' => 'Brokerage terms (demo version)',
-            'body_ar' => 'نسخة تجريبية لاختبار التطبيق. تُستبدل بالشروط المعتمدة من لوحة التحكم قبل الإطلاق.',
-            'body_en' => 'A demo version for app testing. Replace it with the approved terms from the dashboard before launch.',
-        ], $this->reviewer->id);
-        $this->command?->warn('No brokerage terms were published: a demo version was published. Publish the approved terms before launch.');
+        $draft = $terms->draft(DemoHelpContent::brokerage(), $this->reviewer->id);
+        $this->command?->warn('No brokerage terms were published: a starter version was published. Publish the approved terms before launch.');
 
         return $terms->publish($draft, $this->reviewer->id)->id;
     }
@@ -344,11 +353,7 @@ trait DemoSeedingToolkit
         }
 
         $versions = [];
-        foreach ([
-            ['demo_basic', 'الباقة الأساسية (تجريبية)', 'Basic (demo)', 'للمكاتب الصغيرة', 'For small offices', '29', 10, 1, 0, false, 97],
-            ['demo_professional', 'الباقة الاحترافية (تجريبية)', 'Professional (demo)', 'للمكاتب المتوسطة', 'For mid-size offices', '59', 25, 5, 4, true, 98],
-            ['demo_elite', 'باقة النخبة (تجريبية)', 'Elite (demo)', 'للمكاتب الكبيرة', 'For large offices', '99', 60, 12, 8, true, 99],
-        ] as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, $price, $limit, $featured, $social, $priority, $order]) {
+        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, $price, $limit, $featured, $social, $priority, $order, $trial]) {
             $package = SubscriptionPackage::query()->firstOrCreate(['code' => $code], [
                 'name_ar' => $nameAr, 'name_en' => $nameEn, 'is_active' => true,
                 'display_order' => $order, 'created_by' => $this->reviewer->id,
@@ -362,13 +367,60 @@ trait DemoSeedingToolkit
                     'name_ar' => $nameAr, 'name_en' => $nameEn, 'tagline_ar' => $taglineAr, 'tagline_en' => $taglineEn,
                     'price_amount' => $price, 'price_currency' => 'USD', 'duration_days' => 30, 'listing_limit' => $limit,
                     'featured_credit' => $featured, 'social_publication_quota' => $social, 'includes_verified_badge' => true, 'includes_search_priority' => $priority,
-                    'status' => SubscriptionPackageVersion::STATUS_PUBLISHED, 'published_at' => now(), 'created_by' => $this->reviewer->id,
+                    'trial_available' => $trial, 'status' => SubscriptionPackageVersion::STATUS_PUBLISHED, 'published_at' => now(), 'created_by' => $this->reviewer->id,
                 ])->save();
             }
             $versions[$code] = $version;
         }
 
         return $versions['demo_professional'];
+    }
+
+    /**
+     * Packages an earlier demo seed published under the old «(تجريبية)» names
+     * get the names, taglines, quotas and trial of {@see self::DEMO_PACKAGES}.
+     * A package renamed from the dashboard is left alone.
+     *
+     * @return int The number of packages updated.
+     */
+    private function alignDemoPackages(): int
+    {
+        $updated = 0;
+        foreach (self::DEMO_PACKAGES as [$code, $nameAr, $nameEn, $taglineAr, $taglineEn, , $limit, $featured, $social, $priority, , $trial]) {
+            $package = SubscriptionPackage::query()->where('code', $code)->first();
+            if (! $package instanceof SubscriptionPackage || ! $this->ledger->owns($package) || ! str_ends_with((string) $package->name_ar, '(تجريبية)')) {
+                continue;
+            }
+            $package->forceFill(['name_ar' => $nameAr, 'name_en' => $nameEn])->save();
+            $versions = SubscriptionPackageVersion::query()->where('package_id', $package->id)
+                ->where('status', SubscriptionPackageVersion::STATUS_PUBLISHED)->get();
+            foreach ($versions as $version) {
+                if (! $this->ledger->owns($version) || ! str_ends_with((string) $version->name_ar, '(تجريبية)')) {
+                    continue;
+                }
+                $version->forceFill([
+                    'name_ar' => $nameAr, 'name_en' => $nameEn, 'tagline_ar' => $taglineAr, 'tagline_en' => $taglineEn,
+                    'listing_limit' => $limit, 'featured_credit' => $featured, 'social_publication_quota' => $social,
+                    'includes_search_priority' => $priority, 'trial_available' => $trial,
+                ])->save();
+            }
+            $updated++;
+        }
+
+        return $updated;
+    }
+
+    /** Replaces the placeholder brokerage terms an earlier demo seed published with {@see DemoHelpContent::brokerage()}. */
+    private function replaceDemoBrokerageTerms(): bool
+    {
+        $terms = app(BrokerageTermsService::class);
+        $current = $terms->currentPublished();
+        if ($current === null || $current->title_ar !== 'شروط الوساطة (نسخة تجريبية)' || ! $this->ledger->owns($current)) {
+            return false;
+        }
+        $terms->publish($terms->draft(DemoHelpContent::brokerage(), $this->reviewer->id), $this->reviewer->id);
+
+        return true;
     }
 
     /**
