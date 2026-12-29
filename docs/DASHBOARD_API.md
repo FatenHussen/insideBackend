@@ -1,8 +1,9 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-28 · **عدد المسارات:** 226
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-29 · **عدد المسارات:** 243
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
+> **المسارات السبعة عشر المضافة في هذا التحديث:** متطلبات مستندات المكتب (§11.9)، مراجعة تعديل اسم المكتب أو رقم سجله (§11.10)، قنوات الدعم (§18.5)، الأسئلة الشائعة (§25.9)، والشروط والخصوصية (§25.10).
 
 ---
 
@@ -32,7 +33,7 @@
 22. [طلبات العقار — `admin/requests`](#22-طلبات-العقار)
 23. [الاستفسارات والصفقات والعمولات — `admin/inquiries`, `admin/brokerage-reports`](#23-الاستفسارات-والصفقات-والعمولات)
 24. [الخدمات المضافة — `admin/service-requests`, `admin/service-types`](#24-الخدمات-المضافة)
-25. [البانرات — `admin/banners`](#25-البانرات)
+25. [المحتوى — البانرات وشاشات الافتتاح والأسئلة والشروط](#25-البانرات)
 26. [الحملات وإشعارات الموظفين — `admin/campaigns`, `admin/notifications`](#26-الحملات-وإشعارات-الموظفين)
 27. [لوحة المؤشرات — `admin/metrics`](#27-لوحة-المؤشرات)
 28. [توثيق قدرات المطوّر وشركة الاستثمار (D3) — `admin/organizations/capability-*`](#28-توثيق-قدرات-المطوّر-وشركة-الاستثمار)
@@ -240,10 +241,12 @@ api.interceptors.response.use(
 
 | الحجم الافتراضي | القوائم |
 | --- | --- |
-| 20 | `staff`, `roles`, `customers`, `organizations`, `organizations/verifications`, `organizations/capability-requests`, `promotions`, `service-requests`, `banners`, `notifications`, `investments/projects`, `investments/opportunities` |
+| 20 | `staff`, `roles`, `customers`, `organizations`, `organizations/verifications`, `organizations/profile-changes`, `organizations/capability-requests`, `promotions`, `service-requests`, `banners`, `notifications`, `investments/projects`, `investments/opportunities` |
 | 25 | `reviews`, `reviews/duplicates`, `reviews/reports`, `listings`, `listings/contact-tasks`, `requests`, `requests/{id}/matches`, `campaigns`, `social-publications`, `investments/reviews`, `investments/interests`, `brokerage-terms/consents` |
 
-**قوائم بلا ترقيم** (`data.items[]` كاملة): `permissions`, `reviews/rejection-reasons`, `service-types`, `organizations/document-requirements`, `investments/disclaimers`.
+**قوائم بلا ترقيم** (`data.items[]` كاملة): `permissions`, `reviews/rejection-reasons`, `service-types`, `organizations/document-requirements`, `organizations/office-document-requirements`, `faqs`, `legal-pages`, `investments/disclaimers`.
+
+> `GET /admin/organizations/profile-changes` حجم صفحتها ثابت 20، وتقبل `page` فقط. `per_page` غير مدعوم على هذا المسار.
 
 ### الشكل B — `data[]` + `meta.pagination`
 
@@ -1123,6 +1126,98 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 
 > المساران العامان `GET /public/organizations/{organization}/logo|cover` بلا مصادقة ويصلحان داخل `<img src>`، لكنهما يعملان **فقط** لمكتب نشط وموثّق ويعيدان 404 لغيره. لا تستعملهما في اللوحة.
 
+### 11.9 متطلبات مستندات توثيق المكتب
+
+القائمة التي يعرضها التطبيق عند رفع مستندات المكتب (Figma 1:1497). القراءة للمراجع أو للمدير، والتعديل لـ `organizations.manage` فقط. هذه المسارات **ليست** خلف بوابة الاستثمار: كل تسجيل مكتب يستخدمها. متطلبات المطوّر وشركة الاستثمار في §28.
+
+| الطريقة | المسار | الصلاحية | الاستجابة |
+| --- | --- | --- | --- |
+| GET | `/admin/organizations/office-document-requirements` | `organizations.review` أو `organizations.manage` | `{ "items": [Requirement, …] }` |
+| POST | `/admin/organizations/office-document-requirements` | `organizations.manage` | **201** `{ "requirement": Requirement }` |
+| PATCH | `/admin/organizations/office-document-requirements/{requirement}` | `organizations.manage` | `{ "requirement": Requirement }` |
+
+كائن `Requirement`:
+
+```json
+{
+  "id": "uuid",
+  "organization_type": "office",
+  "code": "commercial_register",
+  "name": { "ar": "السجل التجاري", "en": "Commercial register" },
+  "is_required": true,
+  "is_active": true,
+  "display_order": 10
+}
+```
+
+| الحقل عند الإنشاء | القواعد |
+| --- | --- |
+| `code` | مطلوب، ≤80، أحرف لاتينية صغيرة وأرقام و`-` و`_` فقط. لا يتغيّر بعد الإنشاء |
+| `name_ar`, `name_en` | مطلوبان، ≤160 |
+| `is_required` | اختياري، افتراضي `true` |
+| `display_order` | اختياري، 0–100000. إن تُرك يوضع بعد آخر بند |
+
+التعديل يقبل `name_ar` و`name_en` و`is_required` و`is_active` و`display_order`. إرسال `code` أو `organization_type` يعيد 422. لإخراج بند من شاشة التطبيق عطّله بـ `is_active: false`؛ لا يوجد مسار حذف، حتى تبقى المستندات المرفوعة سابقاً مفهومة.
+
+| خطأ | السبب |
+| --- | --- |
+| 403 | صلاحية غير كافية |
+| 404 | المعرّف ليس متطلب مكتب |
+| 409 `DOCUMENT_REQUIREMENT_EXISTS` | الرمز مستخدم مسبقاً لنوع المكتب |
+| 422 | حقل غير صالح |
+
+أحداث التدقيق: `organization.document_requirement_created`, `organization.document_requirement_updated`.
+
+### 11.10 مراجعة تعديل اسم المكتب أو رقم سجله
+
+المكتب الموثّق يعدّل صفحته مباشرة، إلا الاسم ورقم السجل التجاري: هذان يبقيان على القيمة الحالية حتى يوافق المراجع (Figma 1:16180). الطلب الأحدث يستبدل الطلب المعلّق السابق بحالة `superseded`.
+
+`GET /admin/organizations/profile-changes` · **الصلاحية:** `organizations.review` · **ترقيم:** الشكل A (20) · الأقدم أولاً
+
+| Query | القواعد |
+| --- | --- |
+| `status` | `pending` (الافتراضي) أو `approved` أو `rejected` أو `superseded` |
+| `organization_id` | UUID مكتب واحد |
+| `page` | رقم الصفحة |
+
+```json
+{
+  "items": [{
+    "id": "uuid",
+    "organization": {
+      "id": "uuid",
+      "commercial_name": "مكتب الشام العقاري",
+      "commercial_registration_number": "12345"
+    },
+    "changes": { "commercial_name": "مكتب الشام الجديد" },
+    "status": "pending",
+    "requested_at": "2026-12-29T11:16:54.000000Z",
+    "decided_at": null,
+    "decision_reason": null
+  }],
+  "pagination": { "current_page": 1, "per_page": 20, "total": 1, "last_page": 1 }
+}
+```
+
+`changes` يحمل الحقول المطلوب تغييرها فقط: `commercial_name` و/أو `commercial_registration_number`.
+
+`POST /admin/organizations/{organization}/profile-changes/{change}/decision` · **الصلاحية:** `organizations.review`
+
+| الحقل | القواعد |
+| --- | --- |
+| `decision` | مطلوب: `approved` أو `rejected` |
+| `reason` | مطلوب عند الرفض، 3–2000. اختياري عند الموافقة |
+
+**200** ← `{ "change": {…} }` بعد القرار. الموافقة تكتب القيم الجديدة على صفحة المكتب. الرفض يبقي القيم الحالية ويرسل للمكتب سبب الرفض.
+
+| خطأ | السبب |
+| --- | --- |
+| 404 | الطلب لا يتبع هذا المكتب، أو المعرّف غير صالح |
+| 409 `PROFILE_CHANGE_ALREADY_DECIDED` | الطلب اتُّخذ فيه قرار أو استُبدل بطلب أحدث |
+| 422 | `decision` غير صالح، أو `reason` ناقص عند الرفض، أو رقم السجل مستخدم لمكتب آخر |
+
+حدث التدقيق: `organization.profile_change_decided`.
+
 ---
 
 ## 12. الكتالوج والجغرافيا
@@ -1705,6 +1800,59 @@ FR-ADM-01 م.ق-4: عند فتح شاشة المراجعة استدعِ `claim`�
 | `reason` | مطلوب، 3–1000 |
 
 > السجلات **إضافية فقط** (لا تعديل ولا حذف). لتصحيح سعر، أضف سعراً جديداً بتاريخ سريان لاحق. تكرار نفس (الزوج + `effective_at`) ← **422** على `effective_at`.
+
+### 18.5 قنوات المساعدة والدعم
+
+القنوات التي يعرضها التطبيق في «المساعدة والدعم» (Figma 1:7327) وفي أزرار التواصل: هاتف، واتساب، بريد، وساعات العمل. صف واحد في الخادم. الحقل الفارغ في اللوحة يعود إلى إعداد النشر (`INSIDE_CONTACT_*` وساعات الدعم). الحقل غير المضبوط في اللوحة ولا في الإعداد يبقى `null`، والتطبيق يخفي مربعه. لا يُخترع رقم.
+
+| الطريقة | المسار | الصلاحية |
+| --- | --- | --- |
+| GET | `/admin/settings/support-contact` | `settings.view` |
+| PATCH | `/admin/settings/support-contact` | `settings.manage` |
+
+**200** لكلا المسارين:
+
+```json
+{
+  "stored": {
+    "phone": null,
+    "whatsapp": "+963 955 000 000",
+    "email": null,
+    "hours_ar": "الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا",
+    "hours_en": null
+  },
+  "effective": {
+    "phone": "+963944000000",
+    "whatsapp": "+963 955 000 000",
+    "whatsapp_url": "https://wa.me/963955000000",
+    "email": "support@inside.sy",
+    "hours_ar": "الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا",
+    "hours_en": null
+  },
+  "updated_at": "2026-12-29T11:16:54.000000Z"
+}
+```
+
+- `stored`: ما حفظه الفريق. `null` يعني الاعتماد على الإعداد.
+- `effective`: ما يصل للتطبيق عبر `GET /api/v1/public/support`، مع `whatsapp_url` المشتق من رقم واتساب.
+- `updated_at`: `null` قبل أول حفظ.
+
+`PATCH` يقبل أي مجموعة جزئية من الحقول الخمسة. لمسح حقل والعودة إلى إعداد النشر أرسل `null`. ساعات العمل تقبل أيضاً نصاً فارغاً فيُحفظ `null`. الهاتف وواتساب والبريد لا يقبلون النص الفارغ.
+
+| الحقل | القواعد |
+| --- | --- |
+| `phone`, `whatsapp` | اختياري، `null` مسموح، ≤40، أرقام مع `+` ومسافات وأقواس وشرطات، 6–40 محرفاً |
+| `email` | اختياري، بريد صالح، ≤160 |
+| `hours_ar`, `hours_en` | اختياري، ≤120 |
+
+| خطأ | السبب |
+| --- | --- |
+| 403 | العرض بلا `settings.view`، أو التعديل بلا `settings.manage` |
+| 422 | هاتف أو واتساب أو بريد غير صالح |
+
+حدث التدقيق: `settings.support_contact_updated`.
+
+مسار اللوحة يحتاج جدول `support_contact_settings`. حتى تُرحَّل الهجرة يبقى التطبيق يقرأ إعداد النشر فقط.
 
 ---
 
@@ -3404,7 +3552,7 @@ new ──▶ contacted ──▶ scheduled ──▶ executed (نهائي)
 
 ## 25. البانرات
 
-بانرات ترويجية تظهر في موضع محدد داخل التطبيق خلال فترة عرض (FR-ADM-15 م.ق-1). الصلاحيات: `content.view` للقراءة، و`content.manage` للإنشاء والتعديل واستبدال الصورة والحذف.
+المحتوى الذي تديره اللوحة للتطبيق: البانرات، شاشات الافتتاح، الأسئلة الشائعة، والشروط والخصوصية. هذا القسم يبدأ بالبانرات. البانرات الترويجية تظهر في موضع محدد داخل التطبيق خلال فترة عرض (FR-ADM-15 م.ق-1). الصلاحيات: `content.view` للقراءة، و`content.manage` للإنشاء والتعديل واستبدال الصورة والحذف.
 
 **كائن Banner:**
 
@@ -3543,6 +3691,114 @@ new ──▶ contacted ──▶ scheduled ──▶ executed (نهائي)
 إرسال حقل من الشاشة الأخرى يعيد 422. الصورة تُرفع `multipart/form-data` بالحقل `image`: jpg/png/webp حتى 8192 KB.
 
 أحداث التدقيق: `app_screen.updated`, `app_screen.image_replaced`.
+
+### 25.9 الأسئلة الشائعة
+
+الأسئلة التي يقرأها التطبيق في «المساعدة والدعم» عبر `GET /api/v1/public/faqs`. اللوحة تعرض النشط والمخفي معاً. التطبيق يعرض النشط فقط، بترتيب `display_order` ثم تاريخ الإنشاء.
+
+| الطريقة | المسار | الصلاحية | الاستجابة |
+| --- | --- | --- | --- |
+| GET | `/admin/faqs` | `content.view` | `{ "items": [Faq, …] }` بلا ترقيم |
+| POST | `/admin/faqs` | `content.manage` | **201** `{ "faq": Faq }` |
+| PATCH | `/admin/faqs/{faq}` | `content.manage` | `{ "faq": Faq }` |
+| DELETE | `/admin/faqs/{faq}` | `content.manage` | `{ "deleted": true }` |
+
+| Query في القائمة | القواعد |
+| --- | --- |
+| `q` | ≤100، يبحث في السؤال والجواب بالعربية والإنجليزية |
+| `is_active` | منطقي: النشط فقط أو المخفي فقط |
+
+كائن `Faq` في اللوحة:
+
+```json
+{
+  "id": "uuid",
+  "question_ar": "كيف أنشر عقاري على Inside؟",
+  "question_en": "How do I publish my property on INSIDE?",
+  "answer_ar": "من «أضف عقار» اختر النوع والغرض…",
+  "answer_en": null,
+  "display_order": 10,
+  "is_active": true,
+  "created_at": "2026-12-29T11:16:54.000000Z",
+  "updated_at": "2026-12-29T11:16:54.000000Z"
+}
+```
+
+| الحقل | القواعد عند الإنشاء | عند التعديل |
+| --- | --- | --- |
+| `question_ar` | مطلوب، 3–300 | اختياري، نفس الحدود |
+| `answer_ar` | مطلوب، 3–5000 | اختياري، نفس الحدود |
+| `question_en`, `answer_en` | اختياري، `null` مسموح | اختياري |
+| `display_order` | اختياري، 0–10000، افتراضي 0 | اختياري |
+| `is_active` | اختياري، افتراضي `true` | اختياري |
+
+الحذف نهائي. لإخفاء سؤال عن التطبيق دون حذفه أرسل `is_active: false`.
+
+| خطأ | السبب |
+| --- | --- |
+| 403 | العرض بلا `content.view`، أو التعديل بلا `content.manage` |
+| 404 | السؤال غير موجود |
+| 422 | سؤال أو جواب أقصر من الحد، أو حقل غير صالح |
+
+أحداث التدقيق: `content.faq_created`, `content.faq_updated`, `content.faq_deleted`.
+
+### 25.10 الشروط والخصوصية
+
+نصوص «الشروط والخصوصية» (Figma 1:7444). اللوحة تكتب نسخة كمسودة ثم تنشرها. التطبيق يقرأ أحدث نسخة منشورة عبر `GET /api/v1/public/legal-documents/{type}`، والموقع يعرضها في `/terms` و`/privacy`. النسخة المنشورة لا تُعدَّل ولا تُحذف: لأي تغيير أنشئ نسخة جديدة وانشرها.
+
+| الطريقة | المسار | الصلاحية | الاستجابة |
+| --- | --- | --- | --- |
+| GET | `/admin/legal-pages` | `content.view` | `{ "items": [LegalPage, …], "current": { "terms": uuid\|null, "privacy": uuid\|null } }` |
+| POST | `/admin/legal-pages` | `content.manage` | **201** `{ "document": LegalPage }` بحالة `draft` |
+| GET | `/admin/legal-pages/{page}` | `content.view` | `{ "document": LegalPage }` |
+| PATCH | `/admin/legal-pages/{page}` | `content.manage` | `{ "document": LegalPage }` للمسودة فقط |
+| POST | `/admin/legal-pages/{page}/publish` | `content.manage` | `{ "document": LegalPage }` بحالة `published` |
+| DELETE | `/admin/legal-pages/{page}` | `content.manage` | `{ "deleted": true }` للمسودة فقط |
+
+`GET` القائمة يقبل `type`: `terms` أو `privacy`. العناصر مرتبة بالنوع ثم الأحدث إنشاءً. `current` هو معرّف النسخة المنشورة الحالية لكل نوع، أو `null` إن لم تُنشر نسخة بعد.
+
+كائن `LegalPage` في اللوحة:
+
+```json
+{
+  "id": "uuid",
+  "type": "terms",
+  "version": "2026-12-01",
+  "title_ar": "شروط الاستخدام",
+  "title_en": "Terms of use",
+  "body_ar": "1. عن Inside\n…",
+  "body_en": null,
+  "format": "text",
+  "updated_at": "2026-12-29T11:16:54.000000Z",
+  "url": "https://inside.example/terms",
+  "status": "published",
+  "published_at": "2026-12-29T11:16:54.000000Z",
+  "created_at": "2026-12-29T11:10:00.000000Z",
+  "edited_at": "2026-12-29T11:16:54.000000Z"
+}
+```
+
+- `format` دائماً `text`. الموقع يعرض النص كما كُتب ويهرب أي وسم، فلا يُنفَّذ HTML.
+- `updated_at` للعامة هو وقت النشر. في اللوحة `published_at` هو وقت النشر و`edited_at` آخر تعديل.
+- `url` صفحة الموقع لنفس النوع.
+
+| الحقل | القواعد عند الإنشاء | عند تعديل المسودة |
+| --- | --- | --- |
+| `type` | مطلوب: `terms` أو `privacy` | ممنوع |
+| `version` | مطلوب، ≤40، أحرف وأرقام و`.` و`_` و`-`، فريد داخل النوع | اختياري، نفس القواعد |
+| `title_ar` | مطلوب، 2–200 | اختياري |
+| `title_en` | اختياري، ≤200 | اختياري |
+| `body_ar` | مطلوب، 20–100000 | اختياري |
+| `body_en` | اختياري، ≤100000 | اختياري |
+
+| خطأ | السبب |
+| --- | --- |
+| 403 | صلاحية غير كافية |
+| 404 | النسخة غير موجودة |
+| 409 `LEGAL_PAGE_PUBLISHED` | تعديل أو حذف أو إعادة نشر نسخة منشورة |
+| 422 | نوع غير صالح، أو رقم نسخة مكرر، أو نص أقصر من الحد |
+
+أحداث التدقيق: `content.legal_page_created`, `content.legal_page_updated`, `content.legal_page_published`, `content.legal_page_deleted`.
 
 ---
 
@@ -4966,12 +5222,12 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | الأدوار | `role.created`, `role.updated`, `role.deleted`, `role.permissions_changed` |
 | العملاء | `customer.account_created`, `customer.login_success`, `customer.profile_updated`, `customer.phone_changed`, `customer.deletion_requested`, `customer.session_revoked`, `customer.suspended`, `customer.reactivated`, `customer.phone_revealed` |
 | OTP | `otp.rate_limit_exceeded`, `otp.verification_locked`, `otp.delivery_unavailable` |
-| المكاتب | `organization.registered`, `organization.profile_updated`, `organization.verification_submitted`, `organization.verification_decided`, `organization.document_accessed`, `organization.suspended`, `organization.reactivated`, `organization.closed_by_account_deletion` (بلا فاعل: حذف حساب المالك يوقف المكتب) |
+| المكاتب | `organization.registered`, `organization.profile_updated`, `organization.verification_submitted`, `organization.verification_decided`, `organization.document_accessed`, `organization.suspended`, `organization.reactivated`, `organization.closed_by_account_deletion` (بلا فاعل: حذف حساب المالك يوقف المكتب), `organization.profile_change_decided`, `organization.document_requirement_created`, `organization.document_requirement_updated` |
 | الكتالوج | `catalog.created`, `catalog.updated`, `catalog.attribute_mapping_changed` |
 | الباقات والاشتراكات | `subscription_package.created`, `subscription_package.updated`, `subscription_package_version.drafted`, `subscription_package_version.updated`, `subscription_package_version.published`, `subscription.trial_claimed`, `subscription.activated_manually`, `subscription.downgrade_scheduled`، `subscription.downgrade_cancelled` (D2) |
 | الخصومات والترويج | `special_discount.created`, `special_discount.revoked`, `promotion.activated_manually`, `promotion.activated_by_payment`, `promotion.cancelled` |
 | شروط الوساطة | `brokerage_terms.drafted`, `brokerage_terms.updated`, `brokerage_terms.published`, `brokerage_terms.draft_deleted`, `brokerage_terms.accepted` |
-| الإعدادات | `settings.authentication.updated`, `exchange_rate.created` |
+| الإعدادات | `settings.authentication.updated`, `settings.support_contact_updated`, `exchange_rate.created` |
 | التدقيق | `audit.exported` |
 | مراجعة الإعلانات | `listing.review_decided`, `listing.reports_resolved`, `listing.duplicate_decided`, `rejection_reason.created`, `rejection_reason.updated` |
 | العقارات | `listing.original_image_accessed`, `listing.hidden_by_staff`, `listing.unhidden_by_staff`, `listing.transferred_to_office`, `listing.settings_updated`, `listing.contact_task_resolved` |
@@ -4980,6 +5236,7 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | الخدمات | `service_request.claimed`, `service_request.assigned`, `service_request.status_changed`, `service_request.rescheduled`, `service_request.note_added`, `service_request.requester_phone_revealed`, `service_type.created`, `service_type.updated`, `service_type.deleted` |
 | البانرات | `banner.created`, `banner.updated`, `banner.image_replaced`, `banner.deleted` |
 | شاشات الافتتاح | `app_screen.updated`, `app_screen.image_replaced` |
+| الأسئلة والشروط | `content.faq_created`, `content.faq_updated`, `content.faq_deleted`, `content.legal_page_created`, `content.legal_page_updated`, `content.legal_page_published`, `content.legal_page_deleted` |
 | الحملات والمؤشرات | `campaign.created`, `campaign.updated`, `campaign.scheduled`, `campaign.cancelled`, `analytics.exported` |
 | القدرات (D3) | `organization.capability_decided`, `organization.capability_document_accessed`, `organization.document_requirement_created`, `organization.document_requirement_updated` |
 | السوشال (D2) | `social_publication.requested`, `social_publication.scheduled`, `social_publication.published` |
@@ -5239,8 +5496,25 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 224 | GET | `/payments/{id}/proof` | `payments.view` · D2 |
 | 225 | POST | `/payments/{id}/approve` | `payments.reconcile` · D2 |
 | 226 | POST | `/payments/{id}/reject` | `payments.reconcile` · D2 |
+| 227 | GET | `/organizations/office-document-requirements` | `organizations.review` أو `organizations.manage` |
+| 228 | POST | `/organizations/office-document-requirements` | `organizations.manage` |
+| 229 | PATCH | `/organizations/office-document-requirements/{id}` | `organizations.manage` |
+| 230 | GET | `/organizations/profile-changes` | `organizations.review` |
+| 231 | POST | `/organizations/{id}/profile-changes/{change}/decision` | `organizations.review` |
+| 232 | GET | `/settings/support-contact` | `settings.view` |
+| 233 | PATCH | `/settings/support-contact` | `settings.manage` |
+| 234 | GET | `/faqs` | `content.view` |
+| 235 | POST | `/faqs` | `content.manage` |
+| 236 | PATCH | `/faqs/{id}` | `content.manage` |
+| 237 | DELETE | `/faqs/{id}` | `content.manage` |
+| 238 | GET | `/legal-pages` | `content.view` |
+| 239 | POST | `/legal-pages` | `content.manage` |
+| 240 | GET | `/legal-pages/{id}` | `content.view` |
+| 241 | PATCH | `/legal-pages/{id}` | `content.manage` |
+| 242 | POST | `/legal-pages/{id}/publish` | `content.manage` |
+| 243 | DELETE | `/legal-pages/{id}` | `content.manage` |
 
-> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة.
+> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة. المسارات 227–243 تعمل مع أقسام D1 ولا تحتاج بوابة مرحلة.
 
 ---
 

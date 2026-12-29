@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "cf77f60b-78b9-582a-a1c5-38a7f30bf985",
     "name": "INSIDE | Dashboard API",
-    "description": "# INSIDE — واجهات لوحة التحكم (Dashboard API)\n\nمجموعة طلبات تغطي **كل** مسارات `/api/v1/admin/*` كما هي في الكود الحالي، مرتبة بأقسام `docs/DASHBOARD_API.md` نفسها (المجلد 11 = §11 وهكذا). المرجع الكامل للحقول والأخطاء والأمثلة هو `docs/DASHBOARD_API.md`؛ وصف كل طلب هنا يشير إلى رقم القسم.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Dashboard.postman_collection.json` و`docs/INSIDE.Dashboard.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Dashboard Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع `staff_login` (اسم المستخدم أو الإيميل) و`staff_password` لحساب موظف موجود. لأول مدير استخدم `php artisan inside:staff:create-admin` أو seeder حسابات الفريق.\n\n## المصادقة\n- على مستوى المجموعة: `Bearer {{staff_token}}`. لا كوكيز ولا CSRF.\n- **الدخول (مجلد 06):** «تسجيل الدخول» يحفظ `staff_challenge_token` (صالح 5 دقائق). إن كانت `staff_enrollment_required` = `true`: «بدء تسجيل MFA» ← أضف السر لتطبيق المصادقة ← اكتب الرمز في `staff_totp_code` ← «تأكيد تسجيل MFA». وإلا: اكتب الرمز ← «التحقق من MFA». كلاهما يحفظ `staff_token`.\n- التوكن ينتهي بعد 12 ساعة، أو بعد 30 دقيقة خمول (`401 TOKEN_EXPIRED`)؛ سجّل الدخول من جديد.\n\n## البيئة والمتغيرات\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID` (UUID جديد لكل طلب)، وتتحقق المجموعة أن الاستجابة تعيده نفسه وتتبع الغلاف `{success, data, meta}` أو `{success:false, error:{code, message, details, request_id}}`.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة): شغّل طلب القائمة قبل طلبات التفاصيل والإجراءات في كل مجلد.\n- الطلب الذي ينقصه متغير مطلوب **يُتخطّى** مع رسالة في Console تذكر المتغيرات الناقصة.\n- الإجراءات المؤثرة (إيقاف، حذف، إنهاء جلسات، تغيير كلمة المرور، تسجيل الخروج…) لا تُرسل إلا إذا كان متغير التأكيد المذكور في وصفها = `yes` (مثل `confirm_destructive`، `confirm_logout`).\n\n## الصلاحيات\n- كل طلب يذكر صلاحيته في الوصف. حساب بدور `admin` يملك كل الصلاحيات. بدونها: `403`.\n- المسارات خارج نطاق الموظف (طلب أو استفسار غير مسند لمن يملك `*.view` فقط) تعيد `404`.\n\n## البوابات المغلقة (D2 / D3)\nالمجلدات 28 (قدرات المطوّر وشركة الاستثمار) و29 (السوشال ميديا) و30 (الاستثمار) و31 (الدفعات) وطلب «إلغاء تخفيض مجدول» في مجلد 14 خلف بوابات مغلقة افتراضياً وتعيد `404` حتى تُفتح على الخادم: `INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_INVESTMENTS` و`INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_PAYMENTS`.\n\n## الملفات\n- رفع الملفات `multipart/form-data`: اختر الملف من Body ← form-data. القيم المنطقية في multipart تُرسل `1`/`0`.\n- مسارات الملفات (صور البانرات، الصور الأصلية، مستندات التوثيق، شعار المكتب، ملفات الاستثمار) تعيد **بايتات** لا JSON وتحتاج التوكن؛ في الواجهة حمّلها كـ blob.\n\n## الترقيم\nكل قائمة مرقّمة تقبل `page` و`per_page` (1–100). أشكال جسم القائمة أربعة (§4 في المرجع): A `items + pagination`، B `data[] + meta.pagination`، C Resource Collection داخل `items`، D Paginator خام داخل `items`.\n\nآخر تحديث: 2026-12-28 · 220 مساراً.\n",
+    "description": "# INSIDE — واجهات لوحة التحكم (Dashboard API)\n\nمجموعة طلبات تغطي **كل** مسارات `/api/v1/admin/*` كما هي في الكود الحالي، مرتبة بأقسام `docs/DASHBOARD_API.md` نفسها (المجلد 11 = §11 وهكذا). المرجع الكامل للحقول والأخطاء والأمثلة هو `docs/DASHBOARD_API.md`؛ وصف كل طلب هنا يشير إلى رقم القسم.\n\n## الاستيراد\n1. Postman ← Import ← اختر `docs/INSIDE.Dashboard.postman_collection.json` و`docs/INSIDE.Dashboard.local.postman_environment.json`.\n2. اختر البيئة **INSIDE - Dashboard Local**، وعدّل `base_url` إن لزم (الافتراضي `http://127.0.0.1:8000`).\n3. ضع `staff_login` (اسم المستخدم أو الإيميل) و`staff_password` لحساب موظف موجود. لأول مدير استخدم `php artisan inside:staff:create-admin` أو seeder حسابات الفريق.\n\n## المصادقة\n- على مستوى المجموعة: `Bearer {{staff_token}}`. لا كوكيز ولا CSRF.\n- **الدخول (مجلد 06):** «تسجيل الدخول» يحفظ `staff_challenge_token` (صالح 5 دقائق). إن كانت `staff_enrollment_required` = `true`: «بدء تسجيل MFA» ← أضف السر لتطبيق المصادقة ← اكتب الرمز في `staff_totp_code` ← «تأكيد تسجيل MFA». وإلا: اكتب الرمز ← «التحقق من MFA». كلاهما يحفظ `staff_token`.\n- التوكن ينتهي بعد 12 ساعة، أو بعد 30 دقيقة خمول (`401 TOKEN_EXPIRED`)؛ سجّل الدخول من جديد.\n\n## البيئة والمتغيرات\n- كل طلب يرسل `Accept: application/json` و`X-Request-ID` (UUID جديد لكل طلب)، وتتحقق المجموعة أن الاستجابة تعيده نفسه وتتبع الغلاف `{success, data, meta}` أو `{success:false, error:{code, message, details, request_id}}`.\n- المعرّفات تُلتقط من الاستجابات وتُحفظ في البيئة المختارة (أو في متغيرات المجموعة دون بيئة): شغّل طلب القائمة قبل طلبات التفاصيل والإجراءات في كل مجلد.\n- الطلب الذي ينقصه متغير مطلوب **يُتخطّى** مع رسالة في Console تذكر المتغيرات الناقصة.\n- الإجراءات المؤثرة (إيقاف، حذف، إنهاء جلسات، تغيير كلمة المرور، تسجيل الخروج…) لا تُرسل إلا إذا كان متغير التأكيد المذكور في وصفها = `yes` (مثل `confirm_destructive`، `confirm_logout`).\n\n## الصلاحيات\n- كل طلب يذكر صلاحيته في الوصف. حساب بدور `admin` يملك كل الصلاحيات. بدونها: `403`.\n- المسارات خارج نطاق الموظف (طلب أو استفسار غير مسند لمن يملك `*.view` فقط) تعيد `404`.\n\n## البوابات المغلقة (D2 / D3)\nالمجلدات 28 (قدرات المطوّر وشركة الاستثمار) و29 (السوشال ميديا) و30 (الاستثمار) و31 (الدفعات) وطلب «إلغاء تخفيض مجدول» في مجلد 14 خلف بوابات مغلقة افتراضياً وتعيد `404` حتى تُفتح على الخادم: `INSIDE_FEATURE_SOCIAL_PUBLICATION` و`INSIDE_FEATURE_INVESTMENTS` و`INSIDE_FEATURE_SUBSCRIPTION_CHANGES` و`INSIDE_FEATURE_PAYMENTS`.\n\n## الملفات\n- رفع الملفات `multipart/form-data`: اختر الملف من Body ← form-data. القيم المنطقية في multipart تُرسل `1`/`0`.\n- مسارات الملفات (صور البانرات، الصور الأصلية، مستندات التوثيق، شعار المكتب، ملفات الاستثمار) تعيد **بايتات** لا JSON وتحتاج التوكن؛ في الواجهة حمّلها كـ blob.\n\n## الترقيم\nكل قائمة مرقّمة تقبل `page` و`per_page` (1–100). أشكال جسم القائمة أربعة (§4 في المرجع): A `items + pagination`، B `data[] + meta.pagination`، C Resource Collection داخل `items`، D Paginator خام داخل `items`.\n\nآخر تحديث: 2026-12-29 · 243 مساراً.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -366,6 +366,22 @@
     {
       "key": "confirm_payment_review",
       "value": "no"
+    },
+    {
+      "key": "faq_id",
+      "value": ""
+    },
+    {
+      "key": "legal_page_id",
+      "value": ""
+    },
+    {
+      "key": "profile_change_id",
+      "value": ""
+    },
+    {
+      "key": "office_requirement_id",
+      "value": ""
     }
   ],
   "item": [
@@ -20828,6 +20844,1205 @@
           ]
         }
       ]
+    },
+    {
+        "name": "32 المسارات المكتملة 2026-12-29",
+        "description": "المسارات السبعة عشر الموثّقة في DASHBOARD_API.md بتاريخ 2026-12-29: متطلبات مستندات المكتب (§11.9)، مراجعة تعديل الاسم ورقم السجل (§11.10)، قنوات الدعم (§18.5)، الأسئلة الشائعة (§25.9)، والشروط والخصوصية (§25.10).\n\nشغّل طلبات القائمة أولاً لحفظ المعرّفات. حذف السؤال ومسودة الشروط يعملان مع confirm_destructive = yes. قرار تعديل صفحة المكتب يعمل مع confirm_verification_changes = yes.\n\nقنوات الدعم تحتاج جدول support_contact_settings بعد ترحيل الهجرة.",
+        "item": [
+            {
+                "name": "متطلبات مستندات المكتب — قائمة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"office_requirement_id\", pick(() => data.items[0].id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/office-document-requirements",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "organizations",
+                            "office-document-requirements"
+                        ]
+                    },
+                    "description": "§11.9. الصلاحية: organizations.review أو organizations.manage."
+                }
+            },
+            {
+                "name": "متطلبات مستندات المكتب — إضافة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [201];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"office_requirement_id\", pick(() => data.requirement.id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "POST",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/office-document-requirements",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "organizations",
+                            "office-document-requirements"
+                        ]
+                    },
+                    "description": "§11.9. الصلاحية: organizations.manage. الرمز فريد لنوع المكتب.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"code\": \"office_extra_doc\",\n    \"name_ar\": \"مستند إضافي\",\n    \"name_en\": \"Extra document\",\n    \"is_required\": false\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "متطلبات مستندات المكتب — تعديل",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "PATCH",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/office-document-requirements/{{office_requirement_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "organizations",
+                            "office-document-requirements",
+                            "{{office_requirement_id}}"
+                        ]
+                    },
+                    "description": "§11.9. الصلاحية: organizations.manage. الرمز والنوع لا يتغيران.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"name_ar\": \"مستند إضافي محدّث\",\n    \"is_active\": true\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "تعديلات صفحة المكتب المعلّقة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"profile_change_id\", pick(() => data.items[0].id));",
+                                "    save(\"organization_id\", pick(() => data.items[0].organization.id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/profile-changes",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "organizations",
+                            "profile-changes"
+                        ]
+                    },
+                    "description": "§11.10. الصلاحية: organizations.review. الافتراضي status=pending."
+                }
+            },
+            {
+                "name": "قرار تعديل صفحة المكتب",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}",
+                                "if (String(pm.variables.get(\"confirm_verification_changes\") || '') !== 'yes') {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن confirm_verification_changes = yes');",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "POST",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/organizations/{{organization_id}}/profile-changes/{{profile_change_id}}/decision",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "organizations",
+                            "{{organization_id}}",
+                            "profile-changes",
+                            "{{profile_change_id}}",
+                            "decision"
+                        ]
+                    },
+                    "description": "§11.10. الصلاحية: organizations.review. الرفض يتطلب reason. لا يعمل إلا إذا كانت confirm_verification_changes = yes.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"decision\": \"approved\"\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "قنوات الدعم — عرض",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/settings/support-contact",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "settings",
+                            "support-contact"
+                        ]
+                    },
+                    "description": "§18.5. الصلاحية: settings.view. stored ما حفظته اللوحة، وeffective ما يصل للتطبيق."
+                }
+            },
+            {
+                "name": "قنوات الدعم — تعديل",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "PATCH",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/settings/support-contact",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "settings",
+                            "support-contact"
+                        ]
+                    },
+                    "description": "§18.5. الصلاحية: settings.manage. أرسل null لمسح حقل والعودة إلى إعداد النشر.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"hours_ar\": \"الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا\"\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "الأسئلة الشائعة — قائمة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"faq_id\", pick(() => data.items[0].id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/faqs",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "faqs"
+                        ]
+                    },
+                    "description": "§25.9. الصلاحية: content.view."
+                }
+            },
+            {
+                "name": "الأسئلة الشائعة — إنشاء",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [201];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"faq_id\", pick(() => data.faq.id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "POST",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/faqs",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "faqs"
+                        ]
+                    },
+                    "description": "§25.9. الصلاحية: content.manage.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"question_ar\": \"كيف أعدّل عقاري بعد النشر؟\",\n    \"answer_ar\": \"من حسابك افتح العقار واختر التعديل ثم أعد إرساله للمراجعة.\",\n    \"display_order\": 90\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "الأسئلة الشائعة — تعديل",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "PATCH",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/faqs/{{faq_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "faqs",
+                            "{{faq_id}}"
+                        ]
+                    },
+                    "description": "§25.9. الصلاحية: content.manage. is_active=false يخفي السؤال عن التطبيق.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"is_active\": true\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "الأسئلة الشائعة — حذف",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}",
+                                "if (String(pm.variables.get(\"confirm_destructive\") || '') !== 'yes') {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن confirm_destructive = yes');",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "DELETE",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/faqs/{{faq_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "faqs",
+                            "{{faq_id}}"
+                        ]
+                    },
+                    "description": "§25.9. الصلاحية: content.manage. حذف نهائي. لا يعمل إلا إذا كانت confirm_destructive = yes."
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — قائمة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"legal_page_id\", pick(() => data.items[0].id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.view. current يحمل النسخة المنشورة لكل نوع."
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — مسودة جديدة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [201];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "    const scope = pm.environment.name ? pm.environment : pm.collectionVariables;",
+                                "    const save = (key, value) => { if (value !== undefined && value !== null && value !== '') { scope.set(key, String(value)); } };",
+                                "    save(\"legal_page_id\", pick(() => data.document.id));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "POST",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.manage. تُنشأ كمسودة.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"type\": \"terms\",\n    \"version\": \"draft-postman-1\",\n    \"title_ar\": \"شروط الاستخدام\",\n    \"body_ar\": \"هذه مسودة اختبار لنص الشروط من مجموعة Postman للوحة التحكم.\"\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — عرض",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "GET",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages/{{legal_page_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages",
+                            "{{legal_page_id}}"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.view."
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — تعديل المسودة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "PATCH",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        },
+                        {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages/{{legal_page_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages",
+                            "{{legal_page_id}}"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.manage. النسخة المنشورة تعيد 409 LEGAL_PAGE_PUBLISHED.",
+                    "body": {
+                        "mode": "raw",
+                        "raw": "{\n    \"title_en\": \"Terms of use\"\n}",
+                        "options": {
+                            "raw": {
+                                "language": "json"
+                            }
+                        }
+                    }
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — نشر",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "POST",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages/{{legal_page_id}}/publish",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages",
+                            "{{legal_page_id}}",
+                            "publish"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.manage. بعد النشر تتجمد النسخة."
+                }
+            },
+            {
+                "name": "الشروط والخصوصية — حذف المسودة",
+                "event": [
+                    {
+                        "listen": "prerequest",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const missing = [\"staff_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                                "if (missing.length) {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                                "    pm.execution.skipRequest();",
+                                "}",
+                                "if (String(pm.variables.get(\"confirm_destructive\") || '') !== 'yes') {",
+                                "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن confirm_destructive = yes');",
+                                "    pm.execution.skipRequest();",
+                                "}"
+                            ]
+                        }
+                    },
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "const expected = [200];",
+                                "pm.test(\"الحالة المتوقعة: \".$expected[0], () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                                "if (expected.includes(pm.response.code) && (pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                                "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                                "    const payload = pick(() => pm.response.json()) || {};",
+                                "    const data = payload.data || {};",
+                                "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                                "}"
+                            ]
+                        }
+                    }
+                ],
+                "request": {
+                    "method": "DELETE",
+                    "header": [
+                        {
+                            "key": "Accept",
+                            "value": "application/json"
+                        },
+                        {
+                            "key": "X-Request-ID",
+                            "value": "{{correlation_id}}",
+                            "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                        }
+                    ],
+                    "url": {
+                        "raw": "{{base_url}}/api/{{api_version}}/admin/legal-pages/{{legal_page_id}}",
+                        "host": [
+                            "{{base_url}}"
+                        ],
+                        "path": [
+                            "api",
+                            "{{api_version}}",
+                            "admin",
+                            "legal-pages",
+                            "{{legal_page_id}}"
+                        ]
+                    },
+                    "description": "§25.10. الصلاحية: content.manage. المسودة فقط. لا يعمل إلا إذا كانت confirm_destructive = yes."
+                }
+            }
+        ]
     }
   ]
 }
