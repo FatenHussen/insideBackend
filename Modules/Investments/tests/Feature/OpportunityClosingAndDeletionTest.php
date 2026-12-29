@@ -9,8 +9,9 @@ use Tests\TestCase;
 /**
  * Screens «إغلاق الفرصة» (1:18667), «فرصة استثمار/مغلقة» (1:4788) and the
  * rejected opportunity and project screens (1:19159, 1:17691): a company
- * closes a published opportunity early, a closed one stays public and reads
- * as closed, and a publisher deletes an item that was never public.
+ * closes a published opportunity early, it leaves the public list but its page
+ * still opens and reads as closed, and a publisher deletes an item that was
+ * never public.
  */
 class OpportunityClosingAndDeletionTest extends TestCase
 {
@@ -50,8 +51,7 @@ class OpportunityClosingAndDeletionTest extends TestCase
         $this->signOut();
         $this->getJson('/api/v1/public/investments/opportunities/'.$id)->assertOk()->assertJsonPath('data.opportunity.is_open', false)
             ->assertJsonMissingPath('data.opportunity.close_reason');
-        $this->assertSame([$id], $this->getJson('/api/v1/public/investments/opportunities')->assertOk()->json('data.items.*.id'));
-        $this->getJson('/api/v1/public/investments/opportunities?open_only=1')->assertOk()->assertJsonPath('data.pagination.total', 0);
+        $this->getJson('/api/v1/public/investments/opportunities')->assertOk()->assertJsonPath('data.pagination.total', 0);
 
         $this->actingAsCustomer(User::factory()->create());
         $this->postJson('/api/v1/mobile/investments/opportunities/'.$id.'/interest', [

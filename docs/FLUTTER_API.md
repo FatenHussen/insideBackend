@@ -1,6 +1,6 @@
 # INSIDE — مرجع واجهات تطبيق Flutter (Mobile API)
 
-> **الإصدار:** `v1` · **البادئات:** `/api/v1/mobile` (مستخدم مسجّل) و `/api/v1/public` (بدون تسجيل) · **آخر تحديث:** 2026-12-28 · **عدد المسارات:** 159
+> **الإصدار:** `v1` · **البادئات:** `/api/v1/mobile` (مستخدم مسجّل) و `/api/v1/public` (بدون تسجيل) · **آخر تحديث:** 2026-12-29 · **عدد المسارات:** 172
 > **الجمهور:** مطوّرو تطبيق Flutter (الباحث، المالك، المكتب العقاري، المطوّر العقاري، شركة الاستثمار) ومن يختبر الـ API يدوياً عبر Postman.
 > **المرجع البصري:** شاشات التصميم المعتمد (الوضع الفاتح) في `docs/inside app/`. كل قسم يذكر الشاشات التي يغطيها.
 > **المصدر:** هذا المرجع مكتوب من الكود الفعلي (المسارات، الـ controllers، قواعد التحقق، الـ resources، أكواد الأخطاء). ما لم يُذكر هنا غير موجود في الخادم.
@@ -74,7 +74,7 @@
 | الإرسال | `Authorization: Bearer <token>` |
 | مدة الصلاحية | **90 يوماً** افتراضياً من **آخر استخدام** (تُضبط بـ `CUSTOMER_TOKEN_TTL_DAYS`). كل طلب موثّق إلى `mobile/*` يعيد العدّ إلى 90 يوماً، مرة واحدة في اليوم على الأكثر. طلبات `public/*` لا تمدّدها. الجهاز الذي لا يُستخدم نحو 90 يوماً يخرج تلقائياً: يعيد أي طلب محمي `401 UNAUTHENTICATED` فيعود المستخدم لتسجيل الدخول. `expires_at` في استجابة التحقق هو الموعد عند الإصدار فقط، والموعد الجديد لا يُعاد في أي استجابة ولا هيدر. يُلغى التوكن قبل ذلك عند: تسجيل الخروج، إلغاء الجهاز، تسجيل دخول جديد من **نفس** `device_id`، إيقاف الحساب، تأكيد حذف الحساب |
 | التخزين | `flutter_secure_storage` فقط. لا تضعه في `SharedPreferences` ولا في السجلات |
-| الحساب الموقوف | الإيقاف من الإدارة يلغي كل توكنات المستخدم فوراً، فيعيد أول طلب محمي `401 UNAUTHENTICATED`، وتُخفى عقاراته كمالك فوراً (السبب `account`، §16.0) وتعود عند إعادة التفعيل. بعدها طلب رمز التسجيل أو الدخول يعيد `403 ACCOUNT_SUSPENDED` **قبل** إرسال SMS، مع `details.suspended_at` و`details.reason` (النص الذي كتبه الموظف للمستخدم؛ ملاحظة الإيقاف الداخلية لا تصل للتطبيق). حساب قيد الحذف يعيد `403 ACCOUNT_DELETION_PENDING`. اعرض شاشة «حسابك موقوف» عند `ACCOUNT_SUSPENDED` فقط. عند `ACCOUNT_DELETION_PENDING` اعرض رسالة «حسابك قيد الحذف» بدون صفّي التاريخ والسبب. إيقاف **المكتب** مختلف: المستخدم يبقى داخلاً، و`GET mobile/organizations/me` يعيد `account_status = suspended` مع `suspended_at` و`suspension_reason` (§14.0) |
+| الحساب الموقوف | الإيقاف من الإدارة يلغي كل توكنات المستخدم فوراً، فيعيد أول طلب محمي `401 UNAUTHENTICATED`، وتُخفى عقاراته كمالك فوراً (السبب `account`، §16.0) وتعود عند إعادة التفعيل. بعدها طلب رمز التسجيل أو الدخول يعيد `403 ACCOUNT_SUSPENDED` **قبل** إرسال SMS، مع `details.suspended_at` و`details.reason` (النص الذي كتبه الموظف للمستخدم؛ ملاحظة الإيقاف الداخلية لا تصل للتطبيق). حساب قيد الحذف يعيد `403 ACCOUNT_DELETION_PENDING`. اعرض شاشة «حسابك موقوف» عند `ACCOUNT_SUSPENDED` فقط. عند `ACCOUNT_DELETION_PENDING` اعرض رسالة «حسابك قيد الحذف» بدون صفّي التاريخ والسبب. إيقاف **المكتب** مختلف: المستخدم يبقى داخلاً، و`GET mobile/organizations/me` يعيد `account_status = suspended` مع `suspended_at` و`suspension.reason` (§14.0) |
 
 **التوكن على المسارات العامة:** مسارات `public/*` لا تتطلب توكن، لكن أرسله إن وُجد، لأن بعضها يضيف معلومات خاصة بالمستخدم عند وجوده، مثل `is_favorited` على بطاقات العقارات و`viewer_interest` في تفاصيل فرصة الاستثمار. بدون توكن يغيب الحقل (ولا يكون `false`).
 
@@ -454,12 +454,15 @@ Welcome (02)
   "support": {
     "phone": "+963944000000",
     "whatsapp": "+963955000000",
-    "whatsapp_url": "https://wa.me/963955000000"
+    "whatsapp_url": "https://wa.me/963955000000",
+    "email": "support@inside.sy",
+    "hours_ar": "الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا",
+    "hours_en": "Saturday to Thursday, 9 AM to 6 PM"
   }
 }
 ```
 
-`support`: أرقام دعم INSIDE نفسها التي يعيدها `GET /public/support` (§6.3.1)، من `INSIDE_CONTACT_PHONE` و`INSIDE_CONTACT_WHATSAPP` (هنا بعد حذف المسافات في طرفي القيمة). `whatsapp_url` رابط `https://wa.me/<أرقام whatsapp>` جاهز. كل قيمة قد تكون `null` إن لم تُضبط، فأخفِ الزر المقابل. وصولها مع شاشة Splash يعني أنها محفوظة في التطبيق قبل الدخول.
+`support`: الكائن نفسه الذي يعيده `GET /public/support` (§6.3.1) بالحقول نفسها: `phone` و`whatsapp` و`whatsapp_url` و`email` و`hours_ar` و`hours_en`، بعد حذف المسافات في طرفي كل قيمة. كل قيمة قد تكون `null` إن لم تُضبط، فأخفِ العنصر المقابل. وصولها مع شاشة Splash يعني أنها محفوظة في التطبيق قبل الدخول.
 
 `GET /api/v1/public/app-screens/{screen}/image` · **المصادقة:** بدون · `screen` هو `splash` أو `welcome`. يعيد بايتات الصورة، و`404` إن لم تُرفع صورة.
 
@@ -522,29 +525,140 @@ Welcome (02)
 - اجلبها عند فتح شاشة 03 (أو قبلها) واحفظ `privacy_policy_version` و`terms_version` في الذاكرة حتى نهاية التحقق.
 - سطر "بدخولك، توافق على الشروط وسياسة الخصوصية" في شاشة 03: اجعل "الشروط" و"سياسة الخصوصية" روابط تفتح `terms_url` و`privacy_policy_url` في متصفح داخلي.
 - إن أعاد 503 فلن يستطيع أي رقم جديد إكمال التسجيل (تحقق التسجيل سيعيد 503 أيضاً). الرقم المسجّل يدخل دون الوثيقتين، لذلك لا تعطّل زر "أرسل رمز التحقق"؛ اعرض الخطأ فقط إن عاد 503 من تحقق التسجيل.
-- **في الإعدادات وحسابي:** تبويب أو بند «سياسة الخصوصية» يفتح `privacy_policy_url`، و«شروط الاستخدام» أو «الشروط والأحكام» يفتح `terms_url`، داخل WebView تحت شريط عنوان التطبيق مع زر رجوع. الخادم يعيد الرابط والنسخة فقط ولا يعيد نص الوثيقتين، فلا تنسخ نص التصميم داخل التطبيق؛ النص الرسمي هو الصفحة على الرابط. تبويب «شروط الوساطة» في الشاشة نفسها نصّه من §15.
-- سطر «آخر تحديث» في تبويبي الخصوصية وشروط الاستخدام: هذا المسار لا يعيد تاريخاً، فأخفِ السطر (الصفحة المستضافة تعرض تاريخها).
+- **في الإعدادات وحسابي:** تبويبا «سياسة الخصوصية» و«شروط الاستخدام» (الشاشة 1:7444) يعرضان النص داخل التطبيق من `GET /public/legal-documents/{type}` (§6.3.3) مع سطر «آخر تحديث». هذا المسار لا يعيد النص. إن أعاد §6.3.3 `404` (لم تُنشر نسخة بعد) افتح `privacy_policy_url` أو `terms_url` في WebView بدلاً منه. لا تنسخ نص التصميم داخل التطبيق. تبويب «شروط الوساطة» في الشاشة نفسها نصّه من §15.
+- سطر «آخر تحديث»: هذا المسار لا يعيد تاريخاً؛ خذه من `document.updated_at` في §6.3.3.
 - في الإعدادات: عند 503 أو انقطاع الشبكة أو فشل تحميل الصفحة اعرض «تعذّر فتح الصفحة» مع زر إعادة المحاولة. يمكن استخدام آخر روابط محفوظة محلياً.
 - لتنبيه المستخدم بتحديث وثيقة: احفظ آخر `privacy_policy_version` و`terms_version` عرضتهما وقارنهما عند الجلب التالي. الخادم يسجّل الموافقة عند التسجيل فقط ولا يطلب موافقة جديدة من الحسابات الحالية.
 
-### 6.3.1 رقم الدعم وواتساب
+### 6.3.1 قنوات الدعم (هاتف، واتساب، بريد، أوقات العمل)
 
-`GET /api/v1/public/support` · **المصادقة:** بدون · **الشاشة:** أزرار «المساعدة» و«تواصل مع الدعم»، بما فيها شاشة الحساب الموقوف، والإعدادات ← «المساعدة والدعم» (مربعا «اتصال» و«واتساب» وزر «اكتب للفريق»)، وزر «تواصل مع الدعم برقم المرجع» في شاشة الدفع «بانتظار التأكيد»
+`GET /api/v1/public/support` · **المصادقة:** بدون · **الشاشة:** أزرار «المساعدة» و«تواصل مع الدعم»، بما فيها شاشة الحساب الموقوف، والإعدادات ← «المساعدة والدعم» (مربعات «اتصال» و«واتساب» و«بريد» وزر «اكتب للفريق» وسطر أوقات العمل)، وزر «تواصل مع الدعم برقم المرجع» في شاشة الدفع «بانتظار التأكيد»
 
-يعيد رقم هاتف INSIDE ورقم واتساب لأزرار الدعم. القيم من `INSIDE_CONTACT_PHONE` و`INSIDE_CONTACT_WHATSAPP`. إن لم تُضبط قيمة تعود `null`، فأخفِ الزر المقابل. المسار عام لأن المستخدم الموقوف لا يملك توكناً.
+يعيد قنوات دعم INSIDE لأزرار الدعم وشاشة «المساعدة والدعم». القيم من إعدادات الخادم، وما لم يُضبط منها يعود `null`، فأخفِ العنصر المقابل. المسار عام لأن المستخدم الموقوف لا يملك توكناً.
+
+| الحقل | النوع | المصدر والملاحظات |
+| --- | --- | --- |
+| `phone` | string\|null | `INSIDE_CONTACT_PHONE` |
+| `whatsapp` | string\|null | `INSIDE_CONTACT_WHATSAPP` |
+| `whatsapp_url` | string\|null | `https://wa.me/<أرقام whatsapp فقط>` جاهز، `null` إن لم يُضبط واتساب |
+| `email` | string\|null | `INSIDE_CONTACT_EMAIL`، لمربع «بريد» |
+| `hours_ar` | string\|null | `INSIDE_SUPPORT_HOURS_AR`، سطر أوقات عمل الفريق تحت مربعات التواصل |
+| `hours_en` | string\|null | `INSIDE_SUPPORT_HOURS_EN` |
 
 **الاستجابة `200`:**
 ```json
-{ "phone": "+963944000000", "whatsapp": "+963955000000" }
+{
+  "phone": "+963944000000",
+  "whatsapp": "+963955000000",
+  "whatsapp_url": "https://wa.me/963955000000",
+  "email": "support@inside.sy",
+  "hours_ar": "الفريق متاح من السبت للخميس، 9 الصبح لـ 6 المسا",
+  "hours_en": "Saturday to Thursday, 9 AM to 6 PM"
+}
 ```
 
-أو `{ "phone": null, "whatsapp": null }` إن لم يُضبط أي رقم.
+إن لم يُضبط شيء تعود الحقول الستة كلها `null`.
 
 **ملاحظات للواجهة:**
-- الأرقام نفسها تصل أيضاً في `support` من `GET /public/app-screens` (§6.1) مع `whatsapp_url` جاهز. هذا المسار لا يعيد رابطاً، فابنِ `https://wa.me/<أرقام whatsapp فقط>` بنفسك.
-- مربع «اتصال» يفتح `tel:` بقيمة `phone`. مربع «واتساب» وزر «اكتب للفريق» يفتحان رابط واتساب. أخفِ ما قيمته `null`. لا يوجد مسار تذاكر أو رسائل دعم داخل التطبيق.
-- الخادم لا يعيد بريداً للدعم، فأخفِ مربع «بريد».
+- الكائن نفسه يصل أيضاً في `support` من `GET /public/app-screens` (§6.1).
+- مربع «اتصال» يفتح `tel:` بقيمة `phone`. مربع «واتساب» وزر «اكتب للفريق» يفتحان `whatsapp_url`. مربع «بريد» يفتح `mailto:` بقيمة `email`. أخفِ ما قيمته `null`. لا يوجد مسار تذاكر أو رسائل دعم داخل التطبيق.
+- سطر أوقات العمل: اعرض `hours_ar` (أو `hours_en` بالإنجليزية) كما هو، وأخفِ السطر إن كان `null`.
+- قائمة الأسئلة الشائعة وصندوق البحث في الشاشة نفسها من §6.3.2.
 - زر «تواصل مع الدعم برقم المرجع» في شاشة «بانتظار التأكيد» (§23): افتح `https://wa.me/<أرقام whatsapp>?text=` ومعه `payment.reference`، أو `tel:` بقيمة `phone`. أخفِ الزر إن كانت القيمتان `null`.
+
+### 6.3.2 الأسئلة الشائعة
+
+`GET /api/v1/public/faqs` · **المصادقة:** بدون · **الشاشة:** الإعدادات ← «المساعدة والدعم» (1:7327): قائمة الأسئلة الشائعة وصندوق البحث
+
+يعيد الأسئلة المفعّلة التي يديرها فريق INSIDE من لوحة التحكم، مرتّبة بـ `display_order` ثم الأقدم. بلا ترقيم صفحات، وبحد أقصى 100 سؤال.
+
+**المدخلات** (Query):
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `q` | string | لا | حتى 100 حرف. بحث جزئي في السؤال والجواب بالعربية والإنجليزية معاً. الفارغ أو `null` يعيد الكل |
+
+**الاستجابة `200`:**
+```json
+{
+  "items": [
+    {
+      "id": "0f9e7a52-3c1d-4b8e-9a61-2d5c7e4f1a90",
+      "question_ar": "كيف بعرف إذا العقار موثوق؟",
+      "question_en": "How do I know a listing is trusted?",
+      "answer_ar": "كل عقار بينراجع من فريق INSIDE قبل ما ينشر.",
+      "answer_en": null,
+      "display_order": 1
+    }
+  ]
+}
+```
+
+| الحقل | النوع | الملاحظات |
+| --- | --- | --- |
+| `id` | uuid | |
+| `question_ar` | string | حتى 300 حرف |
+| `question_en` | string\|null | |
+| `answer_ar` | string | نص عادي حتى 5000 حرف |
+| `answer_en` | string\|null | |
+| `display_order` | integer | ترتيب العرض؛ القائمة تصل مرتّبة |
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 422 | `q` أطول من 100 حرف أو ليس نصاً |
+| `RATE_LIMITED` | 429 | أكثر من 60 طلباً في الدقيقة |
+
+**ملاحظات للواجهة:**
+- اعرض الأسئلة في قائمة قابلة للطي (السؤال عنوان، والجواب يظهر عند الضغط). عند `null` في الحقل الإنجليزي اعرض العربي.
+- صندوق البحث: أرسل `q` بعد توقف الكتابة (debounce نحو 300ms) لتجنّب حد 60 طلباً في الدقيقة. أو اجلب القائمة مرة وابحث محلياً، فهي لا تتجاوز 100 سؤال.
+- القائمة الفارغة `items: []` تعني لا نتائج للبحث أو لا أسئلة منشورة؛ اعرض حالة فارغة مع مربعات التواصل من §6.3.1.
+
+### 6.3.3 نص الشروط وسياسة الخصوصية
+
+`GET /api/v1/public/legal-documents/{type}` · **المصادقة:** بدون · **الشاشة:** الإعدادات ← «الشروط وسياسة الخصوصية» (1:7444)، تبويبا «سياسة الخصوصية» و«شروط الاستخدام»
+
+`type` هو `terms` أو `privacy`. يعيد آخر نسخة منشورة من الوثيقة بنصها الكامل، كما يكتبها فريق INSIDE من لوحة التحكم.
+
+**الاستجابة `200`:**
+```json
+{
+  "document": {
+    "type": "privacy",
+    "version": "privacy-2026-12",
+    "title_ar": "سياسة الخصوصية",
+    "title_en": "Privacy Policy",
+    "body_ar": "نحن في INSIDE نحترم خصوصيتك.\n\nنجمع رقم هاتفك واسمك لإنشاء حسابك فقط.",
+    "body_en": null,
+    "format": "text",
+    "updated_at": "2026-12-20T10:00:00.000000Z",
+    "url": "https://<host>/privacy"
+  }
+}
+```
+
+| الحقل | النوع | الملاحظات |
+| --- | --- | --- |
+| `type` | string | `terms` أو `privacy` |
+| `version` | string | رمز النسخة المنشورة |
+| `title_ar` / `title_en` | string / string\|null | |
+| `body_ar` / `body_en` | string / string\|null | نص عادي (انظر الملاحظات) |
+| `format` | string | دائماً `text` حالياً |
+| `updated_at` | ISO 8601 | تاريخ نشر هذه النسخة، وهو قيمة سطر «آخر تحديث» |
+| `url` | string | صفحة الوثيقة على موقع INSIDE (`/terms` أو `/privacy`) على نطاق الخادم |
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | لم تُنشر أي نسخة من هذه الوثيقة بعد، أو `type` غير `terms`/`privacy` |
+
+**ملاحظات للواجهة:**
+- النص عادي وليس HTML أو Markdown: الفقرات يفصلها سطر فارغ (`\n\n`)، وأي وسوم فيه تُعرض كما هي. قسّم على السطر الفارغ واعرض كل فقرة في `Text` مستقل، واحتفظ بفواصل الأسطر المفردة داخل الفقرة.
+- «آخر تحديث»: نسّق `updated_at` بتاريخ محلي (مثلاً «20 كانون الأول 2026»).
+- عند `404` افتح `privacy_policy_url` أو `terms_url` من §6.3 في WebView، أو اعرض «تعذّر فتح الصفحة» إن لم يتوفر رابط. اعرض `body_en` و`title_en` بالإنجليزية إن وُجدا، وإلا العربي.
+- `version` هنا من نسخة لوحة التحكم، وقد لا يطابق `privacy_policy_version`/`terms_version` في §6.3. الموافقة عند التسجيل (§6.5) تستخدم قيم §6.3 فقط.
 
 ### 6.4 طلب رمز التحقق
 
@@ -821,7 +935,9 @@ Welcome (02)
 | GET | `/api/v1/public/app-screens` | بدون | نصوص وصور شاشتي Splash وWelcome |
 | GET | `/api/v1/public/app-screens/{screen}/image` | بدون | صورة خلفية Splash أو Welcome |
 | GET | `/api/v1/public/legal-documents` | بدون | نسختا الشروط والخصوصية وروابطهما |
-| GET | `/api/v1/public/support` | بدون | رقم الدعم وواتساب لأزرار المساعدة |
+| GET | `/api/v1/public/support` | بدون | قنوات الدعم (هاتف، واتساب، بريد، أوقات العمل) |
+| GET | `/api/v1/public/faqs` | بدون | الأسئلة الشائعة مع بحث `q` (60 طلباً/دقيقة) |
+| GET | `/api/v1/public/legal-documents/{type}` | بدون | نص الشروط أو الخصوصية المنشور (404 قبل النشر) |
 | POST | `/api/v1/mobile/auth/register/otp/request` | بدون | رمز تسجيل لرقم جديد (202) |
 | POST | `/api/v1/mobile/auth/register/otp/verify` | بدون | إنشاء الحساب وإصدار التوكن |
 | POST | `/api/v1/mobile/auth/login/otp/request` | بدون | رمز دخول لرقم مسجّل (202) |
@@ -851,8 +967,8 @@ Welcome (02)
 | «رقم الهاتف» | الرقم المحفوظ على الجهاز (الذي أدخله المستخدم في شاشة 03 أو في تغيير الرقم) إن طابقت أول 4 خانات وآخر خانتين منه `user.phone_masked`، وإلا فاعرض `user.phone_masked`. الضغط يفتح «تغيير رقم الهاتف» (§7.5 ثم §7.6) |
 | «اللغة» | محلياً فوراً، ثم `PATCH /mobile/profile` بالحقل `preferred_language` (انظر ملاحظة اللغة في §7.2) |
 | «تفضيلات الإشعارات» | يفتح §21.5. قيمة `marketing_enabled` هناك هي نفسها `user.marketing_opt_in` |
-| «المساعدة والدعم» | `GET /public/support` (§6.3.1) |
-| «الشروط والأحكام» و«سياسة الخصوصية» | `terms_url` و`privacy_policy_url` من §6.3 |
+| «المساعدة والدعم» | `GET /public/support` (§6.3.1) والأسئلة الشائعة `GET /public/faqs` (§6.3.2) |
+| «الشروط والأحكام» و«سياسة الخصوصية» | النص من `GET /public/legal-documents/{type}` (§6.3.3)، وعند 404 `terms_url` و`privacy_policy_url` من §6.3 |
 | «تسجيل الخروج» | §21.8 ثم §6.7 |
 | «حذف الحساب» | §7.7 ثم §7.8 |
 | «Inside · الإصدار 1.0.0» | من التطبيق نفسه، لا من الخادم |
@@ -1118,8 +1234,8 @@ await dio.post('/mobile/profile', data: form);
 | `subscriptions.end_owned` | للمكتب الذي يملكه: تُلغى الباقة السارية أو المجدولة (`cancelled`) والنزول المجدول عليها، والترويج الجاري أو القادم للمكتب ولعقاراته، وطلبات النشر الاجتماعي الجديدة أو المجدولة، والخصومات الخاصة الممنوحة له. لا يُحذف شيء |
 | `organizations.close_owned` | الجهة التي يملكها (مكتب أو شركة) تصبح `account_status = suspended`، فتختفي من الصفحات العامة والبحث. لا تُحذف، ويبقى التوثيق كما هو |
 | `notifications.deregister` | تُحذف توكنات الإشعارات لكل أجهزته |
-| `financial_records.anonymize` | إخفاء الهوية في السجلات المالية. غير منفّذ بعد على الخادم، فيبقى معلّقاً |
-| `privacy_policy.retention` | تطبيق سياسة الاحتفاظ بالبيانات. غير منفّذ بعد، فيبقى معلّقاً |
+| `financial_records.anonymize` | تبقى السجلات المالية (المبالغ والإيصالات وحركات الحساب) للمحاسبة، لكن تُحذف صور إيصالات التحويل التي رفعها (§23.6) وتُمسح ملاحظاتها (`proof.note` = `null`) |
+| `privacy_policy.retention` | بعد فترة الاحتفاظ (`INSIDE_DELETED_PROFILE_RETENTION_DAYS`، افتراضياً 30 يوماً من تأكيد الحذف) تُمسح بيانات الملف الشخصي: الاسم والبريد وصورة الملف ومنطقة السكن، وتُلغى الموافقة التسويقية. قبل انقضاء الفترة تبقى الخطوة معلّقة بلا خطأ |
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -1132,7 +1248,7 @@ await dio.post('/mobile/profile', data: form);
 **ملاحظات للواجهة:**
 - بعد 202 يصبح التوكن الحالي غير صالح. امسح كل البيانات المحلية وانتقل إلى Welcome، واعرض رسالة "تم استلام طلب حذف الحساب".
 - لا يمكن الدخول لاحقاً بنفس الرقم ما دام الحساب `deletion_pending`: طلب الرمز يعيد `ACCOUNT_DELETION_PENDING` قبل إرسال SMS. بعد فترة الاحتفاظ (`INSIDE_DELETED_PHONE_REUSE_DAYS`، افتراضياً 30 يوماً) يحرّر الخادم الرقم فيمكن تسجيل حساب جديد به.
-- سطر «تُحذف بياناتك الشخصية» في شاشة «حذف الحساب» غير منفّذ بعد: الاسم والبريد والصورة ومنطقة السكن واللغة والموافقة التسويقية لا تُمسح حالياً بعد الحذف (تحرير الرقم يغيّر الرقم وحده). ستُمسح عند تنفيذ `privacy_policy.retention`. المفضلة تُحذف فعلاً ضمن `listings.archive`.
+- سطر «تُحذف بياناتك الشخصية» في شاشة «حذف الحساب» منفّذ عبر `privacy_policy.retention`: الاسم والبريد والصورة ومنطقة السكن تُمسح، والموافقة التسويقية تُلغى، بعد فترة الاحتفاظ (افتراضياً 30 يوماً). اللغة المفضّلة لا تُمسح. الرقم يُحرَّر في خطوة منفصلة (أعلاه)، والمفضلة تُحذف فوراً ضمن `listings.archive`.
 - `pending_integrations` تظهر في هذه الاستجابة فقط، ولا يوجد مسار لمتابعة تقدّمها لأن التوكنات أُلغيت. لا تعرضها للمستخدم.
 
 ### 7.9 ملخّص سريع
@@ -1349,9 +1465,9 @@ await dio.post('/mobile/profile', data: form);
 **أخطاء خاصة بهذه العملية:** لا يوجد.
 
 **ملاحظات للواجهة:**
-- الترتيب الحالي في البيانات الأولية: منزل (`house`)، فيلا (`villa`)، مبنى (`building`)، مزرعة (`farm`)، شقة (`apartment`)، مكتب (`office`)، محل (`shop`)، أرض (`land`)، مستودع (`warehouse`). اعرضها بترتيب الاستجابة.
-- ⚠️ شرائح الأنواع في التصميم (الرئيسية والبحث) 12: منزل، فيلا، مبنى، مزرعة، شقة، استراحة، محل، غرفة، مكتب، استوديو، مستودع، شاليه. الأنواع شاليه واستوديو وغرفة واستراحة غير موجودة في البيانات الأولية، و`land` (أرض) موجود في الخادم وغير موجود في التصميم. ارسم الشرائح من هذه الاستجابة فقط ولا تثبّت قائمة التصميم في التطبيق؛ الأنواع الناقصة يضيفها المشرف من لوحة التحكم، وحتى ذلك تظهر 9 شرائح.
-- `icon_key` يطابق `code` تقريباً (`home`، `villa`، `building`، `farm`، `apartment`، `office`، `shop`، `land`، `warehouse`). اربطه بأيقونات محلية، واعرض أيقونة عامة لأي مفتاح غير معروف أو `null`.
+- الترتيب في البيانات الأولية (13 نوعاً، `display_order` من 10 إلى 130) يطابق شبكة الأنواع في التصميم (1:1875، 1:11142): منزل (`house`)، فيلا (`villa`)، مبنى (`building`)، مزرعة (`farm`)، شقة (`apartment`)، استراحة (`rest_house`)، محل (`shop`)، غرفة (`room`)، مكتب (`office`)، استوديو (`studio`)، مستودع (`warehouse`)، شاليه (`chalet`)، ثم أرض (`land`) أخيراً. اعرضها بترتيب الاستجابة.
+- شبكة التصميم 12 شريحة ولا تعرض `land`. ارسم الشرائح من هذه الاستجابة فقط ولا تثبّت قائمة التصميم في التطبيق؛ إن أردت مطابقة الشبكة فاعرض أول 12 أو مرّر أفقياً، والمشرف قد يعطّل نوعاً أو يضيف غيره.
+- `icon_key` يطابق `code` تقريباً (`home`، `villa`، `building`، `farm`، `apartment`، `rest_house`، `shop`، `room`، `office`، `studio`، `warehouse`، `chalet`، `land`). اربطه بأيقونات محلية، واعرض أيقونة عامة لأي مفتاح غير معروف أو `null`.
 - القائمة يديرها المشرف ديناميكياً، فلا تبنِ منطقاً على الأسماء؛ استخدم `id` في الطلبات و`code` فقط إن احتجت تمييزاً ثابتاً.
 
 ### 8.5 أغراض العقار
@@ -1419,7 +1535,7 @@ await dio.post('/mobile/profile', data: form);
         "attribute_definition_id": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
         "id": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
         "is_required": false,
-        "is_filterable": false,
+        "is_filterable": true,
         "display_order": 10,
         "validation_overrides": null,
         "created_at": "2026-12-14T10:00:00.000000Z",
@@ -1458,8 +1574,8 @@ await dio.post('/mobile/profile', data: form);
 
 | `code` | العنوان | `value_type` | `display_group` | الأنواع |
 | --- | --- | --- | --- | --- |
-| `finishing` | الإكساء | select: سوبر ديلوكس، ديلوكس، عادي، على العظم | specification | سكني وتجاري |
-| `ownership_type` | نوع الملكية | select: طابو أخضر، حكم محكمة، وكالة كاتب عدل، تخصص سكني، أخرى | specification | سكني وتجاري |
+| `finishing` | الإكساء | select: سوبر ديلوكس، ديلوكس، عادي، على العظم | specification | سكني وتجاري و`farm`. قابلة للفلترة |
+| `ownership_type` | الوضع القانوني | select: طابو أخضر، حكم محكمة، كاتب عدل، تخصص سكني، أخرى | specification | سكني وتجاري و`farm` و`land`. قابلة للفلترة |
 | `direction` | الاتجاه | select: قبلي، شمالي، شرقي، غربي | feature | سكني وتجاري |
 | `ac_units` | مكيّف | numeric (0–50) | facility | سكني وتجاري |
 | `has_pool` | مسبح | boolean | facility | سكني فقط |
@@ -1470,9 +1586,9 @@ await dio.post('/mobile/profile', data: form);
 | `serviced_area` | منطقة مخدّمة | boolean | feature | سكني وتجاري |
 | `prime_location` | موقع ممتاز | boolean | feature | سكني وتجاري |
 
-السكني: `house`، `apartment`، `villa`، `building`. التجاري: `office`، `shop`، `warehouse`. النوعان `land` و`farm` بلا خصائص (`attributes: []`). كل الخصائص الأولية غير إلزامية (`is_required: false`)، لكن المشرف قد يغيّر ذلك، فاقرأ `pivot.is_required` دائماً.
+السكني: `house`، `apartment`، `villa`، `building`، `rest_house`، `room`، `studio`، `chalet` (11 خاصية). التجاري: `office`، `shop`، `warehouse` (8 خصائص). `farm` له خاصيتان: الإكساء والوضع القانوني (تفاصيل المزرعة في 1:11713). `land` له خاصية واحدة: الوضع القانوني. كل الخصائص الأولية غير إلزامية (`is_required: false`)، لكن المشرف قد يغيّر ذلك، فاقرأ `pivot.is_required` دائماً.
 
-تسمية `ownership_type` في البيانات الأولية «نوع الملكية»، والتصميم (08-2) يكتب «الوضع القانوني». اعرض `label_ar` كما يأتي؛ تغيير التسمية يتم من الكتالوج في لوحة الإدارة.
+ربط `finishing` و`ownership_type` بكل الأنواع يحمل `pivot.is_filterable: true` (فلترا «الإكساء» و«الوضع القانوني» في 1:1875)، وباقي الخصائص `false`. تسمية `ownership_type` «الوضع القانوني» كما في التصميم، وخيارها `notary_agency` اسمه «كاتب عدل». اعرض `label_ar` كما يأتي؛ المشرف قد يغيّر التسميات من الكتالوج.
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -1614,7 +1730,7 @@ await dio.post('/mobile/profile', data: form);
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `code` | string | رمز الخاصية، مثل `finishing`، `ownership_type`، `direction`، `internet_4g`، `has_pool`، `ac_units` |
-| `label_ar`، `label_en` | string | اسم الخاصية ("الإكساء"، "نوع الملكية"…) |
+| `label_ar`، `label_en` | string | اسم الخاصية ("الإكساء"، "الوضع القانوني"…) |
 | `value` | int\|float\|string\|bool | القيمة: رقم للخصائص الرقمية، `true`/`false` للنعم/لا، رمز الخيار (`super_deluxe`) لخصائص الاختيار |
 | `value_label_ar`، `value_label_en` | string\|null | اسم الخيار المختار لخصائص الاختيار ("سوبر ديلوكس"، "طابو أخضر"، "قبلي")، و`null` لغيرها |
 | `unit` | string\|null | الوحدة إن عرّفتها الإدارة |
@@ -1646,7 +1762,7 @@ await dio.post('/mobile/profile', data: form);
 | مربع "السعر بالدولار" و"بالليرة السورية (تقريبي) ≈ ل.س" | `price` في الخانة الأولى، و`price_approximation.amount` + `currency` في الخانة الثانية. إذا كان `price_approximation` = `null` فأخفِ الخانة الثانية |
 | شرائح البطاقة "250 م²"، "6 غرف"، "الطابق 6" | `attributes.area_sqm`، `attributes.rooms`، `attributes.floor`. أخفِ الشريحة إذا كانت القيمة `null` |
 | جدول "المواصفات": المساحة، رقم الطابق، الفرش | `attributes.area_sqm`، `attributes.floor`، `attributes.furnishing` |
-| جدول "المواصفات": نوع الملكية، الإكساء | `specifications` حيث `display_group == "specification"`: `label_ar` يميناً و`value_label_ar` يساراً، والأيقونة من `icon_key` |
+| جدول "المواصفات": الوضع القانوني، الإكساء | `specifications` حيث `display_group == "specification"`: `label_ar` يميناً و`value_label_ar` يساراً، والأيقونة من `icon_key` |
 | شرائح "المزايا" (واي فاي 4G، تكييف، موقع ممتاز، سطح، قبلي…) | `specifications` حيث `display_group == "feature"`. للنعم/لا اعرض `label_ar` فقط عندما `value == true`. لخصائص الاختيار (مثل الاتجاه) اعرض `value_label_ar`. ⚠️ شريحة "سوبر ديلوكس" في "المزايا" بالتصميم هي قيمة الإكساء؛ الخادم يعيد `finishing` ضمن `specification` فقط، فاعرضها في جدول المواصفات ولا تكررها في المزايا |
 | مربعات "المرافق": 6 غرف، 3 حمام | `attributes.rooms`، `attributes.bathrooms` |
 | مربعات "المرافق": 4 مكيّف، مسبح، بلكون | `specifications` حيث `display_group == "facility"`: الرقمية "`value` `label_ar`"، والنعم/لا تظهر فقط عندما `value == true` |
@@ -1896,7 +2012,7 @@ await dio.post('/mobile/profile', data: form);
 
 - الخصائص النصية لا تُفلتر.
 - تُقبل الخاصية إذا كانت فعّالة وقابلة للفلترة في أحد الأنواع المختارة، أو في أي نوع فعّال إن لم يُختر نوع. غير ذلك يعيد `422` على `attributes.<code>`.
-- ⚠️ في البيانات الأولية كل ربط خاصية بنوع عقار يحمل `pivot.is_filterable = false`، فإرسال `attributes[finishing]` أو `attributes[ownership_type]` يعيد الآن `422`. يجب أن يفعّل المشرف «قابلة للفلترة» لهاتين الخاصيتين قبل الإطلاق. في التطبيق اعرض مجموعتي "الإكساء" و"الوضع القانوني" فقط إذا كانت الخاصية `pivot.is_filterable = true` في أحد الأنواع المختارة (أو في أي نوع إن لم يُختر نوع)، وأخفهما عند اختيار `farm` أو `land` وحدهما لأنهما بلا خصائص.
+- في البيانات الأولية `finishing` و`ownership_type` هما الخاصيتان القابلتان للفلترة (`pivot.is_filterable = true`) في كل الأنواع المرتبطة بهما، وباقي الخصائص غير قابلة للفلترة وإرسالها يعيد `422`. اعرض مجموعتي "الإكساء" و"الوضع القانوني" فقط إذا كانت الخاصية `pivot.is_filterable = true` في أحد الأنواع المختارة (أو في أي نوع إن لم يُختر نوع). عند اختيار `land` وحده أخفِ "الإكساء" لأن الأرض لا تحمل إلا "الوضع القانوني".
 - كل فلتر يضيّق النتائج (AND)، وخيارات الخاصية الواحدة بدائل (OR).
 
 قواعد غير بديهية (كلها `422 VALIDATION_ERROR`):
@@ -1929,7 +2045,7 @@ await dio.post('/mobile/profile', data: form);
 | "رقم الطابق" (عدّاد) | ابدأ العدّاد بحالة "أي طابق" (لا ترسل شيئاً)، وليس بالرقم 0: القيمة 0 هي الطابق الأرضي، والقيم السالبة حتى −5 للأقبية. عند اختيار طابق أرسل `floor_min` و`floor_max` بالقيمة نفسها |
 | "حالة الأثاث" | `furnishing[]` |
 | "الإكساء" (سوبر ديلوكس، ديلوكس، عادي) | `attributes[finishing]=super_deluxe,deluxe,standard` (الخيارات المختارة فقط، رموز `options[].code` من §8.6) |
-| "الوضع القانوني" (طابو أخضر، حكم محكمة، كاتب عدل) | `attributes[ownership_type]=green_tabu,court_ruling,notary_agency`. اعرض الأسماء من `label_ar` (الخادم يسمّي الثالث "وكالة كاتب عدل") |
+| "الوضع القانوني" (طابو أخضر، حكم محكمة، كاتب عدل) | `attributes[ownership_type]=green_tabu,court_ruling,notary_agency`. اعرض الأسماء من `label_ar` (طابو أخضر، حكم محكمة، كاتب عدل، تخصص سكني، أخرى) |
 | فئات "المساحة" (أقل من 100، 100–160، 160–300…) | `area_min` + `area_max` |
 | شريط "السعر" والحد الأدنى/الأقصى بالدولار | `price_min` + `price_max` + `price_currency=USD` |
 | "عرض النتائج (6)" | `pagination.total`. لا يوجد مسار عدّ مستقل؛ لعرض الرقم قبل فتح النتائج استدعِ البحث بـ `per_page=1` |
@@ -1989,7 +2105,7 @@ await dio.post('/mobile/profile', data: form);
     "attributes": { "rooms": 6, "bathrooms": 3, "floor": 6, "furnishing": "furnished", "area_sqm": 250 },
     "specifications": [
       { "code": "finishing", "label_ar": "الإكساء", "label_en": "Finishing", "value": "super_deluxe", "value_label_ar": "سوبر ديلوكس", "value_label_en": "Super deluxe", "unit": null, "display_group": "specification", "icon_key": "finishing" },
-      { "code": "ownership_type", "label_ar": "نوع الملكية", "label_en": "Ownership type", "value": "green_tabu", "value_label_ar": "طابو أخضر", "value_label_en": "Green title deed", "unit": null, "display_group": "specification", "icon_key": "ownership" },
+      { "code": "ownership_type", "label_ar": "الوضع القانوني", "label_en": "Legal status", "value": "green_tabu", "value_label_ar": "طابو أخضر", "value_label_en": "Green title deed", "unit": null, "display_group": "specification", "icon_key": "ownership" },
       { "code": "direction", "label_ar": "الاتجاه", "label_en": "Direction", "value": "south", "value_label_ar": "قبلي", "value_label_en": "South", "unit": null, "display_group": "feature", "icon_key": "direction" },
       { "code": "internet_4g", "label_ar": "واي فاي 4G", "label_en": "4G Wi-Fi", "value": true, "value_label_ar": null, "value_label_en": null, "unit": null, "display_group": "feature", "icon_key": "wifi" },
       { "code": "has_pool", "label_ar": "مسبح", "label_en": "Swimming pool", "value": true, "value_label_ar": null, "value_label_en": null, "unit": null, "display_group": "facility", "icon_key": "pool" },
@@ -2021,6 +2137,7 @@ await dio.post('/mobile/profile', data: form);
 | `NOT_FOUND` | 404 | العقار غير موجود، أو غير ظاهر للعامة (مسودة، قيد المراجعة، مخفي، مؤرشف، منتهٍ). الخادم لا يميّز بين الحالتين عمداً |
 
 **ملاحظات للواجهة:**
+- كل استدعاء ناجح لهذا المسار أو لـ§10.2 يُحسب مشاهدة للعقار، مرة واحدة لكل مشاهد في اليوم (يُعرف المستخدم المسجّل من التوكن، فأرسله إن وُجد). زيارة الناشر لعقاره لا تُحسب. العدد لا يصل في `PublicListing`، ويراه الناشر فقط في `views_count` (§16.0).
 - ربط كل عنصر في الصفحة بالحقل موجود في جدول "ربط عناصر التصميم" في §9.0.
 - صور عقارات المالكين (`publisher.type == "inside"`) تحمل علامة INSIDE المائية من الخادم. صور المكاتب بدون علامة مائية.
 - الشريحة الثالثة تحت العنوان تتبع `publisher.type`: "عبر Inside" عندما تكون `inside`، و"عبر مكتب" عندما تكون `office` (كما في `صفحة عقار للمكتب.png` المعتمد). صندوق "عقار معروض بوساطة Inside…" خاص بعقارات المالكين؛ أخفِه عندما `publisher.type == "office"`.
@@ -2130,10 +2247,22 @@ await dio.post('/mobile/profile', data: form);
 
 **ملاحظات للواجهة:**
 - اعتمد قيمة `share_url` كما تأتي ولا تبنِ الرابط في التطبيق. الشكل المعتمد هو `…/p/IN-24017`.
-- النص أسفل الورقة في التصميم يقول إن الرابط "يفتح صفحة العقار على الويب" إن لم يكن التطبيق مثبتاً. الخلفية تعيد رابط المشاركة، وصفحة الويب تُبنى على نطاق المشاركة. إذا لم يُضبط `INSIDE_SHARE_BASE_URL` يشير الرابط إلى نطاق الـ API نفسه.
-- فتح التطبيق من الرابط (App Links على أندرويد / Universal Links على iOS) يحتاج ملفّي التحقق `/.well-known/assetlinks.json` و`/.well-known/apple-app-site-association` على نفس الـ host الموجود في `share_url`. الخلفية لا تقدّم هذين الملفين حالياً، فيجب نشرهما على نطاق المشاركة قبل الاعتماد على فتح التطبيق من الرابط. بعد فتح التطبيق استخرج آخر جزء من المسار واستدعِ §10.2.
+- إذا لم يُضبط `INSIDE_SHARE_BASE_URL` يشير الرابط إلى نطاق الخادم نفسه (`APP_URL`).
+- فتح التطبيق من الرابط (App Links على أندرويد / Universal Links على iOS): بعد فتح التطبيق استخرج آخر جزء من المسار واستدعِ §10.2 لـ `/p/{reference}`، أو §12.2 لـ `/offices/{slug}`.
 - صفحة المكتب لها رابط مشاركة مماثل `office.share_url` بالشكل `…/offices/{slug}` (§12.2).
 - البطاقة المؤرشفة أو غير المتاحة في المفضلة لا تحمل `share_url`؛ أخفِ زر المشاركة لها.
+
+**صفحات الويب وملفات الربط (يقدّمها الخادم نفسه، خارج `/api`):**
+
+| المسار | ما يعيده |
+| --- | --- |
+| `/p/{reference}` | صفحة ملخّص العقار مع وسوم المعاينة (Open Graph) وأزرار المتجرين، لمن لا يملك التطبيق. العقار غير المنشور: `404` بنص «هذا العقار لم يعد متاحاً.» |
+| `/offices/{slug}` | صفحة ملخّص المكتب الموثّق النشط وعدد عقاراته. غيره: `404` بنص «هذا المكتب غير متاح حالياً.» |
+| `/.well-known/assetlinks.json` | ملف Android App Links للمسارين `/p/*` و`/offices/*`. يعيد `[]` حتى تُضبط `INSIDE_ANDROID_PACKAGE` و`INSIDE_ANDROID_SHA256_FINGERPRINTS` |
+| `/.well-known/apple-app-site-association` | ملف iOS Universal Links للمسارين نفسيهما. `details` فارغة حتى تُضبط `INSIDE_IOS_APP_IDS` |
+| `/` و`/terms` و`/privacy` | الصفحة التعريفية، ونص الشروط والخصوصية (`404` قبل نشر نسخة، انظر §6.3.3) |
+
+مفاتيح الإعداد على الخادم: `INSIDE_ANDROID_STORE_URL` و`INSIDE_IOS_STORE_URL` (أزرار التحميل في الصفحات)، `INSIDE_ANDROID_PACKAGE`، `INSIDE_ANDROID_SHA256_FINGERPRINTS` (بصمات SHA-256 لشهادة التوقيع مفصولة بفواصل)، `INSIDE_IOS_APP_IDS` (قيم `TEAMID.bundle.id` مفصولة بفواصل). أرسل لفريق الخادم اسم الحزمة والبصمات ومعرّف iOS عند نشر التطبيق. في التطبيق: سجّل `intent-filter` مع `autoVerify` على host الرابط للمسارين `/p/` و`/offices/`، وأضف `applinks:<host>` في Associated Domains. الملفات تُقدَّم على نطاق الخادم، فإن كان `INSIDE_SHARE_BASE_URL` نطاقاً آخر يجب أن يمرّر ذلك النطاق هذه المسارات إلى الخادم.
 
 ### 10.6 الإبلاغ عن إعلان
 
@@ -2486,7 +2615,9 @@ await dio.post('/mobile/profile', data: form);
 | `contact_numbers` | string[] | أرقام التواصل |
 | `whatsapp_number` | string\|null | رقم واتساب |
 | `description` | string\|null | نبذة عن المكتب |
-| `verification_status` | string | دائماً `verified` في المسارات العامة |
+| `working_hours` | string\|null | «أوقات الدوام» نصاً حراً. أخفِ السطر عند `null` |
+| `member_since` | string ISO-8601\|null | وقت إنشاء المكتب، لسطر «على Inside منذ 2026» |
+| `verification_status` | string | دائماً `verified` للمكتب في المسارات العامة. في §12.3 قد يصل غير `verified` لمطوّر أو شركة استثمار تظهر بقدرتها المفعّلة (`active_capabilities`) |
 | `account_status` | string | دائماً `active` في المسارات العامة |
 | `verified_badge_eligible` | bool | شارة التوثيق. **نفس معنى `verified_badge`** لكن باسم مختلف في هذا الكائن |
 | `active_capabilities` | string[] | أنواع القدرات المفعّلة للجهة، مثل `["property_developer"]` أو `[]` لمكتب عادي (§14.0) |
@@ -2619,10 +2750,13 @@ await dio.post('/mobile/profile', data: form);
     "verified_badge_eligible": true,
     "region": { "id": "b12c…", "name_ar": "شارع بغداد", "name_en": "Baghdad Street", "governorate": { "id": "d001…", "name_ar": "دمشق", "name_en": "Damascus" } },
     "whatsapp_number": "+963955000222",
-    "cover_url": "https://<host>/api/v1/public/organizations/8f2d…/cover"
+    "cover_url": "https://<host>/api/v1/public/organizations/8f2d…/cover",
+    "active_capabilities": []
   }
 }
 ```
+
+ميّز نوع الجهة من `active_capabilities`: `[]` مكتب عادي، و`property_developer` مطوّر عقاري، و`investment_company` شركة استثمار (قد تجتمع).
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -2882,7 +3016,7 @@ await dio.post('/mobile/profile', data: form);
 | «حسابك قيد المراجعة» | `verification_status = pending` | زر «تحديث الحالة» يعيد جلب §14.2 و§14.7. ما دامت بوابة الاستثمار مغلقة (§22) احذف كلمة «والمشاريع» من سطر المعلومات |
 | «ما قدرنا نفعّل حسابك» | `verification_status` = `rejected` أو `changes_requested` | السبب من `decision_reason` في §14.7 |
 | «تفعّل حسابك» | `verification_status = verified` | المطالبة بالتجربة §18.3 ثم عرض §18.2 |
-| «حسابك موقوف» | `account_status = suspended` في §14.2 (إيقاف المكتب)، أو `ACCOUNT_SUSPENDED` عند طلب الرمز في شاشة 03 (إيقاف الحساب الشخصي، §2.1) | المكتب: `suspended_at` و`suspension_reason`. الحساب الشخصي: `details.suspended_at` و`details.reason` |
+| «حسابك موقوف» | `account_status = suspended` في §14.2 (إيقاف المكتب)، أو `ACCOUNT_SUSPENDED` عند طلب الرمز في شاشة 03 (إيقاف الحساب الشخصي، §2.1) | المكتب: `suspended_at` و`suspension.reason`. الحساب الشخصي: `details.suspended_at` و`details.reason` |
 | «حسابي/مطوّر» | `capabilities` فيها `{type:"property_developer", status:"active"}` | §22.15 |
 
 افحص `account_status` قبل `verification_status`: الإيقاف لا يغيّر `verification_status`، فالمكتب الموقوف قد يبقى `verified`. منظمة المطوّر أو شركة الاستثمار تبقى `verification_status = draft` دائماً، فافحص `capabilities` (§14.0) قبل `verification_status`، وإلا ظهرت للمطوّر شاشة «وثائق التفعيل» الخاصة بالمكتب.
@@ -2905,7 +3039,9 @@ await dio.post('/mobile/profile', data: form);
 | `address` | string | العنوان |
 | `contact_numbers` | string[] | أرقام التواصل بصيغة دولية E.164. إن لم تُرسل عند الإنشاء تساوي `[رقم هاتف المالك]` |
 | `whatsapp_number` | string\|null | رقم واتساب بصيغة E.164 |
-| `description` | string\|null | وصف المكتب |
+| `description` | string\|null | وصف المكتب (حتى 300 حرف) |
+| `working_hours` | string\|null | «أوقات الدوام» نصاً حراً، مثل «السبت – الخميس · 9:00 – 18:00» |
+| `member_since` | string ISO-8601\|null | وقت إنشاء المكتب، لسطر «على Inside منذ 2026» |
 | `region` | object\|null | `{id, name_ar, name_en, governorate: {id, name_ar, name_en}\|null}` |
 | `verification_status` | string | `draft` \| `pending` \| `verified` \| `rejected` \| `changes_requested` |
 | `account_status` | string | `active` \| `suspended` (من الإدارة، أو تلقائياً عند حذف حساب المالك) |
@@ -2915,7 +3051,9 @@ await dio.post('/mobile/profile', data: form);
 | `created_at` | string ISO-8601\|null | في عرض المالك |
 | `verified_at` | string ISO-8601\|null | في عرض المالك |
 | `suspended_at` | string ISO-8601\|null | في عرض المالك، لتاريخ الإيقاف |
-| `suspension_reason` | string\|null | في عرض المالك، لسبب الإيقاف |
+| `suspension` | object\|null | في عرض المالك: `{suspended_at, reason}` عند `account_status = suspended`، وإلا `null`. `reason` هو النص الذي كتبه الموظف للمكتب |
+| `pending_changes` | object[] | في عرض المالك فقط: تعديلات الاسم أو رقم السجل التي تنتظر مراجعة فريق INSIDE، عنصر لكل حقل: `{id, field, value, requested_at}`. `field` = `commercial_name` \| `commercial_registration_number`، و`id` معرّف طلب التعديل. `[]` إن لم يوجد (§14.3) |
+| `last_profile_change` | object\|null | في عرض المالك فقط: آخر طلب تعديل بُتّ فيه `{id, status, changes, reason, decided_at}`. `status` = `approved` \| `rejected`، و`changes` كائن `{<field>: <value>}` بما طُلب، و`reason` سبب الرفض (`null` عند القبول). `null` إن لم يُبتّ أي طلب |
 | `active_capabilities` | string[] | في العرض العام وعرض المالك: أنواع القدرات المفعّلة فقط، مثل `["property_developer"]`. منها تعرف إن كانت الجهة مطوّراً أو شركة استثمار. المطوّر والشركة يبقى `verification_status` لهما `draft` دائماً (توثيق المكتب منفصل)، و`verified_badge_eligible = false` |
 | `capabilities` | object[] | في عرض المالك فقط: `[{type, status}]` لكل نوع مسجّل. `type` = `real_estate_office` \| `property_developer` \| `investment_company` (ما سُجّلت به الجهة عند الإنشاء §14.1)، و`status` = `inactive` حتى التفعيل ثم `active` |
 
@@ -2943,11 +3081,11 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- | --- |
 | `draft` | أُنشئ ولم يُرسل للتوثيق | تعديل الملف، رفع الوثائق، الإرسال |
 | `pending` | أُرسل وينتظر قرار المراجع | لا شيء. التعديل ورفع الوثائق وإعادة الإرسال تعيد `409 ORGANIZATION_NOT_EDITABLE` |
-| `verified` | وافق المراجع. يصبح نشاط "مكتب عقاري" فعّالاً | المطالبة بالتجربة والاشتراك والنشر كمكتب. **لا يمكن تعديل الملف بعد التوثيق** (`409 ORGANIZATION_NOT_EDITABLE`) |
+| `verified` | وافق المراجع. يصبح نشاط "مكتب عقاري" فعّالاً | المطالبة بالتجربة والاشتراك والنشر كمكتب. تعديل صفحة المكتب (§14.3): معظم الحقول فوراً، والاسم ورقم السجل بعد مراجعة. رفع الوثائق وإعادة الإرسال تعيد `409 ORGANIZATION_NOT_EDITABLE` |
 | `rejected` | رُفض مع سبب | تعديل، رفع نسخة جديدة من الوثيقة، إعادة الإرسال |
 | `changes_requested` | طُلبت تعديلات مع سبب | مثل `rejected` |
 
-عند قرار المراجع يصل للمالك إشعار من النوع `organization.verification_approved` أو `organization.verification_rejected` أو `organization.verification_changes_requested`، ويحمل `data.screen = "my_office"` و`data.target_id` = معرّف المكتب. أما `account_status = suspended` فيمنع التعديل ورفع الوثائق والإرسال (`403 ORGANIZATION_SUSPENDED`) والنشر كمكتب، ويخفي صفحة المكتب العامة فوراً. عقارات المكتب تُخفى من البحث فوراً (سبب الإخفاء `office_suspended`)، وتعود بعد إعادة التفعيل ضمن حد الباقة إن كان للمكتب اشتراك سارٍ ولم يكن لها سبب إخفاء آخر. المستخدم يبقى داخلاً. شاشة «حسابك موقوف» تقرأ `account_status = suspended` مع `suspended_at` و`suspension_reason` من عرض المالك، قبل النظر إلى `verification_status` (الإيقاف لا يغيّرها).
+عند قرار المراجع يصل للمالك إشعار من النوع `organization.verification_approved` أو `organization.verification_rejected` أو `organization.verification_changes_requested`، ويحمل `data.screen = "my_office"` و`data.target_id` = معرّف المكتب. وعند قرار مراجعة تعديل الاسم أو رقم السجل لمكتب موثّق (§14.3) يصل `organization.profile_change_approved` أو `organization.profile_change_rejected` بنفس `screen` و`target_id`. أما `account_status = suspended` فيمنع التعديل ورفع الوثائق والإرسال (`403 ORGANIZATION_SUSPENDED`) والنشر كمكتب، ويخفي صفحة المكتب العامة فوراً. عقارات المكتب تُخفى من البحث فوراً (سبب الإخفاء `office_suspended`)، وتعود بعد إعادة التفعيل ضمن حد الباقة إن كان للمكتب اشتراك سارٍ ولم يكن لها سبب إخفاء آخر. المستخدم يبقى داخلاً. شاشة «حسابك موقوف» تقرأ `account_status = suspended` مع `suspended_at` و`suspension.reason` من عرض المالك، قبل النظر إلى `verification_status` (الإيقاف لا يغيّرها).
 
 ### 14.1 إنشاء حساب المكتب
 
@@ -2967,7 +3105,8 @@ await dio.post('/mobile/profile', data: form);
 | `commercial_registration_number` | string\|null | لا | 2–200 حرف. يجب ألا يكون مستخدماً لمكتب آخر (المقارنة بعد توحيد المسافات وحالة الأحرف) |
 | `contact_numbers` | string[] | لا | 1–5 أرقام، كل رقم حتى 40 حرفاً، ويُحوَّل إلى E.164 (افتراضياً سوريا). الافتراضي هو هاتف المالك |
 | `whatsapp_number` | string\|null | لا | يُحوَّل إلى E.164 |
-| `description` | string\|null | لا | حتى 5000 حرف |
+| `description` | string\|null | لا | حتى 300 حرف (عدّاد «92 / 300 حرف») |
+| `working_hours` | string\|null | لا | حتى 120 حرفاً، نص حر لـ«أوقات الدوام». الفارغ يُحفظ `null` |
 | `type` | string | لا | `real_estate_office` (الافتراضي، شاشة 07) أو `property_developer` (08) أو `investment_company` (09). يُختار مرة واحدة عند الإنشاء ولا يتغير بعدها (`PATCH` به يعيد `422`) |
 | `verification_status`, `account_status`, `owner_user_id` | — | ممنوع | إرسالها يعيد `422` |
 
@@ -3053,11 +3192,11 @@ await dio.post('/mobile/profile', data: form);
 | «طلباتي» | `summary.open_count` من §19.1 |
 | «الإشعارات» | §21.2 |
 | «النشر الاجتماعي» (§18.8)، «الظهور المروّج» (§23.4)، «الدفعات» (§23.5) | خلف بوابات الميزات: أخفِ الصف إن ردّ المسار بـ `404` |
-| خانة «مشاهدة» (مثل «1,240 مشاهدة») | عدّاد المشاهدات غير موجود في الخادم ومستبعد في SRS؛ أخفِ الخانة |
+| خانة «مشاهدة» (مثل «1,240 مشاهدة») | `summary.views_total` من §16.4 بـ `publisher_type=office`: مجموع مشاهدات كل إعلانات المكتب، ومنها المؤرشفة |
 
 ### 14.3 تعديل بيانات المكتب
 
-`PATCH /api/v1/mobile/organizations/{organization}` · **المصادقة:** Bearer مطلوب · **الشاشة:** إكمال بيانات المكتب / إضافة رقم السجل
+`PATCH /api/v1/mobile/organizations/{organization}` · **المصادقة:** Bearer مطلوب · **الشاشة:** إكمال بيانات المكتب / إضافة رقم السجل، و«تعديل صفحة المكتب» (1:16180) للمكتب الموثّق
 
 **المدخلات:** نفس حقول §14.1، وكلها اختيارية (`sometimes`)، عدا `type` فهو ممنوع هنا (`422`). إرسال `commercial_registration_number: null` يمسح الرقم.
 
@@ -3065,11 +3204,24 @@ await dio.post('/mobile/profile', data: form);
 
 حساب المطوّر أو شركة الاستثمار يبقى `verification_status = draft` بعد تفعيل القدرة، فزر «تعديل» في «حسابي/مطوّر» و«حسابي/شركة استثمار» يعمل دائماً ولا يعيد أي مراجعة.
 
+**المكتب الموثّق (`verification_status = verified`):** التعديل مسموح ويعيد `200`، ولا يغيّر حالة التوثيق:
+
+| الحقول | ماذا يحدث |
+| --- | --- |
+| `contact_numbers`، `whatsapp_number`، `address`، `region_id`، `working_hours`، `description`، `logo`، `cover` | تُطبّق فوراً وتظهر في صفحة المكتب العامة مباشرة |
+| `commercial_name`، `commercial_registration_number` | لا تتغير فوراً. يُنشأ طلب تعديل ينتظر مراجعة فريق INSIDE، ويبقى الاسم أو الرقم القديم ظاهراً حتى القبول. يظهر الطلب في `pending_changes` (§14.0) |
+
+- إرسال قيمة مطابقة للحالية لا ينشئ طلباً.
+- طلب جديد يحمل الاسم أو الرقم يلغي الطلب المعلّق السابق كاملاً (يصبح `superseded`)، فأرسل الحقلين معاً إن أراد المستخدم تغييرهما.
+- رقم السجل يُفحص عند الطلب: إن كان مستخدماً لمكتب آخر يعيد `422` ولا يُنشأ الطلب ولا يُطبّق أي حقل.
+- في الشاشة: تحت حقل الاسم اعرض «تغيير الاسم بيمر بمراجعة فريق Inside». إن وُجد عنصر في `pending_changes` لهذا الحقل فاعرض القيمة المطلوبة مع شارة «قيد المراجعة».
+- عند القرار يصل `organization.profile_change_approved` أو `_rejected` (§21.0). بعدها يختفي العنصر من `pending_changes` ويظهر القرار في `last_profile_change`، ومعه `reason` عند الرفض.
+
 ⚠️ **رفع الشعار أو الغلاف:** PHP لا يقرأ ملفات multipart في طلب `PATCH`. أرسل الطلب بالطريقة `POST` إلى نفس المسار مع الحقل `_method=PATCH` داخل الـ FormData. بدون ملفات يمكنك إرسال `PATCH` عادي بجسم JSON.
 
-بند «شعار الشركة» (اختياري) في شاشة «وثائق التفعيل» هو الحقل `logo` هنا، وليس وثيقة في §14.5. إن كان `logo_url` غير `null` (رُفع عند الإنشاء §14.1) فاعرض البند مرفوعاً. ارفعه قبل «إرسال للمراجعة»، لأن التعديل يُقفل بعد الإرسال (`409 ORGANIZATION_NOT_EDITABLE`). الحد 2 MB والأنواع `jpg`/`jpeg`/`png`/`webp`.
+بند «شعار الشركة» (اختياري) في شاشة «وثائق التفعيل» هو الحقل `logo` هنا، وليس وثيقة في §14.5. إن كان `logo_url` غير `null` (رُفع عند الإنشاء §14.1) فاعرض البند مرفوعاً. ارفعه قبل «إرسال للمراجعة»، لأن التعديل يُقفل أثناء المراجعة (`409 ORGANIZATION_NOT_EDITABLE`) حتى صدور القرار. الحد 2 MB والأنواع `jpg`/`jpeg`/`png`/`webp`.
 
-**الاستجابة `200`:** `{ "organization": { … } }` (عرض المالك بعد التعديل). يزيد `profile_version` داخلياً.
+**الاستجابة `200`:** `{ "organization": { … } }` (عرض المالك بعد التعديل، ومعه `pending_changes` و`last_profile_change`). يزيد `profile_version` داخلياً عند تغيّر حقل يُطبّق فوراً.
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -3077,8 +3229,8 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- | --- |
 | `NOT_FOUND` | 404 | المكتب ليس ملك المستخدم |
 | `ORGANIZATION_SUSPENDED` | 403 | المكتب موقوف (`account_status` ليس `active`) ← شاشة «حسابك موقوف» |
-| `ORGANIZATION_NOT_EDITABLE` | 409 | `verification_status` هو `pending` أو `verified`. التعديل مسموح فقط في `draft` و`rejected` و`changes_requested`. `details = {"verification_status": "pending"}` |
-| `VALIDATION_ERROR` | 422 | `details.commercial_registration_number`: الرقم مستخدم لمكتب آخر |
+| `ORGANIZATION_NOT_EDITABLE` | 409 | `verification_status = pending` (أثناء المراجعة). `details = {"verification_status": "pending"}` |
+| `VALIDATION_ERROR` | 422 | `details.commercial_registration_number`: الرقم مستخدم لمكتب آخر (يُفحص أيضاً عند طلب التعديل للمكتب الموثّق) |
 
 ### 14.4 شعار وغلاف المكتب (للمالك)
 
@@ -3122,6 +3274,8 @@ await dio.post('/mobile/profile', data: form);
 | «شعار الشركة» (اختياري) | ليس وثيقة. ارفعه في الحقل `logo` عبر §14.3 |
 
 **قائمة الوثائق** `GET /api/v1/mobile/organizations/{organization}/documents` · Bearer · بأي حالة توثيق أو حساب. الشاشة: «وثائق التفعيل»، وعند الرجوع من «ما قدرنا نفعّل حسابك» أو بعد إعادة فتح التطبيق، فلا حاجة لحفظ استجابات الرفع محلياً. `404` إن لم يكن المكتب ملك المستخدم.
+
+`requirements` هي بنود وثائق المكتب المفعّلة في لوحة التحكم فقط، بترتيب `display_order` الذي يضعه المشرف، فيطابق التطبيق ما يراه المراجع. البند المعطّل يختفي من القائمة ولا يُطلب عند الإرسال، والبند الجديد يظهر فوراً. الرفع (§14.5) والإرسال (§14.6) يعتمدان القائمة نفسها.
 
 ```json
 {
@@ -3401,6 +3555,7 @@ await dio.post('/mobile/profile', data: form);
 | `status` | string | حالة المراجعة الخام: `draft` \| `pending_review` \| `published` \| `rejected` \| `changes_requested` |
 | `display_status` | string | مفتاح تبويب "عقاراتي" وشارة البطاقة: `draft` \| `pending_review` \| `published` \| `rejected` \| `hidden` \| `archived` (انظر الجدول أدناه) |
 | `is_public` | bool | هل يراه الجمهور الآن (منشور، غير مخفي، غير مؤرشف) |
+| `views_count` | int | عدد المشاهدات: مشاهدة واحدة لكل مشاهد في اليوم على صفحة التفاصيل العامة (`GET public/listings/{id}` أو `public/listings/reference/{ref}`، §10.1 و§10.2). المستخدم المسجّل مشاهد واحد على كل أجهزته، والزائر يُميَّز بعنوانه ومتصفحه. زيارات الناشر نفسه لا تُحسب. `0` لإعلان لم يُنشر |
 | `has_pending_revision` | bool | true فقط لإعلان **منشور** له تعديل أُرسل وينتظر المراجعة ("نسخة معدّلة قيد المراجعة، والنسخة المعتمدة ما زالت ظاهرة") |
 | `cover_image_url` | string\|null | صورة البطاقة: غلاف المسودة الحالية، وإلا غلاف المحتوى المعتمد، وإلا غلاف آخر نسخة. يتطلب Bearer |
 | `hidden` | object\|null | `{since, reasons[]}`. الأسباب: `availability` (لم تُؤكَّد الإتاحة)، `subscription` (باقة المكتب غير سارية أو المكتب غير موثّق)، `moderation` (إخفاء إداري)، `over_limit` (خارج حد باقة المكتب: أخفاه الخادم لأن إعلانات المكتب أكثر من الحد، أو أخفاه المكتب لإفساح مكان، §16.14 و§16.15)، `office_suspended` (المكتب موقوف)، `account` (حساب المالك موقوف). قد يجتمع أكثر من سبب (مرتبة أبجدياً)، والإعلان لا يظهر إلا بعد زوالها كلها |
@@ -3422,6 +3577,7 @@ await dio.post('/mobile/profile', data: form);
 | `revision_number` | int | رقمها التسلسلي |
 | `status` | string | `draft` (قابلة للتعديل) \| `submitted` (مجمّدة قيد المراجعة) |
 | `wizard_step` | int\|null | آخر خطوة سجّلها التطبيق (1–4). تُستخدم لـ"مسودة · الخطوة 3 من 4" ولإعادة فتح المعالج. null إن لم تُرسل أبداً |
+| `feature_on_approval` | bool | هل طلب المكتب تمييز الإعلان عند قبوله («ميّز الإعلان بعد القبول»، §16.11). `false` للمسودة ولإعلانات المالك |
 | `suggested_title` | string\|null | العنوان الذي سيُكتب تلقائياً عند الإرسال إن لم يوجد `title_ar`، مثل `"شقة للبيع في المزة"`. null إن وُجد عنوان أو لم يُختر النوع/الغرض بعد. العنوان المولّد تلقائياً يُعاد توليده عند الإرسال إذا تغيّر النوع أو الغرض أو المكان ولم ترسل `title_ar`؛ العنوان الذي يكتبه المستخدم يبقى كما هو |
 | `payload` | object | محتوى المسودة (الجدول التالي). `{}` إن كانت فارغة |
 | `submitted_at` | ISO-8601\|null | وقت الإرسال |
@@ -3469,7 +3625,7 @@ await dio.post('/mobile/profile', data: form);
 | العنوان | `published.title` |
 | "المزة · 250 م² · 6 غرف" | `published.region.name_ar` · `published.area_sqm` · `published.rooms` |
 | "IN-24022 · المالكي" | `reference` · `published.region.name_ar` (المالكي منطقة في الكتالوج، كالمزة) |
-| "240 مشاهدة" | لا يوجد عدّاد مشاهدات في الخادم (مستبعد من هذه النسخة). أخفِه واكتفِ بشارة "منشور" |
+| "240 مشاهدة" | `views_count` |
 | السعر و"/ شهرياً" | `published.price.amount` و`published.price.currency`، وأضف "/ شهرياً" إذا `published.price.period == "monthly"` |
 | وسم النوع والغرض | `published.property_type.name_ar` و`published.purpose.name_ar` |
 
@@ -3503,7 +3659,7 @@ await dio.post('/mobile/profile', data: form);
 
 ⚠️ عند إنشاء مسودة من نسخة سابقة تُنسخ الصور **بمعرّفات جديدة**. بعد أول تعديل على إعلان منشور أو مرفوض، أعد قراءة `working_revision.images` ولا تستخدم معرّفات الصور القديمة في الحذف أو الترتيب.
 
-**الحصة:** المسودات لا تُحتسب. يُحتسب `pending_review` و`published` غير المؤرشف (وللمكتب: غير المخفي أيضاً، فالمخفي بالسبب `over_limit` لا يُحتسب). يُفحص الحد عند فتح المعالج (`POST`) ومرة أخرى عند الإرسال، وعند "إظهار" إعلان أخفاه حد الباقة (§16.15). وإن زادت إعلانات المكتب المحتسبة عن الحد (بعد تجديد بباقة أصغر مثلاً) يُخفي الخادم الزائد بالسبب `over_limit` في جولته المجدولة التالية (§16.15).
+**الحصة:** المسودات لا تُحتسب. يُحتسب `pending_review` و`published` غير المؤرشف (وللمكتب: غير المخفي أيضاً، فالمخفي بالسبب `over_limit` لا يُحتسب). يُفحص الحد عند فتح المعالج (`POST`) ومرة أخرى عند الإرسال، وعند "إظهار" إعلان أخفاه حد الباقة (§16.15). وإن زادت إعلانات المكتب المحتسبة عن الحد (بعد تجديد بباقة أصغر مثلاً) يُخفي الخادم الزائد بالسبب `over_limit` فور بدء الفترة الجديدة (§16.15).
 
 ### 16.2 أهلية النشر
 
@@ -3654,7 +3810,8 @@ await dio.post('/mobile/profile', data: form);
     "counts": { "draft": 1, "pending_review": 1, "published": 2, "rejected": 1, "hidden": 0, "archived": 1 },
     "active": { "used": 2, "limit": 3 },
     "awaiting_availability": 1,
-    "over_limit": 0
+    "over_limit": 0,
+    "views_total": 1240
   }
 }
 ```
@@ -3662,8 +3819,9 @@ await dio.post('/mobile/profile', data: form);
 - `summary.counts`: عدّادات كل التبويبات (لا تتأثر بـ`status` المختار، لكنها تتأثر بـ`publisher_type`).
 - `summary.active`: "N من M نشطة". من دون `publisher_type` يُحسب كمالك فردي (الحد 3). **حساب المكتب يجب أن يرسل `publisher_type=office`** ليحصل على حد الباقة (`limit` = null إن لم يكن له اشتراك ساري).
 - `summary.awaiting_availability`: عدد الإعلانات غير المؤرشفة التي عليها سؤال "هل ما زال متاحاً؟" لم يُجَب بعد، وهو رقم شارة شاشة "الإتاحة والتمييز" (§17)، ويساوي عدد هذه الإعلانات التي لها `availability_question` غير null. يبقى السؤال محسوباً بعد انتهاء المهلة (`days_left = 0`): عندها يُخفى إعلان المكتب، ويبقى إعلان المالك ظاهراً مع مهمة اتصال لفريق INSIDE. ينقص الرقم عند الرد "متاح" أو "بيع"/"أُجّر" (§17.1 و§16.12)، أو عندما يسجّل الفريق نتيجة الاتصال (ما عدا "لم يرد").
-- `summary.over_limit`: عدد الإعلانات غير المؤرشفة التي يضم `hidden.reasons` فيها `over_limit`. هي إعلانات مكتب فقط، فالرقم 0 دائماً مع `publisher_type=owner`. يضع الخادم هذا السبب في جولته المجدولة (كل 15 دقيقة) حين تكون إعلانات المكتب أكثر من حد باقته، ويضعه المكتب نفسه حين يُخفي إعلاناً ليفسح مكاناً لآخر (§16.14). يزول فقط بـ"إظهار" (§16.15، وفيه التفاصيل). هذه الإعلانات تدخل في عدّاد `hidden` ولا تدخل في `summary.active.used`.
-- الرقمان يتأثران بـ`publisher_type` مثل `counts`، ولا يتأثران بـ`status` ولا بالصفحة. حساب المكتب يرسل `publisher_type=office` ليحصل على أرقام مكتبه فقط.
+- `summary.over_limit`: عدد الإعلانات غير المؤرشفة التي يضم `hidden.reasons` فيها `over_limit`. هي إعلانات مكتب فقط، فالرقم 0 دائماً مع `publisher_type=owner`. يضع الخادم هذا السبب فور تغيّر الباقة أو قرار التوثيق، وفي جولته المجدولة (كل 15 دقيقة)، حين تكون إعلانات المكتب أكثر من حد باقته، ويضعه المكتب نفسه حين يُخفي إعلاناً ليفسح مكاناً لآخر (§16.14). يزول فقط بـ"إظهار" (§16.15، وفيه التفاصيل). هذه الإعلانات تدخل في عدّاد `hidden` ولا تدخل في `summary.active.used`.
+- `summary.views_total`: مجموع `views_count` لكل إعلانات الناشر، ومنها المؤرشفة. هو رقم «1,240 مشاهدة» في «حسابي/مكتب» (§14.2).
+- هذه الأرقام تتأثر بـ`publisher_type` مثل `counts`، ولا تتأثر بـ`status` ولا بالصفحة. حساب المكتب يرسل `publisher_type=office` ليحصل على أرقام مكتبه فقط.
 - للمكتب قد يتجاوز `summary.active.used` قيمة `limit` لفترة قصيرة، حتى الجولة المجدولة التالية (§16.15). اعرض الرقمين كما يصلان.
 - الترتيب: الأحدث تعديلاً أولاً.
 
@@ -3756,7 +3914,7 @@ await dio.post('/mobile/profile', data: form);
 - الحقول الثابتة مقبولة لكل الأنواع ولا يحدد الخادم أيها يظهر. اعرض الغرف والحمامات والطابق والفرش للأنواع السكنية والتجارية، وأخفها لـ`land` و`farm` (حسب `code`)، ولا ترسلها لهما.
 - "الحي" في 08-2 يظهر كحقل نصي، لكن الخادم يقبل معرّف حي من الكتالوج فقط. اعرضه كقائمة اختيار (أحياء المنطقة، §8). أي نص حر يذهب إلى `address_line`.
 - أرسل الطلب كـ JSON (لا form-data) حتى تبقى الأنواع صحيحة، خاصة القيم المنطقية في `attributes`.
-- التصميم 08-2 يعرض خاصيتي `specification` فقط (الإكساء والوضع القانوني)، لكن نموذج الخصائص (§8.6) يعيد 11 خاصية للأنواع السكنية و8 للتجارية. اعرض خصائص `specification` كقوائم في شبكة التفاصيل، واجمع خصائص `feature` و`facility` في قسم "المزايا والمرافق" تحت الوصف (شرائح للقيم المنطقية وحقل رقمي لـ`ac_units`). لا تُسقطها، فهي تظهر في صفحة العقار (03). وإن أرادت الإدارة إخفاءها من المعالج فبإلغاء ربطها بالنوع من الكتالوج.
+- التصميم 08-2 يعرض خاصيتي `specification` فقط (الإكساء والوضع القانوني)، لكن نموذج الخصائص (§8.6) يعيد 11 خاصية للأنواع السكنية و8 للتجارية، وخاصيتين للمزرعة وواحدة للأرض. اعرض خصائص `specification` كقوائم في شبكة التفاصيل، واجمع خصائص `feature` و`facility` في قسم "المزايا والمرافق" تحت الوصف (شرائح للقيم المنطقية وحقل رقمي لـ`ac_units`). لا تُسقطها، فهي تظهر في صفحة العقار (03). وإن أرادت الإدارة إخفاءها من المعالج فبإلغاء ربطها بالنوع من الكتالوج.
 - شاشة «تعديل إعلان منشور»: `published` لا يحمل الوصف ولا الفرش ولا الخصائص ولا الصور. عند فتح الشاشة، إن كان `working_revision = null`، أرسل `PATCH …/draft` بجسم `{}` فينشئ الخادم مسودة منسوخة من النسخة المعتمدة دائماً (حتى بعد رفض تعديل سابق)، ثم املأ الحقول من `working_revision.payload` والصور من `working_revision.images`. إن كان `working_revision.status = draft` مسبقاً فهي مسودة سابقة لم تُرسل وتعود كما تُركت. لا تفتح الشاشة إن كان `has_pending_revision = true` (يعود `409 REVISION_ALREADY_PENDING`).
 - «السعر السابق» في شاشة التعديل = `published.price` (المعتمد الآن). شارة «معدّل» تظهر إن اختلف `working_revision.payload.price_amount` أو `price_currency` عنه. حوّل المبلغين إلى رقم قبل المقارنة، فـ`published.price.amount` نص مثل `"120000.0000"`.
 - «إلغاء» في شاشة التعديل: استدعِ `DELETE /api/v1/mobile/listings/{listing}/draft` (§16.6.1) فتُحذف مسودة التعديل وصورها الجديدة ويبقى المحتوى المعتمد كما هو.
@@ -3879,6 +4037,7 @@ await dio.post('/mobile/profile', data: form);
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
 | `accepted_terms_version_id` | uuid\|null | لإعلان المالك: نعم عملياً | يجب أن يساوي `id` النسخة السارية (من §15.1 أو `eligibility.brokerage_terms.id`). يُتجاهل لإعلان المكتب |
+| `feature_on_approval` | bool | لا | لإعلان المكتب فقط: «ميّز الإعلان بعد القبول». الافتراضي `false`. إرساله مع إعلان مالك يعطي `422 VALIDATION_ERROR` (الحقل ممنوع). يُحفظ في `working_revision.feature_on_approval` |
 
 **الاستجابة `200`:** `{ "listing": { … } }`. لإعلان جديد: `status = "pending_review"` و`display_status = "pending_review"` و`working_revision.status = "submitted"` و`working_revision.payload.title_ar` مملوء و`suggested_title = null`. لتعديل إعلان منشور: يبقى `display_status = "published"` ويصبح `has_pending_revision = true`.
 
@@ -3895,6 +4054,8 @@ await dio.post('/mobile/profile', data: form);
 | `REVISION_ALREADY_PENDING` | 409 | أُرسل من قبل وما زال قيد المراجعة |
 | `INVALID_LISTING_TRANSITION` | 409 | لا توجد مسودة للإرسال |
 | `LISTING_NOT_EDITABLE` | 409 | مؤرشف، أو إعلان مكتب لا يعود لمكتب المستخدم الحالي |
+| `ALLOWANCE_EXHAUSTED` | 409 | مع `feature_on_approval = true`: لا رصيد تمييز في باقة المكتب، أو لا باقة سارية |
+| `LISTING_ALREADY_FEATURED` | 409 | مع `feature_on_approval = true`: للإعلان تمييز قائم لم ينتهِ |
 
 ⚠️ `details` في `LISTING_INCOMPLETE` يكون بالشكل `{"errors": {...}}`، بخلاف `VALIDATION_ERROR` الذي يضع الحقول مباشرة في `details`. اقرأ `error.details.errors` لربط الأخطاء بحقول المعالج والرجوع للخطوة المناسبة.
 
@@ -3902,6 +4063,7 @@ await dio.post('/mobile/profile', data: form);
 - زر "إرسال للمراجعة" يُفعَّل بعد تأشير "أوافق على شروط الوساطة" (لإعلان المالك). يمكن تأشيرها مسبقاً إن كان `brokerage_terms.already_accepted = true`، لكن أرسل `accepted_terms_version_id` في كل الأحوال.
 - "إرسال التعديل للمراجعة" لإعلان مالك منشور يحتاج أيضاً `accepted_terms_version_id`: خذه من `GET eligibility?publisher_type=owner` (`brokerage_terms.id`). شاشة التعديل لا تحوي مربع الموافقة، فإن كان `already_accepted = false` (نسخة شروط جديدة) فاعرض الشروط للموافقة قبل الإرسال. إعلان المكتب لا يحتاجه.
 - خطوة المراجعة لإعلان المكتب: لا تعرض شروط الوساطة. العدّاد "N من M عقارات نشطة بباقة «…»" = `eligibility.active` من `eligibility.limit` (§16.2، `publisher_type=office`) واسم الباقة `package.name_ar` من §18.2. و"بينعرض باسم: …" = `commercial_name` من §14.2.
+- مفتاح «ميّز الإعلان بعد القبول» (إعلان المكتب): أرسل `feature_on_approval = true`. الرصيد يُفحص عند الإرسال لكنه لا يُخصم إلا عند القبول. إن تعذّر التمييز لحظة القبول (نفد الرصيد، أو الإعلان غير ظاهر، أو لا باقة سارية) يُقبل الإعلان وينشر بلا تمييز، ويصل إشعار `listing.featuring_not_applied` (§21.0)، ويستطيع المكتب تمييزه لاحقاً من §17.3. اعرض المفتاح معطّلاً إن لم يبقَ رصيد تمييز (§17.2).
 - نافذة "أرسل إعلانك": "الإعلان قيد المراجعة" مع `listing.reference`، والنص "سيظهر باسم Inside بعد قبوله، دون اسمك أو رقمك" لإعلان المالك. زر "عرض عقاراتي" ← §16.4.
 
 ### 16.12 أرشفة (بيع/أُجّر)
@@ -3990,7 +4152,7 @@ await dio.post('/mobile/profile', data: form);
 
 يزيل السبب `over_limit` عن إعلان مكتب إن كان في الباقة مكان له.
 
-**متى يضع الخادم `over_limit`؟** في مهمة مجدولة كل 15 دقيقة، وليس لحظة تفعيل الباقة أو الدفع:
+**متى يضع الخادم `over_limit`؟** فوراً عند تغيّر باقة المكتب (تفعيل باقة أو تجربة، بدء فترة مجدولة، ترقية، انتهاء) وعند قرار توثيق المكتب، ثم في مهمة مجدولة كل 15 دقيقة احتياطاً:
 1. **عودة الباقة بعد انقطاع:** حين تعود باقة سارية لمكتب موثّق ونشِط أُخفيت إعلاناته بالسبب `subscription` (انتهاء الباقة، أو مكتب غير موثّق)، تعود هذه الإعلانات الأحدث نشراً أولاً (الإعلان قيد المراجعة الأولى يأتي آخراً)، ما دام عدد إعلاناته المحتسبة (المنشورة وقيد المراجعة غير المخفية) أقل من `listing_limit`. ما يزيد يبقى مخفياً بالسبب `over_limit`. المسودات والإعلانات التي لها سبب إخفاء آخر تفقد `subscription` فقط ولا تأخذ `over_limit`.
 2. **إعلانات أكثر من الحد والباقة سارية:** مثلاً بعد بدء تجديد بباقة أصغر، أو بعد ظهور إعلان كان مخفياً لسبب آخر (تأكيد الإتاحة §17.1، أو رفع الإخفاء الإداري، أو إعادة تفعيل مكتب موقوف)، أو بعد أن تنقل الإدارة إعلانات مالك إلى المكتب (وهنا يحدث فوراً). يُبقي الخادم الإعلانات قيد المراجعة الأولى والأحدث نشراً حتى الحد، ويُخفي الأقدم نشراً بالسبب `over_limit`. قد لا يكون الإعلان المخفي هو الذي ظهر للتو.
 
@@ -4417,7 +4579,7 @@ await dio.post('/mobile/profile', data: form);
 - لا تعرض `days_remaining` و`period_progress` من `next_subscription` كأنها للفترة الحالية: `days_remaining` محسوب حتى نهاية الفترة التالية، و`period_progress` = 0.
 - ما دام التجديد مدفوعاً لا يصل تذكير انتهاء الباقة ولا إشعار انتهائها.
 - بعد تأكيد دفع تجديد باقة النزول المعلّق (§18.5) يصبح `scheduled_change` = `null`، وتظهر الباقة الجديدة في `next_subscription`.
-- عقارات المكتب تتبع الباقة خلال 15 دقيقة تقريباً، دون إشعار. بعد تفعيل باقة لمكتب موثّق ونشِط أُخفيت عقاراته لانتهاء الباقة، تعود العقارات التي ليس لها سبب إخفاء آخر حتى `counters.listing_limit`. وإن بدأت فترة بحد أصغر من عدد العقارات الظاهرة (تجديد بباقة أصغر مثلاً) يُخفي الخادم الأقدم نشراً. في الحالتين يبقى الزائد مخفياً بالسبب `over_limit`، ويختار المكتب ما يظهر منه (§16.14، §16.15).
+- عقارات المكتب تتبع الباقة فوراً، دون إشعار: عند التفعيل والتجربة وبدء الفترة المجدولة والترقية والانتهاء، وعند قرار توثيق المكتب. أعد جلب §16.4 بعد التفعيل لترى الأرقام الجديدة. بعد تفعيل باقة لمكتب موثّق ونشِط أُخفيت عقاراته لانتهاء الباقة، تعود العقارات التي ليس لها سبب إخفاء آخر حتى `counters.listing_limit`. وإن بدأت فترة بحد أصغر من عدد العقارات الظاهرة (تجديد بباقة أصغر مثلاً) يُخفي الخادم الأقدم نشراً. في الحالتين يبقى الزائد مخفياً بالسبب `over_limit`، ويختار المكتب ما يظهر منه (§16.14، §16.15).
 - حالة "الاشتراك منتهٍ": إن كان `grants_entitlement = false` و(`status = expired` أو `ends_at` مضى) فاعرض "الاشتراك منتهٍ" وتاريخ الانتهاء `ends_at`. الخادم لا يعيد `null` هنا، بل أحدث اشتراك.
 - سطر الباقة (مثل "باقة «احترافية» · تتجدد خلال 12 يوم" في الرئيسية وحسابي): اكتب "تتجدد خلال N يوم" فقط إن وُجد `next_subscription`، وإلا "تنتهي خلال N يوم"، و`N` = `subscription.days_remaining` (لا من `next_subscription`). عند `origin = trial` اكتب "التجربة المجانية" بدل اسم الباقة، وعند `status = scheduled` "تبدأ في `starts_at`".
 - بانر قرب الانتهاء ("تنتهي التجربة المجانية خلال 7 أيام…" / "تنتهي باقة «…» بعد 7 أيام (…)"): اعرضه حين `grants_entitlement = true` و`days_remaining ≤ 7` و`next_subscription = null`، فيختفي بعد دفع التجديد. النص "التجربة المجانية" إن كان `origin = trial`، وإلا "باقة «`package.name_ar`»" مع `ends_at`.
@@ -4563,7 +4725,7 @@ await dio.post('/mobile/profile', data: form);
 - `amount`: المبلغ المستحق بعد الخصم، مقرّباً لمنزلتين، وهو نفس المبلغ الذي يُطلب عند الدفع (§23.2).
 - `gateway_amount`: المبلغ المستحق بعد الخصم بالليرة السورية بعملة البوابة. إن كانت عملة الباقة `SYP` يكون المبلغ نفسه مقرّباً لليرة و`rate = "1"`. وإلا يُضرب بأحدث سعر صرف USD→SYP ساري (نفس مصدر `GET public/exchange-rates/current`) ويُقرّب لليرة. يكون `null` إن لم يوجد سعر صرف.
 - `payment_required`: true عندما يكون `amount` أكبر من صفر.
-- `discount`: الخصم الخاص الممنوح للمكتب على نسخة الباقة المختارة (§18.4)، أو `null`. يظهر فقط مع `new` و`renewal`، ولا يُطبَّق على `upgrade`. الحقول: `special_discount_id`، و`discount_type` (`percentage` أو `fixed_amount`)، و`percentage` (نص مثل `"15.00"`، أو `null` للمبلغ الثابت)، و`amount` = `{amount, currency}` قيمة الخصم، و`valid_until`. إن غطّى الخصم السعر كاملاً يصبح `amount` صفراً و`payment_required = false`، والدفع (§23.2) يعيد `PAYMENT_NOTHING_TO_PAY`.
+- `discount`: الخصم الخاص الممنوح للمكتب على نسخة الباقة المختارة (§18.4)، أو `null`. يظهر فقط مع `new` و`renewal`، ولا يُطبَّق على `upgrade`. الحقول: `special_discount_id`، و`discount_type` (`percentage` أو `fixed_amount`)، و`percentage` (نص مثل `"15.00"`، أو `null` للمبلغ الثابت)، و`amount` = `{amount, currency}` قيمة الخصم، و`valid_until`، و`max_uses` (عدد مرات الاستخدام المسموحة)، و`uses_remaining` (المتبقي منها، ولا يقل عن 0). إن غطّى الخصم السعر كاملاً يصبح `amount` صفراً و`payment_required = false`، والدفع (§23.2) يعيد `PAYMENT_NOTHING_TO_PAY`.
 
 مثال تجديد «احترافية» (59 USD) مع خصم 15%:
 ```json
@@ -4577,7 +4739,9 @@ await dio.post('/mobile/profile', data: form);
       "discount_type": "percentage",
       "percentage": "15.00",
       "amount": { "amount": "8.85", "currency": "USD" },
-      "valid_until": "2027-01-01T00:00:00.000Z"
+      "valid_until": "2027-01-01T00:00:00.000Z",
+      "max_uses": 1,
+      "uses_remaining": 1
     },
     "gateway_amount": { "amount": "651950", "currency": "SYP", "rate": "13000", "rate_effective_at": "2026-12-14T08:00:00.000Z" },
     "effective_at": "2026-12-22T09:00:00.000Z",
@@ -4588,7 +4752,7 @@ await dio.post('/mobile/profile', data: form);
 ```
 اعرض السعر من `target.price`، والخصم من `discount.amount`، والمطلوب من `amount`. قد يختلف مجموع الخصم والمطلوب عن السعر بفارق 0.01 بسبب التقريب، فلا تحسب شيئاً في التطبيق.
 
-شريط "عرض خاص لمكتبك" في الدفع: النسبة من `discount.percentage`، و"ساري لحد …" = اليوم السابق لـ`valid_until` بتوقيت دمشق (النهاية غير مشمولة: الخصم ساري ما دام الآن قبل `valid_until`)، و"مرة وحدة" = `max_uses − used_count` من §18.4 للعنصر الذي `id` فيه = `discount.special_discount_id`.
+شريط "عرض خاص لمكتبك" في الدفع: النسبة من `discount.percentage`، و"ساري لحد …" = اليوم السابق لـ`valid_until` بتوقيت دمشق (النهاية غير مشمولة: الخصم ساري ما دام الآن قبل `valid_until`)، و"مرة وحدة" = `discount.uses_remaining` من عرض السعر نفسه (لا حاجة لاستدعاء §18.4).
 
 **أخطاء خاصة بهذه العملية:**
 
@@ -4653,7 +4817,7 @@ await dio.post('/mobile/profile', data: form);
 
 ⚠️ **ملاحظة:** الخادم يسجّل طلب النزول ويعرضه في `scheduled_change` ما دام الاشتراك `active`. بعد انتهاء الاشتراك يصل `scheduled_change = null`. لا يوجد تجديد تلقائي: يُنفَّذ النزول عندما يدفع المكتب تجديد باقة النزول (§18.5 يعطيها `renewal`، والدفع عبر §23.2)، فتظهر في `next_subscription` (§18.2) ويختفي `scheduled_change`. دفع تجديد الباقة الحالية أو ترقية يلغي النزول المعلّق. إن لم يدفع المكتب قبل نهاية الفترة ينتهي الاشتراك ولا يُطبَّق النزول.
 
-"العقارات التي تبقى ظاهرة ضمن الحد" في نص التصميم: لا يختارها المكتب مسبقاً. عند بدء الباقة الأصغر، إن كانت عقارات المكتب الظاهرة أكثر من حدها، يُخفي الخادم الأقدم نشراً بالسبب `over_limit` خلال 15 دقيقة تقريباً، ثم يبدّل المكتب ما يشاء عبر §16.14 و§16.15.
+"العقارات التي تبقى ظاهرة ضمن الحد" في نص التصميم: لا يختارها المكتب مسبقاً. عند بدء الباقة الأصغر، إن كانت عقارات المكتب الظاهرة أكثر من حدها، يُخفي الخادم الأقدم نشراً بالسبب `over_limit` فوراً، ثم يبدّل المكتب ما يشاء عبر §16.14 و§16.15.
 
 قائمة «اختر العقارات الظاهرة» = `GET mobile/listings?publisher_type=office&section=active` (§16.4)، مع إسقاط كل إعلان يضم `hidden.reasons` فيه سبباً غير `over_limit`. والسطر «+ N عقار آخر» = `pagination.total` ناقص المعروض.
 
@@ -4742,6 +4906,7 @@ await dio.post('/mobile/profile', data: form);
 - **نموذج الطلب:** القوائم (الغرض، النوع، المنطقة، الحي) من الكتالوج في §8، ثم `POST mobile/requests`.
 - **تفاصيل الطلب:** `GET mobile/requests/{id}` (الطلب + السجل الزمني)، وتبويب "عروض Inside" من `GET …/offers`، وتبويب "عقارات مطابقة" من `GET …/matches`.
 - **أيقونة الأرشفة:** نافذة أسباب الإغلاق، ثم `POST …/close`.
+- **حذف طلب مرفوض أو مغلق:** `DELETE mobile/requests/{id}` (§19.5.1).
 - **بانر "ما زلت تبحث؟":** `POST …/continuation`.
 
 ### 19.0 الكائنات المستخدمة
@@ -4753,9 +4918,10 @@ await dio.post('/mobile/profile', data: form);
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `id` | uuid | معرّف الطلب |
-| `reference` | string | رقم مرجعي يُعرض للمستخدم، بصيغة `REQ-YYMMDD-XXXXXX` مثل `REQ-261215-7KQ2XM` |
+| `reference` | string | رقم مرجعي يُعرض للمستخدم، رقم تسلسلي بأربع خانات على الأقل مثل `REQ-0148` (يزيد عن أربع خانات بعد `REQ-9999`). الطلبات القديمة أُعيد ترقيمها بالترتيب نفسه حسب تاريخ إنشائها، فلا تخزّن الرقم القديم |
 | `status` | string | الحالة الداخلية: `pending_review` \| `searching` \| `offers_received` \| `viewing` \| `closed` \| `rejected` |
 | `stage` | string | مرحلة شريط التقدّم في التطبيق (الجدول أدناه). تساوي `status` إلا أن `pending_review` تصبح `under_review` |
+| `title` | object | `{ar, en}` عنوان البطاقة الجاهز، مثل `{"ar": "شقة للشراء في المزة", "en": "Apartment to buy in Mazzeh"}` (انظر الملاحظة أدناه) |
 | `criteria` | object | معايير البحث كما أُرسلت (الجدول أدناه) |
 | `labels` | object | أسماء عناصر الكتالوج للعرض المباشر: `property_type` و`purpose` على الشكل `{id, code, name_ar, name_en}`، و`region` و`neighborhood` على الشكل `{id, name_ar, name_en}`. أي عنصر غير محدد يكون `null` |
 | `rejection` | object \| null | فقط عند `status = rejected`: `{reason_code, reason_label: {ar, en}, note}`. قيم `reason_code` في فقرة **الرفض** أدناه. `note` قد تكون `null` إلا مع `other` |
@@ -4786,7 +4952,7 @@ await dio.post('/mobile/profile', data: form);
 | `description` | string \| null | الوصف |
 | `rent_duration_months` | int \| null | مدة الإيجار بالأشهر، ولها قيمة فقط إذا كان الغرض `rent` |
 
-> **ملاحظة:** لا يوجد حقل عنوان للطلب. العنوان الظاهر في التصميم ("شقة للشراء في المزة") يركّبه التطبيق من `labels`: `property_type.name_ar` + ("للشراء" إذا كان `purpose.code = sale`، و"للإيجار" إذا كان `rent`) + " في " + `region.name_ar`. لا تستخدم `purpose.name_ar` هنا لأنها "بيع"/"إيجار". هذه نفس صيغة `data.summary_ar` في إشعار العروض (§21.1)، وهي تستخدم المنطقة لا الحي، فاستخدم المنطقة أيضاً حتى يتطابق النصّان. أما سطر المعايير في طلباتي ("شقة · بيع · المزة") فيستخدم `purpose.name_ar`.
+> **ملاحظة:** العنوان الظاهر في التصميم ("شقة للشراء في المزة") يصل جاهزاً في `title.ar` (و`title.en`)، فلا تركّبه في التطبيق. يبنيه الخادم من نوع العقار ثم «للشراء» أو «للإيجار» ثم «في» والمنطقة (لا الحي)، وهو النص نفسه الذي تحمله الإشعارات في `data.summary_ar`/`summary_en` (§21.0). إن لم تتوفر بيانات الكتالوج يصل «طلب عقار». أما سطر المعايير في طلباتي ("شقة · بيع · المزة") فيُبنى من `labels` ويستخدم `purpose.name_ar`.
 
 #### مراحل الطلب (`status` ← `stage`)
 
@@ -4809,8 +4975,9 @@ await dio.post('/mobile/profile', data: form);
 - **أين يقرأ التطبيق سبب الرفض:** في كائن الطلب من `rejection.reason_code` و`rejection.reason_label.ar` (أو `.en`) و`rejection.note`. وفي إشعار `request.rejected` من `data.reason_code` و`data.reason_ar` (أو `data.reason_en`)، وفيه نص السبب مع ملاحظة الموظف جاهزاً. أما حدث `request.rejected` في السجل الزمني فيحمل في `payload` الرمز `reason_code` و`note` فقط بلا نص، فخذ النص من `rejection.reason_label` في الطلب نفسه. لا يوجد مسار يعيد قائمة الأسباب، وقد تُضاف أسباب جديدة كما أُضيف `unrealistic_budget`، فاعرض النص كما يصل من الخادم ولا تربط الرموز بنصوص ثابتة داخل التطبيق.
 - **الدمج:** يستطيع الموظف دمج طلب مكرر ما زال قيد المراجعة في طلب مفتوح آخر للمستخدم نفسه. يصبح المكرر `closed` مع `closure.reason = "merged"`، و`closure.merged_into_reference` يحمل رقم الطلب الذي بقي. لا يصل إشعار في هذه الحالة.
 - **العودة إلى المراجعة:** تعديل أي معيار أساسي (`purpose_id`، `property_type_id`، `region_id`، `neighborhood_id`، `budget_min`، `budget_max`، `budget_currency`) في طلب مقبول يعيده إلى `pending_review` وتختفي مطابقاته حتى يُقبل من جديد. عند القبول الجديد يعود إلى `searching` حتى لو كانت عروض قد وصلت سابقاً. أما تعديل المعايير الأخرى (الغرف، المساحة، الوصف…) فيُبقي الحالة كما هي ويعيد حساب المطابقات.
-- **"ما زلت تبحث؟":** النشاط هو الإنشاء، والقبول، والتعديل، ووصول عروض جديدة، والرد على عرض، والإجابة بـ "نعم". إذا مرّ **30 يوماً** على طلب مفتوح بلا نشاط يسأل النظام الباحث مرة واحدة: يصل إشعار `request.continuation_question` وعليه زرّا رد مباشر `yes` و`no` (§21.0)، ويصبح `pending_continuation_question = true`. "نعم" تعيد العدّ من البداية، و"لا" تغلق الطلب بسبب `no_longer_searching`. إذا لم يجب الباحث خلال 7 أيام يُعلَّم الطلب داخلياً للموظف فقط، ولا يُغلق تلقائياً.
+- **"ما زلت تبحث؟":** النشاط هو الإنشاء، والقبول، والتعديل، ووصول عروض جديدة، والرد على عرض، والإجابة بـ "نعم". إذا مرّ **30 يوماً** على طلب مفتوح بلا نشاط يسأل النظام الباحث مرة واحدة: يصل إشعار `request.continuation_question` وعليه ثلاثة أزرار رد مباشر `yes` و`found` و`close` (§21.0)، ويصبح `pending_continuation_question = true`. «إي، لسا عم دوّر» تعيد العدّ من البداية، و«لقيت عقار» تغلق الطلب عبر §19.5 بالسبب `found_via_inside` أو `found_elsewhere`، و«ما عاد بدي، سكّر الطلب» تغلقه بسبب `no_longer_searching`. إذا لم يجب الباحث خلال 7 أيام يُعلَّم الطلب داخلياً للموظف فقط، ولا يُغلق تلقائياً.
 - **قيم `closure.reason`:** `found_via_inside` (وجدت عقاراً عبر Inside)، `found_elsewhere` (وجدت عقاراً من خارج Inside)، `no_longer_searching` (لم أعد أبحث)، `merged` (دُمج في طلب آخر)، `account_deleted` (أُغلق بحذف الحساب).
+- **الحذف من «طلباتي»:** الطلب المرفوض أو المغلق يستطيع صاحبه حذفه (§19.5.1). الحذف يخفيه عن الباحث فقط، ويبقى عند فريق INSIDE. الطلب المحذوف لا يظهر في §19.1 ولا يدخل في `pagination.total` ولا في `summary.open_count`، وكل مساراته الأخرى تعيد `404`.
 
 **كيف تعمل المطابقة التلقائية (للعلم):** يُعتبر العقار المنشور مطابقاً إذا كان له الغرض نفسه والنوع نفسه، وكان في الحي المطلوب (أو في المنطقة المطلوبة وما تحتها إذا لم يُحدَّد حي)، وكان سعره **بنفس العملة** (بدون تحويل) بين الحد الأدنى والأقصى للميزانية مع هامش يحدده الفريق (افتراضياً 10%). وإذا حدّد الباحث الغرف أو المساحة فيجب أن يساويها العقار أو يزيد عليها.
 
@@ -4871,7 +5038,7 @@ await dio.post('/mobile/profile', data: form);
 
 `GET /api/v1/mobile/requests` · **المصادقة:** Bearer مطلوب · **الشاشة:** طلباتي، والبانر أعلى "طلب عقار"
 
-تعيد كل طلبات المستخدم (المفتوحة والمغلقة والمرفوضة)، الأحدث أولاً، 20 طلباً في الصفحة، مع ملخّص الحد المسموح.
+تعيد كل طلبات المستخدم (المفتوحة والمغلقة والمرفوضة) ما عدا التي حذفها (§19.5.1)، الأحدث أولاً، 20 طلباً في الصفحة، مع ملخّص الحد المسموح.
 
 **المدخلات** (query): `page` فقط. لا توجد فلاتر ولا `per_page`.
 
@@ -4881,9 +5048,10 @@ await dio.post('/mobile/profile', data: form);
   "items": [
     {
       "id": "9d1c6f2e-3b7a-4c51-9a3e-5f2b8c7d1e40",
-      "reference": "REQ-261215-7KQ2XM",
+      "reference": "REQ-0148",
       "status": "offers_received",
       "stage": "offers_received",
+      "title": { "ar": "شقة للشراء في المزة", "en": "Apartment to buy in Mazzeh" },
       "criteria": {
         "purpose_id": "0b5a1c2d-1111-4e2f-9a3b-000000000001",
         "property_type_id": "0b5a1c2d-2222-4e2f-9a3b-000000000002",
@@ -4931,9 +5099,11 @@ await dio.post('/mobile/profile', data: form);
 - سطر البطاقة "شقة · بيع · المزة · حتى 95,000 USD · 3 غرف" يُبنى من `labels` و`criteria`. وعندما `labels.purpose.code = rent` اكتب "شهرياً" بعد الميزانية، و"N شهر" من `criteria.rent_duration_months` إن وُجد. و"2 عروض من Inside · 2 مطابقات" من `offers_count` و`matches_count`.
 - لون الشارة من `stage`. البطاقة المرفوضة تعرض `rejection.reason_label.ar`، ومعها `rejection.note` إذا وُجدت، وزرّها "تعديل الطلب وإعادة إرساله" يرسل طلباً جديداً (انظر §19.4).
 - الطلب المغلق يظهر في القائمة بشارة "مغلق" (`stage = closed`) وسطر السبب من `closure.reason` (النصوص في §19.0)، ومع `merged` اعرض "دُمج في `closure.merged_into_reference`". التصميم لا يحوي بطاقة مغلقة، فاستخدم نمط البطاقة المرفوضة بلون محايد.
+- عنوان البطاقة = `title.ar` (أو `title.en`).
+- زر «حذف» يظهر على البطاقة المرفوضة والمغلقة فقط، ويستدعي §19.5.1.
 - سطر "طلباتي" في حسابي: "N طلبات" = `summary.open_count`، و"واحد وصلته عروض" = عدد العناصر التي `stage = offers_received`، والشارة = مجموع `unanswered_offers_count` للطلبات المفتوحة فقط (`status` ليست `closed` ولا `rejected`)، لأن الطلب المغلق أو المرفوض يحتفظ بعدّاد عروضه غير المجاب عليها.
 - بطاقة الفرد في الرئيسية: "طلبك: …" = عنوان أول طلب مفتوح فيه `unanswered_offers_count > 0` (وإلا أحدث طلب مفتوح)، و"وصلك N عروض جديدة" = `unanswered_offers_count` له. "عرض جديد" = مجموع `unanswered_offers_count` للطلبات المفتوحة، و"طلب مفتوح" = `summary.open_count`. زر "عرض العروض" يفتح §19.8 لذلك الطلب.
-- بانر "ما زلت تبحث عن…؟" يظهر لكل طلب فيه `pending_continuation_question = true`، وزرّاه يستدعيان §19.6.
+- بانر "ما زلت تبحث عن…؟" يظهر لكل طلب فيه `pending_continuation_question = true`، وأزراره الثلاثة كما في §19.6: «إي، لسا عم دوّر» و«ما عاد بدي، سكّر الطلب» تستدعيان §19.6، و«لقيت عقار» يستدعي §19.5.
 
 ### 19.2 إنشاء طلب
 
@@ -4968,9 +5138,10 @@ await dio.post('/mobile/profile', data: form);
 {
   "request": {
     "id": "9d1c6f2e-3b7a-4c51-9a3e-5f2b8c7d1e40",
-    "reference": "REQ-261215-7KQ2XM",
+    "reference": "REQ-0148",
     "status": "pending_review",
     "stage": "under_review",
+    "title": { "ar": "شقة للشراء في المزة", "en": "Apartment to buy in Mazzeh" },
     "criteria": { "...": "انظر §19.0" },
     "labels": { "...": "انظر §19.0" },
     "rejection": null,
@@ -4992,7 +5163,7 @@ await dio.post('/mobile/profile', data: form);
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
-| `OPEN_REQUEST_LIMIT_REACHED` | 409 | لدى المستخدم 3 طلبات مفتوحة. اعرض ورقة "بلغت حد الطلبات" (عندك 3 طلبات مفتوحة) مع "أغلق أحد طلباتك من طلباتي لإرسال طلب جديد". اعرضها أيضاً قبل الإرسال إذا فُتح النموذج و`summary.can_create = false` |
+| `OPEN_REQUEST_LIMIT_REACHED` | 409 | لدى المستخدم 3 طلبات مفتوحة. اعرض ورقة "بلغت حد الطلبات" (عندك 3 طلبات مفتوحة) مع "أغلق أحد طلباتك من طلباتي لإرسال طلب جديد". اعرضها أيضاً قبل الإرسال إذا فُتح النموذج و`summary.can_create = false`. `details = {open_count, open_limit, open_requests}`، و`open_requests` قائمة الطلبات المفتوحة الأحدث أولاً: `[{id, reference, title: {ar, en}, status, stage}]` |
 | `VALIDATION_ERROR` | 422 | من الحالات غير الواضحة: لا منطقة ولا حي (الخطأ على `region_id`)، أو الحي خارج المنطقة (على `neighborhood_id`)، أو الحد الأدنى أكبر من الأقصى (على `budget_max`)، أو مدة إيجار مع غرض غير الإيجار |
 
 **ملاحظات للواجهة:**
@@ -5001,7 +5172,7 @@ await dio.post('/mobile/profile', data: form);
 - "أي طابق" تعني عدم إرسال `floor`.
 - منتقي المنطقة أو الحي يحتاج استدعاءين: §8.2 بـ `q` للمحافظات والمناطق، و§8.3 بـ `q` للأحياء، لأن بحث §8.2 لا يعيد أحياء.
 - بعد `201` اعرض شاشة "طلب عقار/تم الإرسال" من `request` نفسه بلا استدعاء آخر: الشارة من `stage` (`under_review` = قيد المراجعة)، والرقم `reference`، والبطاقة من `labels` و`criteria`.
-- قائمة ورقة "بلغت حد الطلبات" = عناصر `GET mobile/requests` (§19.1) التي `status` فيها ليست `closed` ولا `rejected` (الشارة من `stage`، والعنوان من `labels` كما في §19.0). الخطأ 409 لا يحمل القائمة. إن لم تجد في الصفحة الأولى عدد الطلبات المذكور في `open_count` فاطلب الصفحة التالية.
+- قائمة ورقة "بلغت حد الطلبات" تأتي مع الخطأ نفسه في `error.details.open_requests`: العنوان `title.ar`، والرقم `reference`، والشارة من `stage`. الضغط على عنصر يفتح تفاصيله (§19.3) بالمعرّف `id`. إن فتحت الورقة قبل الإرسال (من `summary.can_create = false`) فخذ القائمة من عناصر §19.1 التي `status` فيها ليست `closed` ولا `rejected`.
 - **"أرسل طلب عقار بنفس المواصفات"** (`البحث/لا توجد نتائج`، §9.5): يتطلب تسجيل الدخول. افتح هذا النموذج معبّأً من فلاتر §9.5 ودع المستخدم يراجعه: `purpose_id` كما هو. `property_type_id` فقط إذا اختار نوعاً واحداً (الطلب يقبل نوعاً واحداً). `region_id` = `region_id` من البحث، وإلا `governorate_id` (المحافظة مقبولة في `region_id`). `neighborhood_id` إن وُجد. `budget_max` = `price_max` و`budget_currency` = `price_currency` (و`budget_min` = `price_min` إن وُجد)؛ إذا لم يحدد سعراً أقصى فاطلبه لأنه إلزامي. `rooms` = `rooms_min`. `area_sqm` = `area_min` فقط إذا كان ≥ 1 (فئة "أقل من 100 م²" لا تُنقل لأن `area_sqm` حد أدنى). `floor` و`furnishing` و`finishing` فقط عند قيمة واحدة. `legal_status` = اسم خيار "الوضع القانوني" المختار كنص. نص "الموقع" (`query`) يمكن وضعه في `description`.
 - **"أرسل طلب عقار مشابه"** (صفحة "لم يعد متاحاً"، §10.7): افتح هذا النموذج معبّأً مسبقاً من عنصر المفضلة: `purpose_id` = `purpose.id`، `property_type_id` = `property_type.id`، `region_id` = `location.region.id` (أو `location.governorate.id` إذا كانت `region` = `null`)، و`neighborhood_id` = `location.neighborhood.id` إن وُجد. الميزانية (`budget_max` + `budget_currency`) إلزامية. إن وُجد `last_price` في عنصر المفضلة يمكن اقتراحه، وإلا فاطلبها من المستخدم. لا يوجد حقل يربط الطلب بالعقار الأصلي؛ يمكن ذكر رقم الإعلان في `description` إن أردت. عند `409 OPEN_REQUEST_LIMIT_REACHED` اعرض الرسالة نفسها المذكورة أعلاه.
 
@@ -5053,7 +5224,9 @@ await dio.post('/mobile/profile', data: form);
 **ملاحظات للواجهة:**
 - شريط التقدّم (قيد المراجعة ← نبحث لك ← وصلتك عروض ← معاينة ← مغلق) يُبنى من `stage`. شاشة "طلب عقار/مرفوض": الشارة "مرفوض" عند `stage = rejected`، وتحتها صندوق "سبب الرفض من فريق Inside" (`rejection` في §19.0).
 - أرقام التبويبين "عروض Inside" و"عقارات مطابقة" من `offers_count` و`matches_count`، فلا حاجة لتحميل القائمتين لإظهار الأرقام.
-- أخفِ زر "تعديل الطلب" وأيقونة الأرشفة إذا كان الطلب `closed` أو `rejected`.
+- أخفِ زر "تعديل الطلب" وأيقونة الأرشفة إذا كان الطلب `closed` أو `rejected`، واعرض بدلهما زر «حذف» (§19.5.1).
+- عنوان الصفحة = `title.ar`.
+- `404` لطلب حذفه صاحبه أيضاً. احذفه من القائمة المحلية وارجع إلى «طلباتي».
 
 ### 19.4 تعديل طلب
 
@@ -5101,7 +5274,31 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- | --- |
 | `INVALID_REQUEST_TRANSITION` | 409 | الطلب مرفوض |
 
-**ملاحظات للواجهة:** إغلاق طلب مغلق أصلاً يعيد `200` بالطلب كما هو، فإعادة المحاولة آمنة. بعد الإغلاق يقلّ `open_count` بواحد في §19.1.
+**ملاحظات للواجهة:** إغلاق طلب مغلق أصلاً يعيد `200` بالطلب كما هو، فإعادة المحاولة آمنة. بعد الإغلاق يقلّ `open_count` بواحد في §19.1. هذا المسار هو أيضاً وجهة زر «لقيت عقار» في سؤال "ما زلت تبحث؟" (§19.6).
+
+### 19.5.1 حذف طلب
+
+`DELETE /api/v1/mobile/requests/{propertyRequest}` · **المصادقة:** Bearer مطلوب · **الشاشة:** «حذف» على بطاقة الطلب المرفوض أو المغلق في طلباتي، أو في تفاصيله
+
+يحذف الطلب من «طلباتي» عند صاحبه فقط، ويبقى محفوظاً عند فريق INSIDE. لا يقبل إلا طلباً `rejected` أو `closed`. لا body.
+
+**الاستجابة `200`:**
+```json
+{ "deleted": true }
+```
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `REQUEST_NOT_DELETABLE` | 409 | الطلب ما زال مفتوحاً. أغلقه أولاً (§19.5) ثم احذفه |
+| `NOT_FOUND` | 404 | الطلب غير موجود أو ليس لهذا المستخدم |
+
+**ملاحظات للواجهة:**
+- حذف طلب محذوف سابقاً يعيد `200` و`{deleted: true}` نفسه، فإعادة المحاولة آمنة.
+- بعد الحذف أزل البطاقة محلياً، أو أعد تحميل §19.1. الطلب لا يعود في القائمة ولا في `pagination.total`، وتفاصيله ومطابقاته وعروضه وتعديله وإغلاقه والرد على عروضه وعلى "ما زلت تبحث؟" كلها تعيد `404`.
+- الطلب المحذوف كان مرفوضاً أو مغلقاً، فلا يغيّر `summary.open_count`.
+- اطلب تأكيداً قبل الحذف، فلا يوجد مسار لاسترجاعه.
 
 ### 19.6 الرد على "ما زلت تبحث؟"
 
@@ -5111,7 +5308,7 @@ await dio.post('/mobile/profile', data: form);
 
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
-| `still_searching` | bool | نعم | `true` = "نعم، ما زلت أبحث": يُعاد عدّ الثلاثين يوماً ويختفي السؤال. `false` = "لا، أغلق الطلب": يُغلق بسبب `no_longer_searching` |
+| `still_searching` | bool | نعم | `true` = «إي، لسا عم دوّر»: يُعاد عدّ الثلاثين يوماً ويختفي السؤال. `false` = «ما عاد بدي، سكّر الطلب»: يُغلق بسبب `no_longer_searching` |
 
 **الاستجابة `200`:** `{ "request": { … } }` وفيه `pending_continuation_question = false`.
 
@@ -5121,9 +5318,9 @@ await dio.post('/mobile/profile', data: form);
 | --- | --- | --- |
 | `NO_PENDING_CONTINUATION_QUESTION` | 409 | لا يوجد سؤال معلّق: لم يُسأل، أو أجاب سابقاً، أو أن الطلب لم يعد مفتوحاً |
 
-**ملاحظات للواجهة:** اعرض البانر فقط إذا كانت `pending_continuation_question = true`. نص "مرّ 30 يوماً دون نشاط على الطلب" ثابت يكتبه التطبيق. الإشعار `request.continuation_question` يحمل زرّين: `yes` يستدعي هذا المسار بـ `still_searching = true`، و`no` بـ `still_searching = false` (§21.0). هذا المسار لا يعلّم الإشعار كمقروء، فاستدعِ `POST mobile/notifications/{id}/read` بعد النجاح.
-- يمكن عرض السؤال كنافذة فوق الرئيسية (تصميم "إشعار/ما زلت تبحث؟"): عند فتح الرئيسية اطلب §19.1 واعرض النافذة لأول طلب فيه `pending_continuation_question = true`، أو عند الضغط على إشعار `request.continuation_question` للطلب `data.request_id`. عنوان الطلب داخل النص من `labels` (§19.0).
-- زر "لقيت عقار" ليس جواباً لهذا المسار: استدعِ §19.5 `POST …/close` بالسبب `found_via_inside` أو `found_elsewhere` (اسأل المستخدم أين وجده، أو افتح نافذة أسباب الإغلاق 05c). الإغلاق يُسقط السؤال المعلّق.
+**ملاحظات للواجهة:** اعرض البانر فقط إذا كانت `pending_continuation_question = true`. نص "مرّ 30 يوماً دون نشاط على الطلب" ثابت في البانر، وفي الإشعار يصل العدد في `data.inactive_days`. الإشعار `request.continuation_question` يحمل ثلاثة أزرار (§21.0): `yes` يستدعي هذا المسار بـ `still_searching = true`، و`found` يستدعي §19.5، و`close` يستدعي هذا المسار بـ `still_searching = false`. هذا المسار لا يعلّم الإشعار كمقروء، فاستدعِ `POST mobile/notifications/{id}/read` بعد النجاح.
+- يمكن عرض السؤال كنافذة فوق الرئيسية (تصميم "إشعار/ما زلت تبحث؟"): عند فتح الرئيسية اطلب §19.1 واعرض النافذة لأول طلب فيه `pending_continuation_question = true`، أو عند الضغط على إشعار `request.continuation_question` للطلب `data.request_id`. عنوان الطلب داخل النص من `title.ar` (§19.0)، أو من `data.summary_ar` في الإشعار.
+- زر «لقيت عقار» (`found`) ليس جواباً لهذا المسار: اسأل المستخدم أين وجد العقار («عبر Inside» أو «من خارج Inside»)، ثم استدعِ §19.5 `POST …/close` بالسبب `found_via_inside` أو `found_elsewhere`. الإغلاق يُسقط السؤال المعلّق.
 
 ### 19.7 العقارات المطابقة
 
@@ -5285,6 +5482,7 @@ await dio.post('/mobile/profile', data: form);
 | POST | `/api/v1/mobile/requests` | Bearer | إنشاء طلب عقار |
 | GET | `/api/v1/mobile/requests/{propertyRequest}` | Bearer | تفاصيل طلب وسجله الزمني |
 | PATCH | `/api/v1/mobile/requests/{propertyRequest}` | Bearer | تعديل معايير الطلب |
+| DELETE | `/api/v1/mobile/requests/{propertyRequest}` | Bearer | حذف طلب مرفوض أو مغلق من طلباتي |
 | POST | `/api/v1/mobile/requests/{propertyRequest}/close` | Bearer | إغلاق الطلب بسبب |
 | POST | `/api/v1/mobile/requests/{propertyRequest}/continuation` | Bearer | جواب "ما زلت تبحث؟" |
 | GET | `/api/v1/mobile/requests/{propertyRequest}/matches` | Bearer | العقارات المطابقة تلقائياً |
@@ -5575,7 +5773,7 @@ new ──► contacted ──► scheduled ──► executed
 > **الشاشات في التصميم:** `الاشعارات.png`
 > الأمثلة تعرض محتوى `data` فقط.
 
-مركز الإشعارات داخل التطبيق لكل مستخدم مسجّل: قائمة الإشعارات، وشارة غير المقروء، و"قراءة الكل"، وتفضيلات الإشعارات، وتسجيل توكن الجهاز للإشعارات الفورية. كل إشعار يُحفظ في الصندوق داخل التطبيق دائماً. ⚠️ **الإرسال الفوري (Push/FCM) مبني في الخادم لكنه لا يعمل حتى يُهيَّأ مزوّد FCM** (ملحق أ.2): تسجيل التوكن يعمل دائماً، وبدون تهيئة المزوّد لا يرسل الخادم شيئاً. لذلك اعتمد على هذا الصندوق وعلى شارة `unread-count`.
+مركز الإشعارات داخل التطبيق لكل مستخدم مسجّل: قائمة الإشعارات، وشارة غير المقروء، و"قراءة الكل"، وتفضيلات الإشعارات، وتسجيل توكن الجهاز للإشعارات الفورية. كل إشعار يُحفظ في الصندوق داخل التطبيق دائماً. ⚠️ **الإرسال الفوري (Push/FCM) مبني في الخادم لكنه لا يعمل حتى يُهيَّأ مزوّد FCM** (ملحق أ.2): وصول الإشعار إلى الجهاز يحتاج بيانات اعتماد Firebase على الخادم (`PUSH_DRIVER=fcm` و`FCM_PROJECT_ID` و`FCM_CREDENTIALS`) مع تشغيل عامل الطوابير والمجدول. تسجيل التوكن يعمل دائماً، وبدون التهيئة يُسجَّل الإرسال «متخطّى» ولا يصل شيء للجهاز. الصندوق داخل التطبيق يعمل في الحالتين، فاعتمد عليه وعلى شارة `unread-count`.
 
 تسلسل الاستدعاءات: عند فتح التطبيق وبعد الدخول سجّل التوكن (`POST devices`) واطلب `unread-count` لشارة الجرس. في الشاشة استدعِ `GET mobile/notifications` و`GET preferences`. الضغط على إشعار يستدعي `POST {id}/read` ثم ينتقل حسب `data.screen`.
 
@@ -5609,10 +5807,11 @@ new ──► contacted ──► scheduled ──► executed
 
 | `key` | `label_ar` | ماذا يفعل التطبيق |
 | --- | --- | --- |
-| `yes` | نعم، ما زلت أبحث | `POST /api/v1/mobile/requests/{data.request_id}/continuation` بالجسم `{ "still_searching": true }` |
-| `no` | لا، أغلق الطلب | المسار نفسه بالجسم `{ "still_searching": false }`، ويُغلق الطلب بسبب `no_longer_searching` |
+| `yes` | إي، لسا عم دوّر | `POST /api/v1/mobile/requests/{data.request_id}/continuation` بالجسم `{ "still_searching": true }` |
+| `found` | لقيت عقار | اسأل المستخدم أين وجد العقار («عبر Inside» أو «من خارج Inside»)، ثم `POST /api/v1/mobile/requests/{data.request_id}/close` بالجسم `{ "reason": "found_via_inside" }` أو `{ "reason": "found_elsewhere" }` (§19.5) |
+| `close` | ما عاد بدي، سكّر الطلب | `POST /api/v1/mobile/requests/{data.request_id}/continuation` بالجسم `{ "still_searching": false }`، ويُغلق الطلب بسبب `no_longer_searching` |
 
-هنا لا تُرسل قيمة `key` كما هي، بل تتحول إلى `true` أو `false` (تفاصيل المسار وأخطاؤه في §19.6). هذا الرد أيضاً لا يعلّم الإشعار كمقروء، فاستدعِ `POST mobile/notifications/{id}/read` بعد نجاحه. إذا عاد `409 NO_PENDING_CONTINUATION_QUESTION` فالسؤال أُجيب سابقاً أو لم يعد الطلب مفتوحاً: علّم الإشعار كمقروء وحدّث الطلب.
+هنا لا تُرسل قيمة `key` كما هي: `yes` و`close` تتحولان إلى `true` أو `false` (تفاصيل المسار وأخطاؤه في §19.6)، و`found` تفتح سؤالاً في التطبيق ثم تستدعي مسار الإغلاق. المفتاح القديم `no` لم يعد يُرسل؛ `close` حلّ محله. هذا الرد أيضاً لا يعلّم الإشعار كمقروء، فاستدعِ `POST mobile/notifications/{id}/read` بعد نجاحه. إذا عاد `409 NO_PENDING_CONTINUATION_QUESTION` فالسؤال أُجيب سابقاً أو لم يعد الطلب مفتوحاً: علّم الإشعار كمقروء وحدّث الطلب. وإذا عاد `404` فقد حذف المستخدم الطلب (§19.5.1): علّم الإشعار كمقروء وأخفِ أزراره.
 
 #### أنواع الإشعارات التي يستقبلها تطبيق العميل
 
@@ -5621,29 +5820,34 @@ new ──► contacted ──► scheduled ──► executed
 | `type` | يصل إلى | `data.screen` | مفاتيح `data` الأخرى | الوجهة المقترحة |
 | --- | --- | --- | --- | --- |
 | `request.accepted` | صاحب الطلب | `property_request` | `request_id`, `reference` | تفاصيل الطلب §19.3 |
-| `request.rejected` | صاحب الطلب | `property_request` | `request_id`, `reference`, `reason_code`, `reason_ar`, `reason_en` | تفاصيل الطلب. قيمة `reason_ar` هي نص السبب جاهزاً مع ملاحظة الموظف إن وُجدت |
+| `request.rejected` | صاحب الطلب | `property_request` | `request_id`, `reference`, `reason_code`, `reason_ar`, `reason_en`، `summary_ar`, `summary_en` (عنوان الطلب، مثل «شقة للإيجار في المالكي») | تفاصيل الطلب، وفيها السبب وزر التعديل. العنوان «انرفض طلبك «شقة للإيجار في المالكي»» والنص «شوف السبب وعدّل الطلب». قيمة `reason_ar` هي نص السبب جاهزاً مع ملاحظة الموظف إن وُجدت |
 | `request.closed` | صاحب الطلب | `property_request` | `request_id`, `reference` | تفاصيل الطلب. يُرسل فقط عندما يغلق **الموظف** الطلب |
-| `request.continuation_question` | صاحب الطلب | `property_request` | `request_id`, `reference` | **زرّا `actions` على الإشعار نفسه** (`yes` / `no`، انظر أعلاه)، أو تفاصيل الطلب مع سؤال "ما زلت تبحث؟" (§19.6) |
+| `request.continuation_question` | صاحب الطلب | `property_request` | `request_id`, `reference`, `summary_ar`, `summary_en` (عنوان الطلب)، `inactive_days` (int، أيام بلا نشاط، حالياً 30) | **ثلاثة أزرار `actions` على الإشعار نفسه** (`yes` / `found` / `close`، انظر أعلاه)، أو تفاصيل الطلب مع سؤال "ما زلت تبحث؟" (§19.6). العنوان «ما زلت تبحث عن «شقة للشراء في المزة»؟» والنص «جاوب حتى نضل نبعتلك عروض» |
 | `offer.received` | صاحب الطلب | `property_request_offers` | `request_id`, `reference`, `count` (int)، `offers_ar`, `offers_en` (عبارة العدد، مثل «وصلك عرضان جديدان»)، `summary_ar`, `summary_en` (ملخّص الطلب، مثل «شقة للشراء في المزة») | تبويب "عروض Inside" §19.8. العنوان مثل «وصلك عرضان جديدان على طلبك»، والنص هو ملخّص الطلب |
 | `request.matches_digest` | صاحب الطلب | `my_requests` | `count` (int), `request_ids` (مصفوفة uuid)، ومعهما `request_id` و`reference` **فقط إذا شمل طلباً واحداً**، و`matches_ar`, `matches_en` (العنوان، مثل «3 عقارات جديدة تطابق طلبك» أو «… طلباتك») | إذا وُجد `request_id` فافتح تبويب المطابقات لذلك الطلب، وإلا افتح "طلباتي". يصل مرة واحدة يومياً كحد أقصى، ونصه «نرسل هذا الملخص مرة يوميًا كحد أقصى.». ⚠️ الرقم في العنوان هو عدد العقارات المختلفة، أما `count` فعدد المطابقات، وقد يكون أكبر إذا طابق عقار واحد أكثر من طلب. لا تبنِ العنوان من `count` |
 | `service_request.status_changed` | صاحب طلب الخدمة | `service_request` | `service_request_id`, `reference`, `service_code`, `service_ar`, `service_en` (اسم الخدمة)، `status`, `status_ar`, `status_en`, `status_phrase_ar`, `status_phrase_en` (نهاية العنوان: `contacted` «قيد التنسيق»، `scheduled` «أصبح مجدولاً»، `executed` «تم تنفيذه»، `cancelled` «أُلغي»)، `scheduled_at` (ISO-8601 \| null) | تفاصيل طلب الخدمة §20.5. العنوان مثل «طلب تصوير احترافي أصبح مجدولاً»، والنص «رقم الطلب SRV-…». سطر الموعد والمنطقة في التصميم («الخميس 10 الصبح بالمزة») غير مرسل من الخادم؛ اعرض `body` كما هو |
 | `service_request.rescheduled` | صاحب طلب الخدمة | `service_request` | `service_request_id`, `reference`, `service_code`, `scheduled_at` (ISO-8601) | تفاصيل طلب الخدمة §20.5. يصل عندما يغيّر الفريق موعد طلب مجدول، وتبقى الحالة `scheduled`. العنوان «تغيّر موعد طلب الخدمة» |
 | `inquiry.received` | الباحث الذي تواصل عبر INSIDE | `inquiries` | `inquiry_id`, `listing_reference` | استفساراتي (§13) |
 | `listing.approved` | ناشر العقار | `my_listing` | `listing_id`, `reference` | عقاري (§16) |
+| `listing.featuring_not_applied` | المكتب الناشر | `my_listing` | `listing_id`, `reference`, `reason` (رمز سبب تعذّر التمييز، مثل `ALLOWANCE_EXHAUSTED` أو `LISTING_NOT_FEATURABLE` أو `OFFICE_NOT_ENTITLED`) | عقاري (§16)، ومنه زر التمييز (§17.3). يصل بعد قبول إعلان أُرسل بـ `feature_on_approval = true` (§16.11) وتعذّر تمييزه لحظة القبول: الإعلان منشور بلا تمييز. العنوان «انقبل إعلانك بدون تمييز» |
 | `listing.rejected` | ناشر العقار | `my_listing` | `listing_id`, `reference`, `reason` (ملاحظة المراجع، أو رمز السبب إن لم توجد)، `reason_code`, `reason_ar`, `reason_en` | عقاري، وفيه زر التعديل وإعادة الإرسال. قيمة `reason_ar` هي تسمية السبب جاهزة ومعها ملاحظة المراجع إن وُجدت. النص فيه رقم الإعلان ثم `reason_ar` ثم «يمكنك تعديله وإعادة إرساله.» |
 | `listing.changes_requested` | ناشر العقار | `my_listing` | `listing_id`, `reference`, `reason`, `reason_code`, `reason_ar`, `reason_en` (مثل `listing.rejected`) | عقاري للتعديل. العنوان «إعلانك يحتاج تعديلاً»، والنص هو `reason_ar` نفسه، مثل «الصور غير مطابقة أو غير واضحة» |
 | `listing.availability_question` | ناشر العقار | `listing_availability` | `listing_id`, `reference`, `title` (عنوان الإعلان العربي، أو رقمه إن لم يكن له عنوان)، `check_id` | **أزرار `actions` على الإشعار نفسه** (انظر أعلاه)، أو شاشة الإتاحة §17. العنوان «هل ما زال «…» متاحًا؟» يضم `data.title`، حتى في النص الإنجليزي |
 | `organization.verification_approved` / `_rejected` / `_changes_requested` | صاحب المكتب | `my_office` | `target_id` (معرّف المكتب), `commercial_name`, `reason` | حساب المكتب §14 |
-| `payment.succeeded` / `payment.failed` / `payment.transfer_rejected` | الدافع | `payment` | `payment_id`, `reference`, `purpose`، ومع `payment.succeeded` فقط: `receipt_number`, `amount`, `currency` | تفاصيل الدفعة §23.5 |
+| `organization.profile_change_approved` / `organization.profile_change_rejected` | صاحب المكتب | `my_office` | `target_id` (معرّف المكتب), `commercial_name` (الاسم بعد القرار), `reason` (سبب الرفض، `null` عند القبول) | «تعديل صفحة المكتب» §14.3. القبول: «تم اعتماد تعديل بيانات مكتبك» / «صار اسم مكتبك على Inside «…».». الرفض: «ما انقبل تعديل بيانات مكتبك» / «ما انقبل تغيير بيانات «…». السبب: …». أعد جلب §14.2 لترى `last_profile_change` |
+| `payment.succeeded` | الدافع | `payment` | `payment_id`, `reference`, `purpose`, `receipt_number`، و`amount`, `currency` (المبلغ المحصّل بعملة البوابة)، و`amount_usd` (المبلغ بعد الخصم بخانتين، مثل `"9.33"`), `price_currency` (عملة السعر، `USD`)، و`headline_ar`, `headline_en` (ما فعّله الدفع) | تفاصيل الدفعة أو الإيصال §23.5. العنوان «تم الدفع · » ثم `headline_ar`: «باقة X فعّالة» (اشتراك جديد أو ترقية)، «تجدّدت باقة X» (تجديد)، «تمييز عقارك فعّال»، «ظهورك المروّج فعّال»، أو سطر الدفعة `description.ar` إن لم يُفعَّل الشراء بعد. النص «الإيصال RCP-… · 9.33 USD» |
+| `payment.failed` | الدافع | `payment` | `payment_id`, `reference`, `purpose` | تفاصيل الدفعة §23.5 مع زر محاولة جديدة. العنوان «فشل الدفع» والنص «PAY-… · ما انخصم شي، فيك تعيد المحاولة». يصل عند فشل الدفع أو إلغائه من بوابة إلكترونية، لا في التحويل اليدوي |
+| `payment.transfer_rejected` | الدافع | `payment` | `payment_id`, `reference`, `purpose`, `reason` (سبب الرفض من الإدارة) | تفاصيل الدفعة §23.5. الإدارة لم تجد التحويل اليدوي. العنوان «لم نتمكن من تأكيد دفعتك» والنص «الدفعة PAY-…: » ثم السبب |
 | `organization.capability_approved` / `_rejected` / `_changes_requested` | صاحب المكتب أو الشركة | `my_office` | `target_id`, `capability_type`, `commercial_name`, `reason` | حالة القدرة §22.11 (مشترك في `data.screen` مع توثيق المكتب، فميّزه بـ `type`) |
 | `subscription.activated` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at` (تاريخ `YYYY-MM-DD`) | الباقة §18 |
-| `subscription.expiring_seven_days` / `subscription.expiring_one_day` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at`, `is_trial` (bool)، `subject_ar`, `subject_en` («تجربة المكتب» أو «باقتك»)، `action_ar`, `action_en` (الخطوة التالية: اشترك أو جدّد) | الباقة §18. العنوان جاهز من الخادم: «تنتهي تجربة المكتب خلال 7 أيام» أو «… غدًا» للتجربة، و«تنتهي باقتك خلال 7 أيام» أو «… غدًا» للباقة المدفوعة أو اليدوية. لا يصل إذا دفع المكتب التجديد مسبقاً |
+| `subscription.expiring_seven_days` / `subscription.expiring_one_day` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at`, `is_trial` (bool)، `subject_ar`, `subject_en` («تجربة المكتب» أو «باقتك»)، `action_ar`, `action_en` (الخطوة التالية: اشترك أو جدّد)، `last_day_ar`, `last_day_en`, `act_now_ar`, `act_now_en` (عنوان ونص إشعار اليوم الأخير) | الباقة §18. العنوان والنص جاهزان من الخادم. 7 أيام: «تنتهي تجربة المكتب خلال 7 أيام» للتجربة، و«تنتهي باقتك خلال 7 أيام» للباقة. يوم واحد (1:16069): «اشتراكك بينتهي بعد يوم» / «جدّد الآن حتى ما تنخفى عقاراتك» للباقة، و«تجربة المكتب بتنتهي بعد يوم» / «اشترك بباقة الآن حتى ما تنخفى عقاراتك» للتجربة. لا يصل إذا دفع المكتب التجديد مسبقاً |
 | `subscription.expired` | صاحب المكتب | `subscription` | `subscription_id`, `ends_at`, `is_trial`, `subject_ar`, `subject_en`, `action_ar`, `action_en` | الباقة §18. العنوان «انتهت تجربة المكتب» أو «انتهت باقتك»، والنص «أُخفيت عقاراتك ولم يُحذف شيء.» ثم الخطوة التالية من `action_ar`. لا يصل إذا كان للمكتب لحظتها اشتراك آخر ساري، مثل تجديد مدفوع بدأ مكانها |
-| `subscription.special_discount_offered` | صاحب المكتب فقط | `subscription` | `special_discount_id`, `package_version_id`, `package_ar`, `package_en` (اسم الباقة), `discount` (نص جاهز للعرض مثل `15%` أو `25 USD`), `valid_until` (تاريخ `YYYY-MM-DD` بتوقيت UTC) | شاشة "اختيار الباقة" §18 مع إبراز البطاقة التي `id` فيها = `package_version_id`، وتفاصيل العرض من §18.4 (العنصر الذي `id` فيه = `special_discount_id`). `data.screen` مشترك مع إشعارات الباقة الأخرى، فميّز هذا النوع بـ `type`. العنوان «عرض خاص على باقة …» والنص «خصم 15% لمكتبك حتى 2027-01-28.». يصل مرة واحدة عند إنشاء الإدارة للعرض، ولا يصل إشعار عند إلغائه. إن كان `is_redeemable` = false فالعرض لم يبدأ بعد، فاعرض `valid_from`. إن لم تجد العرض في §18.4 أو الباقة في §18.1 (أُلغي العرض أو انتهى أو استُخدم أو نشرت الإدارة نسخة أحدث من الباقة) فافتح شاشة الباقات فقط |
-| `social_publication.scheduled` / `social_publication.published` | صاحب المكتب | `social_publications` | `request_id` (طلب النشر), `listing_reference`, `scheduled_for`, `post_url` | ⚠️ خلف بوابة `INSIDE_FEATURE_SOCIAL_PUBLICATION` (§18) |
+| `subscription.special_discount_offered` | صاحب المكتب فقط | `subscription` | `special_discount_id`, `package_version_id`, `package_ar`, `package_en` (اسم الباقة), `discount` (نص جاهز للعرض مثل `15%` أو `25 USD`), `valid_until` (تاريخ `YYYY-MM-DD` بتوقيت UTC، كما كان), `valid_until_ar`, `valid_until_en` (التاريخ جاهزاً للعرض مثل «31 كانون الأول» و`31 December`، والسنة تُضاف فقط إن لم تكن السنة الحالية) | شاشة "اختيار الباقة" §18 مع إبراز البطاقة التي `id` فيها = `package_version_id`، وتفاصيل العرض من §18.4 (العنصر الذي `id` فيه = `special_discount_id`). `data.screen` مشترك مع إشعارات الباقة الأخرى، فميّز هذا النوع بـ `type`. العنوان «إلك عرض خاص: خصم 15% على باقة …» والنص «ساري لحد 31 كانون الأول» (1:16069). يصل مرة واحدة عند إنشاء الإدارة للعرض، ولا يصل إشعار عند إلغائه. إن كان `is_redeemable` = false فالعرض لم يبدأ بعد، فاعرض `valid_from`. إن لم تجد العرض في §18.4 أو الباقة في §18.1 (أُلغي العرض أو انتهى أو استُخدم أو نشرت الإدارة نسخة أحدث من الباقة) فافتح شاشة الباقات فقط |
+| `social_publication.scheduled` / `social_publication.published` | صاحب المكتب | `social_publications` | `request_id` (طلب النشر), `listing_reference`, `listing_title` (عنوان العقار، أو رقمه المرجعي إن لم يكن له عنوان), `scheduled_for`, `post_url` | ⚠️ خلف بوابة `INSIDE_FEATURE_SOCIAL_PUBLICATION` (§18). `scheduled`: «تمت جدولة نشر عقارك» / «سيُنشر العقار <المرجع> على حسابات Inside في …». `published` (1:16069): «نشرنا «<listing_title>» على حسابات Inside» / «اضغط لفتح رابط المنشور»؛ الضغط يفتح `data.post_url` في المتصفح الخارجي، وإن كان `null` فافتح شاشة النشر الاجتماعي |
 | `investment.project_approved` / `_rejected` / `_changes_requested` | المطوّر | `my_investment_project` | `target_id` (المشروع), `name`, `reason` | ⚠️ خلف بوابة `INSIDE_FEATURE_INVESTMENTS` (§22) |
 | `investment.progress_update_approved` / `_rejected` | المطوّر | `my_investment_project` | `target_id`, `name`, `percentage`, `reason` | ⚠️ بوابة الاستثمار (§22) |
 | `investment.opportunity_approved` / `_rejected` / `_changes_requested` | شركة الاستثمار | `my_investment_opportunity` | `target_id` (الفرصة), `title`, `reason` | ⚠️ بوابة الاستثمار (§22) |
+| `investment.completion_update_approved` / `_rejected` | شركة الاستثمار | `my_investment_opportunity` | `target_id` (الفرصة), `title`, `percentage` (النسبة المرسلة), `reason` (إلزامي عند الرفض، واختياري قد يكون `null` عند القبول) | ⚠️ بوابة الاستثمار. تفاصيل فرصتي §22.27، والقرار في `completion_updates[0]`. القبول: «تم قبول تحديث نسبة الاكتمال» / «نسبة اكتمال «X» الآن 60٪.». الرفض: «لم يُقبل تحديث نسبة الاكتمال» / «تحديث «X»: السبب». تحديث نسبة الاكتمال يُقبل أو يُرفض فقط (§22.32.2) |
 | `campaign` | جمهور حملة يحدده الفريق | `home` \| `listing` \| `office` \| `requests` \| `services` \| `notifications` (الافتراضي) | `campaign_id`، و`target_id` (اختياري: معرّف العقار أو المكتب حسب `screen`) | حسب `screen`. قيمة `category` هنا يختارها الفريق (`marketing` أو `operational`) |
 
 مثال لإشعار سؤال الإتاحة:
@@ -5691,12 +5895,12 @@ new ──► contacted ──► scheduled ──► executed
 | `notification_id` | معرّف الإشعار في الصندوق، لاستدعاء §21.3 بعد الضغط أو الرد |
 | `type` | نوع الإشعار (الجدول أعلاه) |
 | `category` | `operational` أو `marketing`. ليست فئة iOS |
-| `actions` | مفاتيح الأزرار مفصولة بفاصلة: `available,sold,rented` أو `yes,no`. ⚠️ المفتاح **غير موجود أصلاً** في الأنواع التي ليس لها أزرار، ولا يصل `null` |
+| `actions` | مفاتيح الأزرار مفصولة بفاصلة: `available,sold,rented` أو `yes,found,close`. ⚠️ المفتاح **غير موجود أصلاً** في الأنواع التي ليس لها أزرار، ولا يصل `null` |
 | باقي المفاتيح | المفاتيح البسيطة من `data` في الصندوق، ومنها `screen`. الأرقام والقيم المنطقية تصل نصاً (`"2"`، `"true"`)، والمفتاح الذي قيمته `null` لا يُرسل |
 
-- على iOS تحمل الرسالة `aps.category` بقيمة `type` فقط عندما يكون للإشعار أزرار. سجّل في التطبيق فئتين بهذين الاسمين: `listing.availability_question` (الأزرار `available` و`sold` و`rented`) و`request.continuation_question` (الزرّان `yes` و`no`)، واجعل معرّف كل زر هو `key` نفسه.
+- على iOS تحمل الرسالة `aps.category` بقيمة `type` فقط عندما يكون للإشعار أزرار. سجّل في التطبيق فئتين بهذين الاسمين: `listing.availability_question` (الأزرار `available` و`sold` و`rented`) و`request.continuation_question` (الأزرار `yes` و`found` و`close`)، واجعل معرّف كل زر هو `key` نفسه. زر `found` يحتاج سؤالاً إضافياً (أين وجدت العقار؟)، فاجعله على iOS زراً يفتح التطبيق (foreground) لا رداً في الخلفية.
 - على Android لا يضيف الخادم أزراراً للرسالة. اقرأ `type` و`actions` من `data` واعرض الأزرار بنفسك.
-- الضغط على زر ينفّذ الاستدعاء نفسه في جدولي الأزرار أعلاه، ثم `POST mobile/notifications/{notification_id}/read`.
+- الضغط على زر ينفّذ الاستدعاء نفسه في جدولي الأزرار أعلاه، ثم `POST mobile/notifications/{notification_id}/read`. زر `found` يفتح التطبيق على سؤال «أين وجدت العقار؟» قبل استدعاء الإغلاق.
 
 ### 21.1 قائمة الإشعارات
 
@@ -5725,7 +5929,7 @@ new ──► contacted ──► scheduled ──► executed
       "data": {
         "screen": "property_request_offers",
         "request_id": "9d1c6f2e-3b7a-4c51-9a3e-5f2b8c7d1e40",
-        "reference": "REQ-261215-7KQ2XM",
+        "reference": "REQ-0148",
         "count": 2,
         "offers_ar": "وصلك عرضان جديدان",
         "offers_en": "2 new offers",
@@ -5914,6 +6118,9 @@ new ──► contacted ──► scheduled ──► executed
 - **الرئيسية، قسم «المشاريع الاستثمارية»، وتبويب «المشاريع»:** `GET public/investments/projects` (§22.2). لا يحتوي `GET public/listings/home` على المشاريع.
 - **تفاصيل المشروع:** `GET public/investments/projects/{project}` (§22.3). تُحمّل الصور والمخططات من روابط `url` الموجودة داخل الكائن.
 - **فرصة استثمار:** `GET public/investments/opportunities/{opportunity}` (§22.6)، مع Bearer إن كان المستخدم مسجّلاً ليصل `viewer_interest`. بعدها ورقة «تسجيل اهتمام غير ملزم»، ثم `POST mobile/investments/opportunities/{opportunity}/interest` (§22.8).
+- **صفحة المطوّر العامة وصفحة الشركة العامة:** `GET public/investments/developers/{organization}` (§22.3.1) و`GET public/investments/companies/{organization}` (§22.6.1)، بمعرّف `publisher.organization_id`. «عرض الكل» = قائمة §22.2 أو §22.5 مع `organization_id`.
+- **قلب المشروع ومفضلة المشاريع:** `POST` / `DELETE mobile/investments/projects/{project}/favorite` و`GET mobile/investments/favorites/projects` (§22.10.1 إلى §22.10.3). مفضلة المشاريع منفصلة عن مفضلة العقارات (§11).
+- **المشاهدات:** كل قراءة لتفاصيل مشروع (§22.3) أو فرصة (§22.6) تُحسب مشاهدة واحدة لكل زائر في اليوم (الزائر هو الحساب إن أُرسل توكن عميل نشط، وإلا عنوان IP مع `User-Agent`)، فأرسل Bearer مع هذين الطلبين إن كان المستخدم مسجّلاً. يقرأ المطوّر والشركة العدد في `views_count` وفي `summary.views_count` (§22.15 و§22.25).
 - **التسجيل كمطوّر أو شركة استثمار** (`نوع الحساب/05.png` ثم `08.png` أو `09.png`):
   1. إنشاء المنظمة بـ `POST mobile/organizations` مع `type = property_developer` أو `investment_company` (§14.1). هذا ينشئ القدرة بحالة `inactive`، فلا حاجة لطلب §22.12.
   2. رفع الوثائق (§22.13).
@@ -5938,9 +6145,11 @@ new ──► contacted ──► scheduled ──► executed
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `id` | uuid | معرّف المشروع |
+| `reference` | string | رقم المشروع التسلسلي بالشكل `PRJ-0031`، ويُعرض في «إضافة مشروع/تم الإرسال» وفي البطاقات. يُعطى عند إنشاء المسودة ولا يتغير، ولا يُرسل في الطلبات |
 | `name` | string | اسم المشروع («أبراج قاسيون ريزيدنس») |
 | `description` | string أو null | وصف حر |
 | `location.region` | object أو null | المنطقة `{id, name:{ar,en}}` |
+| `location.governorate` | object أو null | المحافظة `{id, name:{ar,en}}`: أب المنطقة، أو المنطقة نفسها إن كان المشروع مسجّلاً على محافظة. يغني عن البحث في §8.2 لسطر «المزة، دمشق» |
 | `location.neighborhood` | object أو null | الحي `{id, name:{ar,en}}` |
 | `location.address_line` | string أو null | العنوان التفصيلي |
 | `current_status_note` | string أو null | نص حر عن الوضع الراهن للمشروع |
@@ -5951,6 +6160,7 @@ new ──► contacted ──► scheduled ──► executed
 | `delivery_precision` | string | دقة عرض الاستلام: `day` أو `month` أو `quarter` أو `year`، والافتراضي `day` |
 | `payment_method` | string | طريقة الدفع: `cash` («كاش») أو `installments` («تقسيط») أو `both` («كاش / تقسيط») |
 | `units` | array | الوحدات، وكائن الوحدة موصوف أدناه |
+| `unit_property_types` | array | أنواع العقار المختلفة بين الوحدات بترتيب ظهورها، وكل عنصر `{id, code, name:{ar,en}}`. منها سطر «شقق ومكاتب». فارغة إن لم تحمل أي وحدة نوعاً |
 | `units_count` | int | عدد الوحدات |
 | `available_units_count` | int | عدد الوحدات التي حالتها `available` |
 | `price_ranges` | array | لكل عملة عنصر `{currency, min_price, max_price, unit_count}`. يحسبه الخادم من أسعار الوحدات، مرتباً حسب العملة (`SYP` قبل `USD`) |
@@ -5964,6 +6174,7 @@ new ──► contacted ──► scheduled ──► executed
 | `disclaimer` | object أو null | التنبيه الإلزامي الساري (انظر كائن التنبيه) |
 | `published_at` | ISO أو null | وقت النشر |
 | `share_url` | string | رابط المشاركة `<share_base_url>/projects/{id}` |
+| `is_favorite` | bool أو null | القلب: `true` إن حفظ المستخدم المشروع في مفضلته (§22.10.2). يكون `null` للزائر، أو التوكن غير الصالح، أو الحساب الموقوف. المسارات العامة لا تفرض المصادقة، فأرسل Bearer إن كان المستخدم مسجّلاً ليصل `true` أو `false` |
 
 **حقول إضافية تظهر في مسارات المطوّر فقط** (`mobile/investments/developer/projects`):
 
@@ -5974,6 +6185,7 @@ new ──► contacted ──► scheduled ──► executed
 | `submission_version` | int | رقم آخر إرسال للمراجعة، ويبدأ من 0 قبل أول إرسال |
 | `last_decision_reason` | string أو null | سبب الرفض أو طلب التعديلات |
 | `submitted_at` | ISO أو null | وقت آخر إرسال |
+| `views_count` | int | عدد مشاهدات صفحة المشروع العامة (§22.3): مشاهدة واحدة لكل زائر في اليوم. يبقى 0 قبل النشر |
 | `progress_updates` | array | **كل** تحديثات الإنجاز، الأحدث أولاً، بالحقول الإضافية: `status` (`pending_review` أو `approved` أو `rejected`)، `is_decrease`، `decrease_reason`، `decision_reason`، `submitted_at` |
 
 وفي هذه المسارات تشير روابط `url` للوسائط إلى مسار المطوّر الخاص، وهو يتطلب Bearer (§22.20).
@@ -5984,7 +6196,8 @@ new ──► contacted ──► scheduled ──► executed
 | --- | --- | --- |
 | `id` | uuid | معرّف الوحدة |
 | `unit_code` | string أو null | رمز الوحدة، ويُعرض «وحدة A-302». أخفِ السطر عند `null` |
-| `details` | string | وصف حر للوحدة («غرفتان، إطلالة شمالية»). لا يوجد حقل لنوع الوحدة: اكتب «شقة غرفتين» أو «بنتهاوس» هنا، و`rooms` اختياري للعدد |
+| `property_type` | object أو null | نوع العقار من الكتالوج `{id, code, name:{ar,en}}` («شقة»، «مكتب»)، ويُرسل بـ `units.*.property_type_id` (§22.16). `null` إن لم يُحدَّد |
+| `details` | string | وصف حر للوحدة («غرفتان، إطلالة شمالية»). نوع الوحدة في `property_type`، و`rooms` اختياري للعدد |
 | `rooms` | int أو null | عدد الغرف، ويُعرض «غرفتان» أو «3 غرف» |
 | `area_sqm` | string | المساحة بالمتر المربع (`"95.00"`) |
 | `price` | object | `{amount, currency}` |
@@ -6007,37 +6220,57 @@ new ──► contacted ──► scheduled ──► executed
 
 لا يظهر في الكائن رقم شخصي لمالك المنظمة، إلا رقم دخوله في `contact_number` حين أُنشئت المنظمة بلا `contact_numbers`.
 
-**شاشة «صفحة المطوّر العامة»:** لا يوجد لها مسار. الاسم من `publisher.name` للمشروع الذي فُتحت منه الصفحة، والصورة الرمزية الحرف الأول منه كما في التصميم («د»)، وزرّا «اتصال» و«واتساب» من `publisher.contact_number` و`publisher.whatsapp`.
+**شاشة «صفحة المطوّر العامة»:** `GET public/investments/developers/{organization}` (§22.3.1) بالمعرّف `publisher.organization_id`. عند `publisher.type = inside` تكون `organization_id = null`، فلا تفتح صفحة الناشر.
 
 #### كائن الفرصة `opportunity`
 
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `id` | uuid | معرّف الفرصة |
+| `reference` | string | رقم الفرصة التسلسلي بالشكل `OPP-0012`. يُعطى عند إنشاء المسودة ولا يتغير، ولا يُرسل في الطلبات |
 | `kind` | string | `deal` (صفقة) أو `collective_fund` (صندوق، ويُعرض في التصميم «صندوق عقاري») |
+| `sector` | string أو null | القطاع: `residential` (سكني) أو `commercial` (تجاري) أو `agricultural` (زراعي) أو `tourism` (سياحي). `null` إن لم تحدده الشركة |
 | `title` | string | العنوان |
 | `underlying_description` | string | وصف المشروع أو العقار الذي تقوم عليه الفرصة |
-| `region` | object أو null | `{id, name:{ar,en}}`. لا يحمل المحافظة: خذ اسمها («ريف دمشق») من أب المنطقة (`parent_id`) في قائمة §8.2 حسب `region.id` |
+| `region` | object أو null | `{id, name:{ar,en}}`، وهو نفسه `location.region` |
+| `location` | object | `{region, governorate}`، وكل منهما `{id, name:{ar,en}}` أو `null`. المحافظة («ريف دمشق») أب المنطقة، أو المنطقة نفسها إن سُجّلت الفرصة على محافظة |
 | `total_cost` | object | «الكلفة الكاملة» `{amount, currency}`، وفي شاشات الشركة «رأس المال» / «رأس المال المطلوب»، والرمز $ عند `currency = USD` |
 | `minimum_participation` | object | «الحد الأدنى للمشاركة» `{amount, currency}` |
 | `collection_closes_on` | `Y-m-d` | «إغلاق الجمع» |
+| `is_open` | bool | هل تقبل الفرصة تسجيلات اهتمام جديدة. تصبح `false` بعد نهاية يوم `collection_closes_on` بتوقيت الخادم، أو حين تغلقها الشركة (§22.32.1). اعرض شارة «مغلقة» عند `false`. الفرصة التي أغلقتها الشركة لا تظهر في القائمة العامة (§22.5)، وتُفتح صفحتها فقط (§22.6) |
+| `closed_at` | ISO أو null | وقت إغلاق الشركة للفرصة يدوياً. يبقى `null` إن أُغلقت بانقضاء موعد الجمع فقط |
 | `investment_starts_on` | `Y-m-d` | «بدء الاستثمار» |
 | `investment_starts_precision` | string | `day` أو `month`، والافتراضي `day`. مع `month` اعرض الشهر والسنة فقط («نيسان 2027») |
-| `expected_return.percentage` | string | نسبة العائد المتوقع (`"14.00"`) |
+| `expected_return.percentage` | string | نسبة العائد المتوقع (`"14.00"`)، وهي الحد الأدنى إن كان العائد نطاقاً |
+| `expected_return.max_percentage` | string أو null | الحد الأعلى لنطاق العائد (`"16.00"`)، فيُعرض «12–16%». عند `null` اعرض النسبة الواحدة |
 | `expected_return.note` | string أو null | ملاحظة حرة على العائد |
 | `expected_return.period` | string أو null | `annual` تعني «سنوياً»، و`total` تعني على كامل المدة، و`null` تعني أن الفترة غير محددة |
 | `expected_return.is_estimated` | bool | عند `true` أضف «(تقديري)». الافتراضي `true` |
 | `funds_return_on` | `Y-m-d` | تاريخ عودة الأموال |
 | `payback_months` | int أو null | عدد الأشهر الكاملة من بدء الاستثمار حتى عودة الأموال، ويُعرض «بعد 36 شهراً». وفي مراجعة الشركة («المدة») اعرضه بالسنوات إن قبل القسمة على 12 («5 سنوات»)، وإلا بالأشهر |
-| `completion_percentage` | int من 0 إلى 100 | «نسبة الاكتمال». تُدخلها الشركة قبل النشر وتبقى ثابتة بعده (لا يوجد مسار لتحديثها)، ولا يغلق الخادم الفرصة عند 100% |
+| `completion_percentage` | int من 0 إلى 100 | «نسبة الاكتمال» **المعتمدة**. تُدخلها الشركة قبل النشر، وبعده تتغير فقط حين يُقبل تحديث نسبة الاكتمال (§22.32.2). لا يغلق الخادم الفرصة عند 100% |
 | `cover_image_url` | string أو null | أول ملف من نوع `image` يكون عاماً |
-| `files` | array | الملفات (انظر كائن الملف). المستندات تأتي قبل الصور |
+| `files` | array | الملفات (انظر كائن الملف). المستندات تأتي قبل الصور. في المسارات العامة تصل الملفات العامة (`is_public = true`) فقط |
 | `publisher` | object | `{type, organization_id, name, verified}`. قيمة `type` هي `company` أو `inside`. لا يوجد رقم تواصل، لأن تسجيلات الاهتمام تذهب إلى فريق INSIDE وحده |
 | `disclaimer` | object أو null | التنبيه الإلزامي الساري |
 | `published_at` | ISO أو null | وقت النشر |
 | `viewer_interest` | object | **في تفاصيل الفرصة العامة فقط (§22.6)، وعند إرسال توكن عميل نشط فقط**: `{registered, interest_id}`. بدون توكن صالح لا يظهر هذا المفتاح إطلاقاً |
 
-**حقول إضافية تظهر في مسارات الشركة فقط:** `publisher_type` (`company` أو `inside`)، `status`، `submission_version`، `last_decision_reason`، `submitted_at`. قيم `status` هي نفسها قيم المشروع. وتتضمن `files` في هذه المسارات الملفات غير العامة أيضاً، وتشير روابطها إلى مسار الشركة الخاص (§22.30). لا تصل الشركة إلى أي معلومة عن المهتمين، ولا حتى إلى عددهم.
+**حقول إضافية تظهر في مسارات الشركة فقط:**
+
+| الحقل | النوع | المعنى |
+| --- | --- | --- |
+| `publisher_type` | string | `company` أو `inside` |
+| `status` | string | قيم المشروع نفسها. الفرصة المغلقة تبقى `published` مع `is_open = false` (وإن خرجت من القائمة العامة عند إغلاق الشركة لها) |
+| `submission_version` | int | رقم آخر إرسال للمراجعة |
+| `last_decision_reason` | string أو null | سبب الرفض أو طلب التعديلات |
+| `submitted_at` | ISO أو null | وقت آخر إرسال |
+| `close_reason` | string أو null | السبب الذي كتبته الشركة عند الإغلاق (§22.32.1) |
+| `interest_count` | int | عدد تسجيلات الاهتمام بالفرصة. رقم فقط: لا تصل الشركة إلى أسماء المهتمين ولا مبالغهم |
+| `views_count` | int | عدد مشاهدات صفحة الفرصة العامة (§22.6)، مشاهدة لكل زائر في اليوم |
+| `completion_updates` | array | تحديثات نسبة الاكتمال (§22.32.2)، الأحدث أولاً. كل عنصر `{id, completion_percentage, previous_percentage, note, status, decision_reason, submitted_at, decided_at}`، و`status` هي `pending_review` أو `approved` أو `rejected` |
+
+وتتضمن `files` في هذه المسارات الملفات غير العامة أيضاً، وتشير روابطها إلى مسار الشركة الخاص (§22.30).
 
 **كائن الملف (عنصر `files[]`):**
 
@@ -6060,7 +6293,9 @@ new ──► contacted ──► scheduled ──► executed
 | الحقل | النوع | المعنى |
 | --- | --- | --- |
 | `id` | uuid | معرّف التسجيل |
+| `reference` | string | رقم التسجيل التسلسلي بالشكل `INT-0007` |
 | `opportunity_id` | uuid | الفرصة |
+| `opportunity` | object أو null | `{id, reference, title}` للفرصة، ويصل حتى لو حُذفت الفرصة لاحقاً. `null` إن لم يبقَ لها سجل |
 | `expected_amount` | object أو null | المبلغ المتوقع `{amount, currency}`. العملة هي عملة الفرصة دائماً |
 | `disclaimer_version_id` | uuid | إصدار التنبيه الذي أقرّ به المستخدم آخر مرة |
 | `acknowledged_at` | ISO | وقت آخر إقرار |
@@ -6125,6 +6360,10 @@ new ──► contacted ──► scheduled ──► executed
 - بعد نشر المشروع لا يملك المطوّر إلا أمرين:
   - إرسال تحديث إنجاز (§22.22). يخضع للمراجعة، ولا تتغير النسبة العامة إلا بعد اعتماده. يمكن أن يكون تحديث واحد فقط قيد الانتظار في كل مرة.
   - تغيير حالة الوحدات (§22.24) دون مراجعة.
+- بعد نشر الفرصة لا تملك الشركة إلا أمرين:
+  - إغلاقها أمام التسجيلات الجديدة (§22.32.1): تختفي من قائمة الفرص العامة، وتبقى صفحتها منشورة بحالة «مغلقة».
+  - إرسال تحديث نسبة الاكتمال (§22.32.2). يخضع للمراجعة كتحديث الإنجاز، وتحديث واحد فقط قيد الانتظار في كل مرة.
+- **الحذف** (§22.17.1 و§22.27.1) مسموح فقط في الحالات `draft` و`rejected` و`changes_requested`، أي ما لم يظهر للعموم. في `pending_review` و`published` يرد `409 PROJECT_NOT_EDITABLE` أو `409 OPPORTUNITY_NOT_EDITABLE`. العنصر المحذوف يختفي من كل القوائم، ويحتفظ الخادم برقمه وسجل مراجعته.
 - لا يوجد في التطبيق مسار لإلغاء النشر.
 
 أنواع الإشعارات الداخلية التي تصل إلى مالك المنظمة:
@@ -6132,6 +6371,8 @@ new ──► contacted ──► scheduled ──► executed
 - `investment.project_approved` و`investment.project_rejected` و`investment.project_changes_requested`.
 - مثلها للفرص بالبادئة `investment.opportunity_`.
 - `investment.progress_update_approved` و`investment.progress_update_rejected`. تحديث الإنجاز يُقبل أو يُرفض فقط.
+- `investment.completion_update_approved` و`investment.completion_update_rejected` لتحديث نسبة الاكتمال، ويُقبل أو يُرفض فقط (§21.0).
+- لا يصل إشعار عند إغلاق الفرصة، لا للشركة ولا للمهتمين.
 
 ينشر فريق INSIDE أيضاً مشاريع وفرصاً باسمه مباشرة، وتظهر في القوائم العامة بـ `publisher.type = "inside"`.
 
@@ -6139,10 +6380,11 @@ new ──► contacted ──► scheduled ──► executed
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
-| `NOT_FOUND` | 404 | البوابة مغلقة، أو المعرّف ليس UUID، أو العنصر غير موجود، أو غير منشور في المسارات العامة، أو لا يخص منظمتك في مسارات المطوّر والشركة والقدرات |
+| `NOT_FOUND` | 404 | البوابة مغلقة، أو المعرّف ليس UUID، أو العنصر غير موجود أو محذوف، أو غير منشور في المسارات العامة، أو منظمته الناشرة موقوفة (في المسارات العامة)، أو لا يخص منظمتك في مسارات المطوّر والشركة والقدرات |
 | `UNAUTHENTICATED` | 401 | مسار `mobile/...` بدون توكن صالح |
 | `ACCOUNT_SUSPENDED` | 403 | الحساب الشخصي موقوف (§2.1) |
-| `CAPABILITY_NOT_ACTIVE` | 403 | كل مسارات المطوّر وكل مسارات الشركة، إذا لم تكن لدى المستخدم منظمة نشطة قدرتها المطلوبة مفعّلة. الحقل `error.details.capability` يحمل `property_developer` أو `investment_company`. يصل أيضاً حين تكون المنظمة موقوفة، فافحص `account_status` في `GET mobile/organizations/me` (§14.2) قبل عرض الرسالة |
+| `ORGANIZATION_SUSPENDED` | 403 | كل مسارات المطوّر وكل مسارات الشركة، حين لا تكون لدى المستخدم منظمة نشطة بالقدرة المطلوبة ويملك منظمة موقوفة. يُفحص قبل `CAPABILITY_NOT_ACTIVE`، فاعرض رسالة «حساب المنظمة موقوف» ولا توجّه المستخدم إلى شاشة القدرة |
+| `CAPABILITY_NOT_ACTIVE` | 403 | كل مسارات المطوّر وكل مسارات الشركة، إذا لم تكن لدى المستخدم منظمة نشطة قدرتها المطلوبة مفعّلة. الحقل `error.details.capability` يحمل `property_developer` أو `investment_company` |
 | `VALIDATION_ERROR` | 422 | فشل التحقق من المدخلات، والتفاصيل في `error.details.<field>` |
 
 ### 22.1 التنبيه الإلزامي الساري
@@ -6185,9 +6427,11 @@ new ──► contacted ──► scheduled ──► executed
 
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
-| `q` | string | لا | من 2 إلى 100 حرف. يبحث في اسم المشروع، والرموز `%` و`_` تُعامل حرفياً |
+| `q` | string | لا | من 2 إلى 100 حرف. يبحث في اسم المشروع **أو** اسم منطقته أو حيّه (بالعربية والإنجليزية)، والرموز `%` و`_` تُعامل حرفياً |
+| `governorate_id` | uuid | لا | محافظة نشطة من §8.2 (`kind = governorate`)، وإلا 422. يعيد مشاريع المحافظة وكل المناطق التابعة لها. إن أُرسل `region_id` معه فالأولوية لـ `region_id` |
 | `region_id` | uuid | لا | المنطقة |
 | `neighborhood_id` | uuid | لا | الحي |
+| `organization_id` | uuid | لا | مشاريع مطوّر واحد، وهو «عرض الكل» في صفحة المطوّر (§22.3.1) |
 | `construction_status` | string | لا | `planned` أو `under_construction` أو `finishing` أو `completed` |
 | `payment_method` | string | لا | `cash` تعيد مشاريع `cash` و`both`. و`installments` تعيد مشاريع `installments` و`both`. و`both` تعيد مشاريع `both` فقط |
 | `currency` | string | مع `price_min` أو `price_max` | `SYP` أو `USD`، بأحرف كبيرة |
@@ -6203,13 +6447,19 @@ new ──► contacted ──► scheduled ──► executed
   "items": [
     {
       "id": "3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11",
+      "reference": "PRJ-0031",
       "name": "أبراج الربوة - دمشق",
       "description": "أبراج سكنية ومكاتب بإطلالة على الربوة",
       "location": {
         "region": { "id": "a1c3e5f7-0b2d-4f6a-8c1e-3d5f7a9b1c2e", "name": { "ar": "الربوة", "en": "Rabweh" } },
+        "governorate": { "id": "0f1e2d3c-4b5a-4968-8776-655443322110", "name": { "ar": "دمشق", "en": "Damascus" } },
         "neighborhood": null,
         "address_line": null
       },
+      "unit_property_types": [
+        { "id": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", "code": "apartment", "name": { "ar": "شقة", "en": "Apartment" } },
+        { "id": "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e", "code": "office", "name": { "ar": "مكتب", "en": "Office" } }
+      ],
       "construction_status": "under_construction",
       "completion_percentage": 65,
       "starting_price": { "amount": "180000.0000", "currency": "USD" },
@@ -6217,15 +6467,16 @@ new ──► contacted ──► scheduled ──► executed
       "units_count": 40,
       "available_units_count": 28,
       "publisher": { "type": "developer", "organization_id": "e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c", "name": "دار الإعمار للتطوير", "contact_number": "+963944000222", "verified": true, "whatsapp": "+963955000111" },
-      "share_url": "https://<share-host>/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11"
+      "share_url": "https://<share-host>/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11",
+      "is_favorite": false
     }
   ],
   "pagination": { "current_page": 1, "per_page": 20, "total": 1, "last_page": 1 }
 }
 ```
-العنصر في المثال مختصر، أما الاستجابة الفعلية فتحمل كل حقول كائن المشروع، ومنها `units` و`timeline` و`media`.
+العنصر في المثال مختصر، أما الاستجابة الفعلية فتحمل كل حقول كائن المشروع، ومنها `units` و`timeline` و`media`. قيمة `is_favorite` في المثال لطلب أُرسل مع Bearer، وبدونه تكون `null`.
 
-**أخطاء خاصة بهذه العملية:** لا يوجد غير `422 VALIDATION_ERROR`. مثال ذلك: `q` بحرف واحد، أو `construction_status` غير معروف، أو `price_min` بدون `currency`.
+**أخطاء خاصة بهذه العملية:** لا يوجد غير `422 VALIDATION_ERROR`. مثال ذلك: `q` بحرف واحد، أو `construction_status` غير معروف، أو `price_min` بدون `currency`، أو `governorate_id` ليس محافظة نشطة.
 
 **ملاحظات للواجهة:**
 - **بطاقة الرئيسية «المشاريع الاستثمارية»:**
@@ -6233,8 +6484,9 @@ new ──► contacted ──► scheduled ──► executed
   - شارة «مشروع تطوير» نص ثابت، وشارة مرحلة البناء من `construction_status` تُعرض في صفحة التفاصيل.
   - العنوان من `name`.
   - السطر الوصفي من `description`. قصّه في الواجهة.
-  - سطر «شقق سكنية» / «شقق ومكاتب» (في `الرئيسية/شركة`) لا يقابله حقل في الخادم، فأخفِه أو اعرض مكانه `units_count`.
-  - الموقع «دمشق، المزة»: المنطقة من `location.region.name.ar`، والمحافظة باسم أب المنطقة: ابحث عن `location.region.id` في قائمة `GET public/catalog/regions` المخزّنة (§8.2، كل عنصر يحمل `parent_id`)، ثم خذ اسم الأب. إن لم يكن للمنطقة أب فهي المحافظة نفسها؛ اعرضها وحدها.
+  - سطر «شقق سكنية» / «شقق ومكاتب» (في `الرئيسية/شركة`) من أسماء `unit_property_types[].name.ar` (صيغة الجمع من الواجهة). إن كانت المصفوفة فارغة فأخفِ السطر أو اعرض مكانه `units_count`.
+  - الموقع «دمشق، المزة»: المحافظة من `location.governorate.name.ar` والمنطقة من `location.region.name.ar`. إن تساوى معرّفاهما (مشروع مسجّل على محافظة) فاعرض الاسم مرة واحدة.
+  - القلب على البطاقة من `is_favorite` (§22.10.2).
   - «60% إنجاز» والشريط من `completion_percentage` (المعتمدة فقط).
   - «التسليم: الربع الثالث 2027» من `delivery_date` حسب `delivery_precision` بقواعد «الاستلام» في §22.3.
   - «ابتداءً من 150,000 $» من `starting_price`.
@@ -6258,10 +6510,12 @@ new ──► contacted ──► scheduled ──► executed
 {
   "project": {
     "id": "3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11",
+    "reference": "PRJ-0031",
     "name": "أبراج قاسيون ريزيدنس",
     "description": "ثلاثة أبراج سكنية مع مواقف ومساحات خضراء",
     "location": {
       "region": { "id": "b2d4f6a8-1c3e-4a5b-9d7f-0e2c4a6b8d1f", "name": { "ar": "المزة", "en": "Mazzeh" } },
+      "governorate": { "id": "0f1e2d3c-4b5a-4968-8776-655443322110", "name": { "ar": "دمشق", "en": "Damascus" } },
       "neighborhood": { "id": "c3e5a7b9-2d4f-4b6c-8e0a-1f3d5b7c9e2a", "name": { "ar": "المزة 86", "en": "Mazzeh 86" } },
       "address_line": "قرب دوار المزة 86"
     },
@@ -6273,8 +6527,11 @@ new ──► contacted ──► scheduled ──► executed
     "delivery_precision": "quarter",
     "payment_method": "installments",
     "units": [
-      { "id": "d4f6b8c0-3e5a-4c7d-9f1b-2a4c6e8d0f3b", "unit_code": "A-302", "details": "غرفتان", "rooms": 2, "area_sqm": "95.00", "price": { "amount": "62000.0000", "currency": "USD" }, "availability": "available" },
-      { "id": "e5a7c9d1-4f6b-4d8e-a02c-3b5d7f9e1a4c", "unit_code": "B-805", "details": "3 غرف", "rooms": 3, "area_sqm": "140.00", "price": { "amount": "98000.0000", "currency": "USD" }, "availability": "reserved" }
+      { "id": "d4f6b8c0-3e5a-4c7d-9f1b-2a4c6e8d0f3b", "unit_code": "A-302", "property_type": { "id": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", "code": "apartment", "name": { "ar": "شقة", "en": "Apartment" } }, "details": "غرفتان", "rooms": 2, "area_sqm": "95.00", "price": { "amount": "62000.0000", "currency": "USD" }, "availability": "available" },
+      { "id": "e5a7c9d1-4f6b-4d8e-a02c-3b5d7f9e1a4c", "unit_code": "B-805", "property_type": null, "details": "3 غرف", "rooms": 3, "area_sqm": "140.00", "price": { "amount": "98000.0000", "currency": "USD" }, "availability": "reserved" }
+    ],
+    "unit_property_types": [
+      { "id": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", "code": "apartment", "name": { "ar": "شقة", "en": "Apartment" } }
     ],
     "units_count": 24,
     "available_units_count": 17,
@@ -6321,16 +6578,19 @@ new ──► contacted ──► scheduled ──► executed
       "published_at": "2026-12-14T10:00:00.000000Z"
     },
     "published_at": "2026-11-20T10:00:00.000000Z",
-    "share_url": "https://<share-host>/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11"
+    "share_url": "https://<share-host>/projects/3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11",
+    "is_favorite": true
   }
 }
 ```
+
+كل قراءة لهذا المسار تُحسب مشاهدة (مرة لكل زائر في اليوم)، وتظهر للمطوّر في `views_count`.
 
 **أخطاء خاصة بهذه العملية:**
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
-| `NOT_FOUND` | 404 | المشروع غير موجود، أو حالته مسودة أو قيد المراجعة أو مرفوض |
+| `NOT_FOUND` | 404 | المشروع غير موجود أو محذوف، أو حالته مسودة أو قيد المراجعة أو مرفوض، أو منظمة المطوّر موقوفة |
 
 **ملاحظات للواجهة (ربط عناصر الشاشة بالحقول):**
 - **الغلاف والشارات:**
@@ -6339,9 +6599,9 @@ new ──► contacted ──► scheduled ──► executed
   - شارة «تقسيط» من `payment_method`.
   - في `مشروع تطوير.png` تظهر شارة «مشروع تطوير» عامة، و«الدفع: كاش / تقسيط» تعني `payment_method = both`.
 - **سطر الموقع والناشر:**
-  - «المزة 86 · دار الإعمار للتطوير» يأتي من `location.neighborhood.name.ar`، أو من `location.region.name.ar` إن غاب الحي، ثم `publisher.name`.
+  - «المزة 86 · دار الإعمار للتطوير» يأتي من `location.neighborhood.name.ar`، أو من `location.region.name.ar` إن غاب الحي، ثم `publisher.name`. الضغط على اسم المطوّر يفتح صفحته العامة (§22.3.1) بـ `publisher.organization_id`، إلا عند `publisher.type = inside`.
   - «مطوّر موثّق» يظهر فقط حين `publisher.verified = true`.
-  - في `مشروع تطوير` يأتي سطر الموقع «الربوة، دمشق» من `location.region.name.ar`، ثم اسم المحافظة من أب المنطقة في قائمة `GET public/catalog/regions` المخزّنة (`parent_id`).
+  - في `مشروع تطوير` يأتي سطر الموقع «الربوة، دمشق» من `location.region.name.ar` ثم `location.governorate.name.ar`.
   - سطر الدرع في `مشروع تطوير` («مطوّر عقاري» في التصميم الحالي) يظهر عند `publisher.verified = true`، ونصه «مطوّر عقاري» عند `publisher.type = developer` و«INSIDE» عند `type = inside`. هذا التصميم لا يعرض اسم المطوّر، و`publisher.name` متاح إن أُضيف.
 - **نسبة الإنجاز:**
   - «نسبة الإنجاز 45%» وشريط التقدم من `completion_percentage`.
@@ -6363,7 +6623,7 @@ new ──► contacted ──► scheduled ──► executed
   - «وحدة A-302» من `unit_code`.
   - السعر من `price`.
   - شارة «متاحة» أو «محجوزة» أو «مباعة» من `availability`.
-  - في `مشروع تطوير` («شقة غرفتين · 95 م² · 68,000 USD»): عنوان الصف من `details` («شقة غرفتين» أو «دوبلكس»)، والمساحة من `area_sqm`، والسعر من `price`. الوحدات أفراد بلا تجميع حسب النوع، فمشروع من 24 وحدة يعرض 24 صفاً.
+  - في `مشروع تطوير` («شقة غرفتين · 95 م² · 68,000 USD»): عنوان الصف من `property_type.name.ar` ثم `details` («شقة» + «غرفتين»)، أو من `details` وحدها إن كانت `property_type = null`. المساحة من `area_sqm`، والسعر من `price`. الوحدات أفراد بلا تجميع حسب النوع، فمشروع من 24 وحدة يعرض 24 صفاً.
 - **تبويب «التحديثات» / «تحديثات المشروع»:**
   - يأتي من `timeline`، وكل عنصر يعرض `note` و`approved_at` و`percentage` وصور `images`.
   - `timeline` مرتبة من الأقدم إلى الأحدث، والتصميم يعرض الأحدث أولاً، فاعكس الترتيب في الواجهة.
@@ -6373,8 +6633,74 @@ new ──► contacted ──► scheduled ──► executed
   - «واتساب» يستخدم `publisher.whatsapp`.
   - أخفِ كل زر قيمته `null`.
 - **زر المشاركة:** يشارك `share_url`.
-- ⚠️ **زر المفضلة (القلب):** لا يوجد مسار مفضلة للمشاريع، فالمفضلة للإعلانات فقط. أخفِ الزر.
+- **زر المفضلة (القلب):** ممتلئ عند `is_favorite = true`. الضغط يستدعي `POST …/favorite` للحفظ أو `DELETE …/favorite` للإزالة (§22.10.2 و§22.10.3). عند `is_favorite = null` (زائر) اطلب تسجيل الدخول عند الضغط.
 - **التنبيه:** اعرض `disclaimer.body.ar` أسفل الصفحة. جملة «شريط الإنجاز معلومة من المطوّر بعد المراجعة، وليس ضماناً» نص ثابت في الواجهة.
+
+### 22.3.1 صفحة المطوّر العامة
+
+`GET /api/v1/public/investments/developers/{organization}` · **المصادقة:** بدون، وBearer اختياري (لـ `is_favorite` في المشاريع) · **الشاشة:** «صفحة المطوّر العامة»، وتُفتح من اسم المطوّر في تفاصيل المشروع (§22.3)
+
+يعيد ملف المطوّر وأرقامه وآخر خمسة مشاريع منشورة له. الصفحة موجودة فقط لمنظمة نشطة قدرتها `property_developer` مفعّلة، وإلا يرد `404`. توثيق المكتب العقاري لا يدخل في هذا.
+
+**المدخلات:**
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `organization` (مسار) | uuid | نعم | `publisher.organization_id` من كائن المشروع |
+
+**الاستجابة `200`:**
+```json
+{
+  "organization": {
+    "id": "e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c",
+    "slug": "dar-al-iamar",
+    "type": "property_developer",
+    "name": "دار الإعمار للتطوير",
+    "logo_url": "https://<api-host>/api/v1/public/organizations/e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c/logo",
+    "about": "مطوّر عقاري في دمشق منذ 2009",
+    "location": {
+      "region": { "id": "b2d4f6a8-1c3e-4a5b-9d7f-0e2c4a6b8d1f", "name": { "ar": "المزة", "en": "Mazzeh" } },
+      "governorate": { "id": "0f1e2d3c-4b5a-4968-8776-655443322110", "name": { "ar": "دمشق", "en": "Damascus" } },
+      "address": "أوتوستراد المزة، بناء 12"
+    },
+    "contact": { "phone": "+963944000222", "whatsapp": "+963955000111" },
+    "verified": true,
+    "member_since": "2026-06-01T09:00:00.000000Z"
+  },
+  "stats": { "projects_count": 3, "units_count": 86, "completed_projects_count": null },
+  "recent_projects": [
+    { "id": "3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11", "reference": "PRJ-0031", "name": "أبراج قاسيون ريزيدنس", "completion_percentage": 45, "is_favorite": null }
+  ],
+  "share_url": "https://<share-host>/developers/e4b2a1c9-6d8f-4a3e-b5c7-2f9e1d0a8b6c"
+}
+```
+عناصر `recent_projects` كائنات مشروع عامة كاملة (§22.0)، مختصرة في المثال.
+
+| الحقل | المعنى |
+| --- | --- |
+| `organization.type` | `property_developer` دائماً في هذه الصفحة |
+| `organization.logo_url` | رابط الشعار العام (§12.4)، أو `null` فاعرض الحرف الأول من `name` («د») |
+| `organization.about` | «عن المطوّر»، أو `null` فأخفِ القسم |
+| `organization.location` | `{region, governorate, address}`، وأي منها قد يكون `null`. السطر «المزة، دمشق» |
+| `organization.contact.phone` | أول رقم من `contact_numbers` للمنظمة، أو `null`. هنا لا يُستخدم رقم دخول المالك بديلاً، بخلاف `publisher.contact_number` في المشروع |
+| `organization.contact.whatsapp` | رقم واتساب المنظمة أو `null`. أخفِ كل زر قيمته `null` |
+| `organization.verified` | `true` دائماً، لأن الصفحة لا تظهر إلا لمطوّر قدرته مفعّلة |
+| `organization.member_since` | وقت إنشاء المنظمة، لسطر «على INSIDE منذ 2026» |
+| `stats.projects_count` | عدد المشاريع المنشورة الظاهرة للعموم |
+| `stats.units_count` | مجموع وحدات تلك المشاريع |
+| `stats.completed_projects_count` | `null` دائماً: المشاريع المنفّذة قبل الانضمام لا تُسجّل. أخفِ خانة «منفّذ سابقاً» |
+| `recent_projects` | حتى 5 مشاريع منشورة، الأحدث نشراً أولاً |
+| `share_url` | `<share_base_url>/developers/{id}` |
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | المنظمة غير موجودة أو موقوفة، أو قدرة المطوّر غير مفعّلة |
+
+**ملاحظات للواجهة:**
+- «عرض الكل» = §22.2 مع `organization_id` بمعرّف المنظمة.
+- أرسل Bearer إن كان المستخدم مسجّلاً ليصل `is_favorite` في `recent_projects`.
 
 ### 22.4 تنزيل صورة أو مخطط مشروع منشور
 
@@ -6406,31 +6732,39 @@ new ──► contacted ──► scheduled ──► executed
 
 `GET /api/v1/public/investments/opportunities` · **المصادقة:** بدون · **الشاشة:** قائمة الفرص: تبويب «فرص استثمار» في شاشة «المشاريع الاستثمارية» (Figma 1:4314)
 
-يعيد الفرص المنشورة، الأحدث نشراً أولاً، بعشرين عنصراً في الصفحة.
+يعيد الفرص المنشورة، الأحدث نشراً أولاً، بعشرين عنصراً في الصفحة. **الفرصة التي أغلقتها الشركة (§22.32.1، `closed_at` غير `null`) لا تظهر في القائمة أبداً**، كما يعد حوار الإغلاق. أما الفرصة التي انقضى موعد جمعها فقط (`collection_closes_on` مضى) فتبقى في القائمة بـ `is_open = false`، إلا إن أُرسل `open_only=true`.
 
 **المدخلات** (query، وكلها اختيارية):
 
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
+| `q` | string | لا | من 2 إلى 100 حرف. يبحث في عنوان الفرصة فقط، والرموز `%` و`_` تُعامل حرفياً |
 | `kind` | string | لا | `deal` أو `collective_fund` |
+| `sector` | string | لا | `residential` أو `commercial` أو `agricultural` أو `tourism` |
+| `governorate_id` | uuid | لا | محافظة نشطة (`kind = governorate`)، وإلا 422. يشمل المحافظة ومناطقها، والأولوية لـ `region_id` إن أُرسل معه |
 | `region_id` | uuid | لا | |
+| `organization_id` | uuid | لا | فرص شركة واحدة، وهو «عرض الكل» في صفحة الشركة (§22.6.1) |
 | `currency` | string | مع `max_minimum_participation` | `SYP` أو `USD`. يقصر النتائج على هذه العملة |
 | `max_minimum_participation` | decimal | لا | ≥ 0. يعيد الفرص التي حدّها الأدنى للمشاركة أصغر من هذه القيمة أو يساويها |
-| `open_only` | boolean | لا | `true` يعيد الفرص التي لم يُغلق جمعها بعد (`collection_closes_on` ≥ اليوم) |
+| `open_only` | boolean | لا | `true` يُخفي أيضاً الفرص التي انقضى موعد جمعها، فيعيد ما يقبل تسجيلات فقط (`collection_closes_on` ≥ اليوم). الفرص التي أغلقتها الشركة مستبعدة في الحالتين |
 | `publisher_type` | string | لا | `company` أو `inside` |
 | `page` | int | لا | ≥ 1 |
 
 **الاستجابة `200`:** `{ "items": [opportunity, ...], "pagination": {...} }`. العناصر كائنات فرصة كاملة، و**لا** تحمل `viewer_interest`. انظر مثال الكائن في §22.6.
 
-**أخطاء خاصة بهذه العملية:** لا يوجد غير `422 VALIDATION_ERROR`.
+**أخطاء خاصة بهذه العملية:** لا يوجد غير `422 VALIDATION_ERROR`، مثل `sector` غير معروف أو `governorate_id` ليس محافظة نشطة.
 
 **ملاحظات للواجهة:** البطاقة تعرض:
 - `cover_image_url`
-- شارة `kind`
+- شارة `kind`، وشارة القطاع من `sector` إن لم تكن `null`
 - `title`
 - `publisher.name` مع شارة `verified`
 - `minimum_participation`
-- العائد المتوقع
+- العائد المتوقع («12–16%» إن وُجد `expected_return.max_percentage`)
+- شارة «مغلقة» عند `is_open = false` (في هذه القائمة تعني «انتهى الجمع» فقط)
+- سطر الموقع من `location.region` و`location.governorate`
+
+لإخفاء الفرص التي انتهى جمعها أيضاً أرسل `open_only=true`.
 
 ### 22.6 تفاصيل فرصة استثمار
 
@@ -6449,16 +6783,24 @@ new ──► contacted ──► scheduled ──► executed
 {
   "opportunity": {
     "id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19",
+    "reference": "OPP-0012",
     "kind": "collective_fund",
+    "sector": "residential",
     "title": "صندوق الربوة للتطوير السكني",
     "underlying_description": "تطوير مجمع سكني من ثلاثة أبنية في الربوة",
     "region": { "id": "a1c3e5f7-0b2d-4f6a-8c1e-3d5f7a9b1c2e", "name": { "ar": "الربوة", "en": "Rabweh" } },
+    "location": {
+      "region": { "id": "a1c3e5f7-0b2d-4f6a-8c1e-3d5f7a9b1c2e", "name": { "ar": "الربوة", "en": "Rabweh" } },
+      "governorate": { "id": "0f1e2d3c-4b5a-4968-8776-655443322110", "name": { "ar": "دمشق", "en": "Damascus" } }
+    },
     "total_cost": { "amount": "4200000.0000", "currency": "USD" },
     "minimum_participation": { "amount": "10000.0000", "currency": "USD" },
     "collection_closes_on": "2027-03-31",
+    "is_open": true,
+    "closed_at": null,
     "investment_starts_on": "2027-04-01",
     "investment_starts_precision": "month",
-    "expected_return": { "percentage": "14.00", "note": null, "period": "annual", "is_estimated": true },
+    "expected_return": { "percentage": "14.00", "max_percentage": null, "note": null, "period": "annual", "is_estimated": true },
     "funds_return_on": "2030-04-01",
     "payback_months": 36,
     "completion_percentage": 40,
@@ -6485,19 +6827,22 @@ new ──► contacted ──► scheduled ──► executed
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
-| `NOT_FOUND` | 404 | الفرصة غير موجودة أو غير منشورة |
+| `NOT_FOUND` | 404 | الفرصة غير موجودة أو محذوفة أو غير منشورة، أو منظمة الشركة موقوفة. الفرصة المغلقة **لا** ترد 404، بل تصل بـ `is_open = false`، ومنها التي أغلقتها الشركة وخرجت من القائمة |
+
+كل قراءة لهذا المسار تُحسب مشاهدة (مرة لكل زائر في اليوم)، وتظهر للشركة في `views_count`.
 
 **ملاحظات للواجهة (ربط عناصر الشاشة بالحقول):**
 - **الرأس:**
   - شارة «صندوق عقاري» من `kind = collective_fund`.
   - العنوان من `title`.
-  - «شركة الأفق للاستثمار · راجعها Inside» (أيقونة درع، في `12 فرصة استثمار` و`12b`): الاسم من `publisher.name`. «راجعها Inside» تظهر لكل فرصة في المسارات العامة، لأن الخادم لا ينشر فرصة إلا بعد مراجعة الفريق (أو نشرها الفريق نفسه). لا تربطها بـ `publisher.verified`، فهو قد يصبح `false` بعد النشر (منظمة موقوفة) وتبقى الفرصة منشورة.
+  - شاشة «فرصة استثمار/مغلقة» (1:4788): عند `is_open = false` اعرض شارة «مغلقة» وعطّل زر التسجيل. الفرصة التي أغلقتها الشركة لا تُفتح من القائمة العامة، بل من «اهتماماتي» (§22.10، عبر `opportunity.id`) أو من رابط مشاركة أو إشعار؛ تمييزها عن انتهاء الجمع: `closed_at` غير `null`.
+  - «شركة الأفق للاستثمار · راجعها Inside» (أيقونة درع، في `12 فرصة استثمار` و`12b`): الاسم من `publisher.name`، والضغط عليه يفتح صفحة الشركة العامة (§22.6.1) بـ `publisher.organization_id`، إلا عند `publisher.type = inside`. «راجعها Inside» تظهر لكل فرصة في المسارات العامة، لأن الخادم لا ينشر فرصة إلا بعد مراجعة الفريق (أو نشرها الفريق نفسه). لا تربطها بـ `publisher.verified`، فهو قد يصبح `false` بعد النشر (منظمة موقوفة) وتبقى الفرصة منشورة.
 - **جدول الأرقام:**
   - «الكلفة الكاملة 4,200,000 USD» من `total_cost`.
   - «الحد الأدنى للمشاركة» من `minimum_participation`.
   - «إغلاق الجمع 31 آذار 2027» من `collection_closes_on`.
   - «بدء الاستثمار نيسان 2027» من `investment_starts_on` مع `investment_starts_precision = month`.
-  - «العائد المتوقع 14% سنوياً (تقديري)» من `expected_return.percentage`، وتضيف `period = annual` كلمة «سنوياً»، ويضيف `is_estimated = true` كلمة «(تقديري)». مع `period = total` اعرض النسبة على كامل المدة. ومع `null` اعرض النسبة و`note` فقط.
+  - «العائد المتوقع 14% سنوياً (تقديري)» من `expected_return.percentage`، وتضيف `period = annual` كلمة «سنوياً»، ويضيف `is_estimated = true` كلمة «(تقديري)». مع `period = total` اعرض النسبة على كامل المدة. ومع `null` اعرض النسبة و`note` فقط. إن لم تكن `max_percentage` فارغة فاعرض نطاقاً «12–16%» من `percentage` إلى `max_percentage`.
   - «عودة الأموال بعد 36 شهراً» من `payback_months`.
 - **«نسبة الاكتمال 40%»:** من `completion_percentage`.
 - **قائمة الملفات** («نشرة الاكتتاب.pdf»، «دراسة الجدوى.pdf»):
@@ -6509,8 +6854,66 @@ new ──► contacted ──► scheduled ──► executed
   - إن كان المستخدم غير مسجّل الدخول فلن يصل `viewer_interest`. اطلب تسجيل الدخول عند الضغط على الزر.
   - عند `registered = false` يفتح الزر ورقة التسجيل (§22.8).
   - عند `registered = true` اعرض حالة «تم تسجيل اهتمامك» بدل الزر، مع خيار «تعديل المبلغ» يفتح الورقة معبأة من §22.9.
-  - إن انقضى يوم `collection_closes_on` ولم يكن المستخدم مسجّلاً فعطّل الزر («انتهى الجمع»)، لأن الخادم سيرفض بـ `OPPORTUNITY_CLOSED`.
+  - عند `is_open = false` ولم يكن المستخدم مسجّلاً فعطّل الزر («انتهى الجمع» أو «مغلقة»)، لأن الخادم سيرفض بـ `OPPORTUNITY_CLOSED`. اعتمد `is_open` لا مقارنة التاريخ محلياً، لأنه يشمل الإغلاق اليدوي من الشركة.
 - ⚠️ لا تعتمد على وصول `viewer_interest` بقيمة `false` حين لا يكون المستخدم مسجّلاً. يغيب المفتاح كلياً عند غياب التوكن، أو كونه غير صالح، أو كون الحساب موقوفاً.
+
+### 22.6.1 صفحة شركة الاستثمار العامة
+
+`GET /api/v1/public/investments/companies/{organization}` · **المصادقة:** بدون · **الشاشة:** «صفحة الشركة العامة»، وتُفتح من اسم الشركة في تفاصيل الفرصة (§22.6)
+
+يعيد ملف الشركة وأرقامها وآخر خمس فرص **مفتوحة** لها. الصفحة موجودة فقط لمنظمة نشطة قدرتها `investment_company` مفعّلة، وإلا يرد `404`.
+
+**المدخلات:**
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `organization` (مسار) | uuid | نعم | `publisher.organization_id` من كائن الفرصة |
+
+**الاستجابة `200`:**
+```json
+{
+  "organization": {
+    "id": "f7c9e1a3-8b0d-4c2e-9f4a-6b8d0c2e4a7f",
+    "slug": "al-ofok-investment",
+    "type": "investment_company",
+    "name": "شركة الأفق للاستثمار",
+    "logo_url": null,
+    "about": "شركة استثمار عقاري مرخّصة",
+    "location": { "region": null, "governorate": null, "address": null },
+    "contact": { "phone": "+963944000333", "whatsapp": null },
+    "verified": true,
+    "member_since": "2026-07-15T09:00:00.000000Z"
+  },
+  "stats": {
+    "published_opportunities_count": 2,
+    "total_capital": [ { "amount": "570000.0000", "currency": "USD" } ],
+    "closed_opportunities_count": 1
+  },
+  "recent_opportunities": [
+    { "id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19", "reference": "OPP-0012", "title": "صندوق الربوة للتطوير السكني", "is_open": true }
+  ],
+  "share_url": "https://<share-host>/companies/f7c9e1a3-8b0d-4c2e-9f4a-6b8d0c2e4a7f"
+}
+```
+عناصر `recent_opportunities` كائنات فرصة عامة كاملة (§22.0)، مختصرة في المثال. كائن `organization` بالشكل نفسه في §22.3.1، و`type = investment_company`.
+
+| الحقل | المعنى |
+| --- | --- |
+| `stats.published_opportunities_count` | الفرص المنشورة **المفتوحة** فقط («2 فرص منشورة») |
+| `stats.total_capital` | مجموع `total_cost` للفرص المفتوحة لكل عملة `{amount, currency}`، والدولار أولاً («570K $ رأس مال مطروح»). مصفوفة فارغة إن لم تبقَ فرصة مفتوحة |
+| `stats.closed_opportunities_count` | الفرص المنشورة التي لم تعد تقبل تسجيلات («1 مغلقة») |
+| `recent_opportunities` | حتى 5 فرص مفتوحة، الأحدث نشراً أولاً. الفرص المغلقة لا تظهر هنا |
+| `share_url` | `<share_base_url>/companies/{id}` |
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | المنظمة غير موجودة أو موقوفة، أو قدرة شركة الاستثمار غير مفعّلة |
+
+**ملاحظات للواجهة:**
+- «عرض الكل» = §22.5 مع `organization_id`: لا يشمل الفرص التي أغلقتها الشركة، ويشمل التي انتهى جمعها بـ `is_open = false` ما لم ترسل `open_only=true`. لذلك قد يكون `stats.closed_opportunities_count` أكبر مما تعرضه القائمة.
+- لا يوجد في الصفحة رقم لعدد المهتمين.
 
 ### 22.7 تنزيل ملف عام لفرصة منشورة
 
@@ -6559,7 +6962,9 @@ new ──► contacted ──► scheduled ──► executed
 {
   "interest": {
     "id": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+    "reference": "INT-0007",
     "opportunity_id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19",
+    "opportunity": { "id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19", "reference": "OPP-0012", "title": "صندوق الربوة للتطوير السكني" },
     "expected_amount": { "amount": "10000.0000", "currency": "USD" },
     "disclaimer_version_id": "5b0e9c4a-2d7f-4a1b-9e63-8c2f1d7a4e05",
     "acknowledged_at": "2026-12-15T11:20:00.000000Z",
@@ -6575,7 +6980,7 @@ new ──► contacted ──► scheduled ──► executed
 | --- | --- | --- |
 | `NOT_FOUND` | 404 | الفرصة غير منشورة أو غير موجودة |
 | `DISCLAIMER_VERSION_MISMATCH` | 422 | نُشر إصدار أحدث من التنبيه. الحقل `error.details.current_disclaimer_version_id` يحمل الإصدار الساري |
-| `OPPORTUNITY_CLOSED` | 409 | تسجيل **جديد** بعد نهاية يوم `collection_closes_on`. تعديل تسجيل موجود يبقى مسموحاً |
+| `OPPORTUNITY_CLOSED` | 409 | تسجيل **جديد** في فرصة `is_open = false`: بعد نهاية يوم `collection_closes_on`، أو بعد أن أغلقتها الشركة (§22.32.1). تعديل تسجيل موجود يبقى مسموحاً |
 | `DISCLAIMER_NOT_PUBLISHED` | 409 | لا يوجد تنبيه منشور |
 | `RATE_LIMITED` | 429 | أكثر من 30 طلباً في الدقيقة |
 | `VALIDATION_ERROR` | 422 | `disclaimer_acknowledged` ليست `true`، أو أُرسل `currency` أو حقل دفع، أو المبلغ غير صالح |
@@ -6609,7 +7014,9 @@ new ──► contacted ──► scheduled ──► executed
 {
   "interest": {
     "id": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+    "reference": "INT-0007",
     "opportunity_id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19",
+    "opportunity": { "id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19", "reference": "OPP-0012", "title": "صندوق الربوة للتطوير السكني" },
     "expected_amount": { "amount": "25000.0000", "currency": "USD" },
     "disclaimer_version_id": "5b0e9c4a-2d7f-4a1b-9e63-8c2f1d7a4e05",
     "acknowledged_at": "2026-12-15T12:05:00.000000Z",
@@ -6641,7 +7048,9 @@ new ──► contacted ──► scheduled ──► executed
   "items": [
     {
       "id": "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d",
+      "reference": "INT-0007",
       "opportunity_id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19",
+      "opportunity": { "id": "c2a7e5d4-1f3b-4c8e-a9d6-5e0b7f2c3a19", "reference": "OPP-0012", "title": "صندوق الربوة للتطوير السكني" },
       "expected_amount": null,
       "disclaimer_version_id": "5b0e9c4a-2d7f-4a1b-9e63-8c2f1d7a4e05",
       "acknowledged_at": "2026-12-15T11:20:00.000000Z",
@@ -6655,8 +7064,78 @@ new ──► contacted ──► scheduled ──► executed
 **أخطاء خاصة بهذه العملية:** لا يوجد.
 
 **ملاحظات للواجهة:**
-- العنصر لا يحمل عنوان الفرصة ولا صورتها. اجلبهما بـ §22.6 لكل `opportunity_id`، مع تخزين مؤقت.
-- إن ردّت الفرصة بـ 404 فقد أُزيلت من النشر. اعرض العنصر بعنوان عام.
+- عنوان الفرصة ورقمها من `opportunity.title` و`opportunity.reference`، ويبقيان حتى لو حُذفت الفرصة أو أُوقفت منظمتها. الصورة غير موجودة في العنصر: اجلبها بـ §22.6 لكل `opportunity_id` إن احتجتها، مع تخزين مؤقت.
+- إن ردّت الفرصة بـ 404 فقد أُزيلت من النشر. اعرض العنصر بعنوانه من `opportunity.title` دون فتح التفاصيل.
+
+### 22.10.1 المشاريع المفضلة
+
+`GET /api/v1/mobile/investments/favorites/projects` · **المصادقة:** Bearer مطلوب · **الشاشة:** قائمة المشاريع المحفوظة (تبويب أو قسم «المشاريع» في المفضلة)
+
+يعيد المشاريع التي حفظها المستخدم، الأحدث حفظاً أولاً، بعشرين عنصراً في الصفحة. منفصلة عن مفضلة العقارات (§11).
+
+**المدخلات** (query):
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `page` | int | لا | ≥ 1 |
+
+**الاستجابة `200`:** كل عنصر يحمل `availability` و`favorited_at`:
+
+| `availability` | المعنى | الحقول |
+| --- | --- | --- |
+| `available` | المشروع ما زال منشوراً وظاهراً | `favorited_at` مع كل حقول كائن المشروع العام (§22.0)، و`is_favorite = true` |
+| `unavailable` | المشروع لم يعد ظاهراً (منظمته موقوفة، أو حُذف) | `favorited_at`، `id`، `reference`، `name`، `is_favorite = true` فقط. قد تكون `reference` و`name` بقيمة `null` إن لم يبقَ للمشروع سجل |
+
+```json
+{
+  "items": [
+    { "availability": "available", "favorited_at": "2026-12-20T08:00:00.000000Z", "id": "3f6d2c1e-8a4b-4f0e-9c2d-1b7a5e9f0c11", "reference": "PRJ-0031", "name": "أبراج قاسيون ريزيدنس", "is_favorite": true },
+    { "availability": "unavailable", "favorited_at": "2026-12-01T10:00:00.000000Z", "id": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b", "reference": "PRJ-0017", "name": "مجمع الياسمين", "is_favorite": true }
+  ],
+  "pagination": { "current_page": 1, "per_page": 20, "total": 2, "last_page": 1 }
+}
+```
+العنصر المتاح في المثال مختصر، والفعلي يحمل كل حقول المشروع.
+
+**أخطاء خاصة بهذه العملية:** لا يوجد غير أخطاء §22.0 المشتركة.
+
+**ملاحظات للواجهة:**
+- اعرض العنصر `unavailable` بطاقة رمادية «لم يعد متاحاً» مع زر إزالة (§22.10.3)، ولا تفتح تفاصيله.
+- الزائر يرى دعوة لتسجيل الدخول دون استدعاء المسار، كما في §11.
+
+### 22.10.2 حفظ مشروع في المفضلة
+
+`POST /api/v1/mobile/investments/projects/{project}/favorite` · **المصادقة:** Bearer مطلوب · **الشاشة:** القلب في تفاصيل المشروع (§22.3) وبطاقاته
+
+**المدخلات:** المعامل `project` (uuid) في المسار فقط، دون body.
+
+**الاستجابة `201`** (حُفظ الآن) **أو `200`** (كان محفوظاً من قبل):
+```json
+{ "favorited": true }
+```
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `NOT_FOUND` | 404 | المشروع غير منشور، أو محذوف، أو منظمته موقوفة. لا يُحفظ إلا مشروع ظاهر للعموم |
+
+**ملاحظات للواجهة:** املأ القلب فوراً (تحديث متفائل)، وأرجعه إن فشل الطلب. التكرار آمن.
+
+### 22.10.3 إزالة مشروع من المفضلة
+
+`DELETE /api/v1/mobile/investments/projects/{project}/favorite` · **المصادقة:** Bearer مطلوب · **الشاشة:** القلب الممتلئ، وزر الإزالة في §22.10.1
+
+**المدخلات:** المعامل `project` (uuid) في المسار فقط.
+
+**الاستجابة `200`:**
+```json
+{ "favorited": false }
+```
+
+**أخطاء خاصة بهذه العملية:** لا يوجد. الطلب idempotent: يرد `200` حتى لو لم يكن المشروع محفوظاً، ويعمل للمشروع غير المتاح أيضاً.
+
+**ملاحظات للواجهة:** احذف العنصر من قائمة §22.10.1 المحلية بعد `200`.
 
 ### 22.11 قدرات منظمتي (مطوّر / شركة استثمار)
 
@@ -6867,19 +7346,34 @@ new ──► contacted ──► scheduled ──► executed
 | `status` | string | لا | `draft` أو `pending_review` أو `published` أو `rejected` أو `changes_requested` |
 | `page` | int | لا | |
 
-**الاستجابة `200`:** `{ "items": [project, ...], "pagination": {...} }`. انظر مثال كائن الناشر في §22.17.
+**الاستجابة `200`:** `{ "items": [project, ...], "pagination": {...}, "summary": {...} }`. انظر مثال كائن الناشر في §22.17. المثال يعرض `summary` فقط:
+```json
+{
+  "summary": {
+    "total": 3,
+    "by_status": { "draft": 0, "pending_review": 1, "published": 2, "rejected": 0, "changes_requested": 0 },
+    "views_count": 860
+  }
+}
+```
 
-**أخطاء خاصة بهذه العملية:** `CAPABILITY_NOT_ACTIVE` 403 (انظر الأخطاء المشتركة في §22.0).
+| الحقل | المعنى |
+| --- | --- |
+| `summary.total` | كل مشاريع المطوّر بكل حالاتها، بغض النظر عن فلتر `status` |
+| `summary.by_status` | عدد المشاريع لكل حالة من الحالات الخمس، والمفاتيح موجودة دائماً ولو كانت القيمة 0 |
+| `summary.views_count` | مجموع مشاهدات الصفحات العامة لكل مشاريع المطوّر («860 مشاهدة») |
+
+**أخطاء خاصة بهذه العملية:** `ORGANIZATION_SUSPENDED` 403، و`CAPABILITY_NOT_ACTIVE` 403 (انظر الأخطاء المشتركة في §22.0).
 
 **ملاحظات للواجهة:**
 - استخدم `status` لتبويبات اللوحة، واعرض الحالات بهذه التسميات: «مسودة»، «قيد المراجعة»، «منشور»، «مرفوض»، «مطلوب تعديلات».
 - **شرائح «مشاريعي»:** «الكل» بلا `status`، و«منشور» = `published`، و«قيد المراجعة» = `pending_review`، و«مرفوض» = `rejected`. المسودة و`changes_requested` تظهر في «الكل» بشارة «مسودة» أو «مطلوب تعديلات».
-- **العدّادات** («3 مشاريع» و«2 منشور» و«1 قيد المراجعة» في «مشاريعي» و«حسابي/مطوّر» و«الرئيسية/مطوّر»، وعدد كل شريحة): استدعِ هذا المسار بقيمة `status` المطلوبة، أو بدونها للكل، واقرأ `pagination.total`. تحديثات الإنجاز المنتظرة لا تدخل في عدّاد «قيد المراجعة».
-- ⚠️ عدّاد «860 مشاهدة» في «الرئيسية/مطوّر» غير مدعوم، لأن إحصاءات المشاهدات مستبعدة في هذه النسخة. أخفِ الخانة، أو اعرض بدلها عدد `changes_requested` من `pagination.total`.
+- **العدّادات** («3 مشاريع» و«2 منشور» و«1 قيد المراجعة» في «مشاريعي» و«حسابي/مطوّر» و«الرئيسية/مطوّر»، وعدد كل شريحة): من `summary.total` و`summary.by_status`، باستدعاء واحد. `summary` لا يتأثر بفلتر `status`. تحديثات الإنجاز المنتظرة لا تدخل في عدّاد «قيد المراجعة».
+- عدّاد «860 مشاهدة» في «الرئيسية/مطوّر» من `summary.views_count`، ومشاهدات كل مشروع من `views_count` في عنصره.
 - **تنبيه «آخر تحديث لإنجاز «X» كان قبل N يوم»** في «حسابي/مطوّر»: من المشاريع `published` التي ليس لها عنصر `pending_review` في `progress_updates` خذ الأقدم `progress_updated_at`، واحسب الأيام محلياً. الخادم لا يرسل تذكيراً بهذا.
 - **سطر «آخر تحديث إنجاز لـ «X» قبل N يوم»** في «الرئيسية/مطوّر»: أحدث `timeline[].approved_at` بين المشاريع، مع اسم مشروعه. لا تعتمد هنا `progress_updated_at`، لأنه يساوي وقت النشر إن لم يوجد تحديث معتمد.
 - **زر «+» في الشريط السفلي لحساب المطوّر:** منظمته غير موثّقة كمكتب، فأهلية الإعلان (`GET mobile/listings/eligibility`، §16.2) بـ `publisher_type=office` ترد `allowed=false` و`reason="office_not_verified"`. وجّه الزر إلى «إضافة مشروع» (§22.16) حين تكون البوابة مفتوحة، أو إلى معالج إعلان المالك بـ `publisher_type=owner` (حد 3 إعلانات نشطة). لا تعرض رسالة «وثّق مكتبك» للمطوّر.
-- عند 403 `CAPABILITY_NOT_ACTIVE` وجّه المستخدم إلى شاشة القدرة (§22.11).
+- عند 403 `CAPABILITY_NOT_ACTIVE` وجّه المستخدم إلى شاشة القدرة (§22.11). وعند 403 `ORGANIZATION_SUSPENDED` اعرض أن حساب المنظمة موقوف، دون توجيه.
 - إن ردّ المسار بـ `404` (البوابة مغلقة) فأخفِ قسم «أدوات المطوّر» في «حسابي/مطوّر».
 
 ### 22.16 إنشاء مشروع (مسودة)
@@ -6905,17 +7399,18 @@ new ──► contacted ──► scheduled ──► executed
 | `payment_method` | string | نعم | `cash` أو `installments` أو `both`. في «إضافة مشروع/1»: «كاش» وحده = `cash`، و«تقسيط» وحده = `installments`، والاثنان = `both`. لا يُقبل بلا اختيار |
 | `units` | array | لا | 200 وحدة كحد أقصى |
 | `units.*.unit_code` | string أو null | لا | 40 حرفاً كحد أقصى، وغير مكرر داخل الطلب، ولا يُميَّز فيه بين الأحرف الكبيرة والصغيرة |
+| `units.*.property_type_id` | uuid أو null | لا | نوع عقار نشط من الكتالوج (§8، مثل `apartment` أو `office`). يظهر في `units[].property_type` وفي `unit_property_types` |
 | `units.*.details` | string | نعم | من 2 إلى 500 حرف |
 | `units.*.rooms` | int أو null | لا | من 0 إلى 99 |
 | `units.*.area_sqm` | decimal | نعم | أكبر من 0، بخانتين عشريتين كحد أقصى |
 | `units.*.price_amount` | decimal | نعم | أكبر من 0، بأربع خانات عشرية كحد أقصى |
 | `units.*.price_currency` | string | نعم | `SYP` أو `USD`. الأحرف الصغيرة مقبولة، ويخزّنها الخادم بأحرف كبيرة |
 | `units.*.availability` | string | لا | `available` أو `reserved` أو `sold`، والافتراضي `available` |
-| `status`، `publisher_type`، `developer_organization_id`، `min_price`، `max_price`، `price_ranges`، `published_at`، `disclaimer`، `disclaimer_version_id`، وحقول الدفع | — | ممنوعة | وجود أي منها يعطي 422 |
+| `status`، `publisher_type`، `developer_organization_id`، `reference`، `min_price`، `max_price`، `price_ranges`، `published_at`، `disclaimer`، `disclaimer_version_id`، وحقول الدفع | — | ممنوعة | وجود أي منها يعطي 422 |
 
-**الاستجابة `201`:** `{ "project": {...} }`. الكائن بحقول الناشر، و`status = "draft"`، و`submission_version = 0`. الخادم يحسب `price_ranges` و`starting_price` من الوحدات.
+**الاستجابة `201`:** `{ "project": {...} }`. الكائن بحقول الناشر، و`status = "draft"`، و`submission_version = 0`، و`reference` الجديد مثل `PRJ-0031`. الخادم يحسب `price_ranges` و`starting_price` من الوحدات.
 
-**أخطاء خاصة بهذه العملية:** `CAPABILITY_NOT_ACTIVE` 403، و`VALIDATION_ERROR` 422.
+**أخطاء خاصة بهذه العملية:** `ORGANIZATION_SUSPENDED` 403، و`CAPABILITY_NOT_ACTIVE` 403، و`VALIDATION_ERROR` 422.
 
 **ملاحظات للواجهة:**
 - لا ترسل نطاق السعر، فالخادم يشتقه.
@@ -6958,6 +7453,7 @@ new ──► contacted ──► scheduled ──► executed
     "submission_version": 2,
     "last_decision_reason": null,
     "submitted_at": "2026-11-19T15:00:00.000000Z",
+    "views_count": 412,
     "progress_updates": [
       {
         "id": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
@@ -6987,7 +7483,31 @@ new ──► contacted ──► scheduled ──► executed
 - ⚠️ روابط `url` هنا خاصة وتتطلب ترويسة `Authorization`. مع `CachedNetworkImage` مرّرها عبر `httpHeaders`.
 - عند `status` بقيمة `rejected` أو `changes_requested` اعرض `last_decision_reason`.
 - إن وُجد عنصر في `progress_updates` حالته `pending_review` فعطّل زر «تحديث الإنجاز».
-- ⚠️ لا يوجد مسار لحذف مشروع. في «مشاريعي/مشروع مرفوض» أخفِ زر «حذف» واترك «عدّل وأعد الإرسال» فقط، إلى أن يُعتمد الحذف في المتطلبات.
+- زر «حذف» في «مشاريعي/مشروع مرفوض» يستدعي §22.17.1. اعرضه فقط عند `status` بقيمة `draft` أو `rejected` أو `changes_requested`.
+
+### 22.17.1 حذف مشروع
+
+`DELETE /api/v1/mobile/investments/developer/projects/{project}` · **المصادقة:** Bearer مطلوب (مطوّر مفعّل) · **الشاشة:** زر «حذف» في «مشاريعي/مشروع مرفوض»، وفي المسودات
+
+يحذف مشروعاً لم يظهر للعموم: الحالات `draft` و`rejected` و`changes_requested` فقط. يختفي المشروع من كل القوائم، ويحتفظ الخادم برقمه `reference` وسجل مراجعته، فلا يُعاد استخدام الرقم.
+
+**المدخلات:** المعامل `project` (uuid) في المسار فقط.
+
+**الاستجابة `200`:**
+```json
+{ "deleted": true }
+```
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `PROJECT_NOT_EDITABLE` | 409 | المشروع قيد المراجعة أو منشور |
+| `NOT_FOUND` | 404 | المشروع غير موجود، أو محذوف من قبل، أو يخص مطوّراً آخر |
+
+**ملاحظات للواجهة:**
+- اطلب تأكيداً قبل الحذف، ثم احذف العنصر من القائمة المحلية بعد `200` وحدّث العدّادات بإعادة جلب §22.15.
+- تكرار الحذف يرد `404`، فاعتبره نجاحاً.
 
 ### 22.18 تعديل مسودة مشروع
 
@@ -7154,7 +7674,7 @@ new ──► contacted ──► scheduled ──► executed
 - تحقق محلياً قبل الإرسال من وجود وحدة واحدة وصورة `current_state` واحدة على الأقل.
 - في «إضافة مشروع/4»: «N صور» = طول `media.current_state` + طول `media.renders`، و«N مخطط» = طول `media.plans`.
 - بطاقة «تنبيه إلزامي · يُضاف تلقائياً» تعرض `disclaimer.body.ar` كما يصل من الخادم، والنص في التصميم مثال فقط. إن كان `disclaimer = null` فأخفِ البطاقة وعطّل «إرسال للمراجعة»، لأن الإرسال يرد `409 DISCLAIMER_NOT_PUBLISHED`.
-- رقم المشروع «PRJ-0031» في «إضافة مشروع/تم الإرسال» لا يقابله حقل في الخادم، فأخفِ سطره.
+- رقم المشروع «PRJ-0031» في «إضافة مشروع/تم الإرسال» من `project.reference`.
 - القرار يصل بالإشعار `investment.project_approved` أو `investment.project_rejected` أو `investment.project_changes_requested`.
 
 ### 22.24 تغيير حالة وحدة (متاحة / محجوزة / مباعة)
@@ -7186,22 +7706,42 @@ new ──► contacted ──► scheduled ──► executed
 
 `GET /api/v1/mobile/investments/company/opportunities` · **المصادقة:** Bearer مطلوب (مالك منظمة قدرتها `investment_company` مفعّلة) · **الشاشة:** «فرصي» (1:18519، قسم 9 · شركة الاستثمار)، وزر «عرض فرصي» في «إضافة فرصة/تم الإرسال»، وبطاقة «فرصك الاستثمارية» في «الرئيسية/شركة» وعدّادات «حسابي/شركة استثمار» (منشورة / قيد المراجعة)
 
-يعيد فرص منظمة الشركة بكل حالاتها، الأحدث تعديلاً أولاً، بعشرين عنصراً في الصفحة. كل عنصر كائن فرصة بحقول الناشر. لا يوجد فلتر للحالة.
+يعيد فرص منظمة الشركة بكل حالاتها، الأحدث تعديلاً أولاً، بعشرين عنصراً في الصفحة. كل عنصر كائن فرصة بحقول الناشر، ومعها `summary` لعدّادات اللوحة.
 
 **المدخلات** (query):
 
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
+| `status` | string | لا | `draft` أو `pending_review` أو `published` أو `rejected` أو `changes_requested` أو `closed`. هنا `published` تعني المنشورة **المفتوحة** فقط، و`closed` تعني المنشورة التي لم تعد تقبل تسجيلات (`is_open = false`). لا يوجد `status = closed` في كائن الفرصة نفسه |
 | `page` | int | لا | |
 
-**الاستجابة `200`:** `{ "items": [opportunity, ...], "pagination": {...} }`.
+**الاستجابة `200`:** `{ "items": [opportunity, ...], "pagination": {...}, "summary": {...} }`. المثال يعرض `summary` فقط:
+```json
+{
+  "summary": {
+    "total": 3,
+    "by_status": { "draft": 0, "pending_review": 1, "published": 1, "rejected": 0, "changes_requested": 0, "closed": 1 },
+    "interest_count": 23,
+    "interests_this_month": 14,
+    "views_count": 1240
+  }
+}
+```
 
-**أخطاء خاصة بهذه العملية:** `CAPABILITY_NOT_ACTIVE` 403، ويحمل `details.capability = "investment_company"`.
+| الحقل | المعنى |
+| --- | --- |
+| `summary.total` | كل فرص الشركة، بغض النظر عن فلتر `status` |
+| `summary.by_status` | العدد لكل تبويب. `published` = المنشورة المفتوحة، و`closed` = المنشورة المغلقة، فمجموعهما كل المنشورة |
+| `summary.interest_count` | مجموع تسجيلات الاهتمام في كل فرص الشركة |
+| `summary.interests_this_month` | التسجيلات منذ بداية الشهر الحالي («14 مهتم هذا الشهر») |
+| `summary.views_count` | مجموع مشاهدات صفحات الفرص العامة |
+
+**أخطاء خاصة بهذه العملية:** `ORGANIZATION_SUSPENDED` 403، و`CAPABILITY_NOT_ACTIVE` 403 ويحمل `details.capability = "investment_company"`.
 
 **ملاحظات للواجهة:**
-- صنّف العناصر محلياً حسب `status`.
-- **تبويبات «فرصي» وعدّاداتها** («الكل 3 / منشورة 2 / قيد المراجعة 1 / مغلقة 0»، ومثلها عدّادات «الرئيسية/شركة» و«حسابي/شركة استثمار»): تبويب «مغلقة» = `status = published` مع `collection_closes_on` قبل اليوم، فلا توجد حالة `closed`. و`draft` تُعرض «مسودة»، و`rejected` و`changes_requested` تظهر بشاشة «فرصي/فرصة مرفوضة» مع `last_decision_reason` (§22.27). لا يوجد فلتر للحالة، فاجلب كل الصفحات لحساب العدّادات.
-- ⚠️ لا تصل الشركة إلى أي معلومة عن المهتمين، ولا حتى إلى عددهم. لا تضع في اللوحة عنصراً مثل «عدد المهتمين».
+- **تبويبات «فرصي» وعدّاداتها** («الكل 3 / منشورة 2 / قيد المراجعة 1 / مغلقة 0»، ومثلها عدّادات «الرئيسية/شركة» و«حسابي/شركة استثمار»): كل تبويب = هذا المسار بقيمة `status` المقابلة («الكل» بلا `status`)، والعدّادات من `summary.by_status` و`summary.total` باستدعاء واحد. `draft` تُعرض «مسودة»، و`rejected` و`changes_requested` تظهر بشاشة «فرصي/فرصة مرفوضة» مع `last_decision_reason` (§22.27).
+- في عنصر القائمة: «مغلقة» عند `is_open = false`، و«N مهتم» من `interest_count`، و«N مشاهدة» من `views_count`.
+- الأرقام فقط تصل إلى الشركة: لا أسماء المهتمين ولا أرقامهم ولا مبالغهم. التسجيلات تذهب إلى فريق INSIDE.
 
 ### 22.26 إنشاء فرصة (مسودة)
 
@@ -7214,6 +7754,7 @@ new ──► contacted ──► scheduled ──► executed
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
 | `kind` | string | نعم | `deal` أو `collective_fund` |
+| `sector` | string أو null | لا | `residential` أو `commercial` أو `agricultural` أو `tourism` |
 | `title` | string | نعم | من 3 إلى 200 حرف |
 | `underlying_description` | string | نعم | من 10 إلى 5000 حرف |
 | `region_id` | uuid أو null | لا | منطقة نشطة |
@@ -7223,36 +7764,40 @@ new ──► contacted ──► scheduled ──► executed
 | `collection_closes_on` | `Y-m-d` | نعم | يجب ألا يتأخر عن `investment_starts_on` |
 | `investment_starts_on` | `Y-m-d` | نعم | |
 | `investment_starts_precision` | string | لا | `day` أو `month`، والافتراضي `day` |
-| `expected_return_percentage` | decimal | نعم | من 0 إلى 1000، بخانتين عشريتين كحد أقصى |
+| `expected_return_percentage` | decimal | نعم | من 0 إلى 1000، بخانتين عشريتين كحد أقصى. هو الحد الأدنى إن كان العائد نطاقاً |
+| `expected_return_max_percentage` | decimal أو null | لا | الحد الأعلى لنطاق العائد («12–16%»)، من 0 إلى 1000. يجب ألا يقل عن `expected_return_percentage`، وإلا `422 EXPECTED_RETURN_RANGE_INVALID`. أرسل `null` لعائد بنسبة واحدة |
 | `expected_return_note` | string أو null | لا | 500 حرف كحد أقصى |
 | `return_period` | string أو null | لا | `annual` أو `total` |
 | `return_is_estimated` | boolean | لا | الافتراضي `true` |
 | `funds_return_on` | `Y-m-d` | نعم | يجب أن يكون بعد `investment_starts_on` |
 | `completion_percentage` | int | لا | من 0 إلى 100، والافتراضي 0 |
-| `status`، `publisher_type`، `company_organization_id`، `published_at`، `disclaimer`، `disclaimer_version_id`، `interests`، `payment_method`، وحقول الدفع | — | ممنوعة | وجود أي منها يعطي 422 |
+| `status`، `publisher_type`، `company_organization_id`، `reference`، `closed_at`، `published_at`، `disclaimer`، `disclaimer_version_id`، `interests`، `payment_method`، وحقول الدفع | — | ممنوعة | وجود أي منها يعطي 422 |
 
-**الاستجابة `201`:** `{ "opportunity": {...} }` بحقول الناشر، و`status = "draft"`.
+**الاستجابة `201`:** `{ "opportunity": {...} }` بحقول الناشر، و`status = "draft"`، و`reference` الجديد مثل `OPP-0012`.
 
 **أخطاء خاصة بهذه العملية:**
 
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
+| `EXPECTED_RETURN_RANGE_INVALID` | 422 | `expected_return_max_percentage` أقل من `expected_return_percentage` |
 | `FUNDS_RETURN_BEFORE_INVESTMENT_START` | 422 | `funds_return_on` ليس بعد `investment_starts_on` |
 | `COLLECTION_CLOSES_AFTER_INVESTMENT_START` | 422 | `collection_closes_on` بعد `investment_starts_on` |
 | `MINIMUM_PARTICIPATION_EXCEEDS_COST` | 422 | الحد الأدنى للمشاركة أكبر من الكلفة الكاملة |
+| `ORGANIZATION_SUSPENDED` / `CAPABILITY_NOT_ACTIVE` | 403 | انظر §22.0 |
 
 **ملاحظات للواجهة:**
-- هذه الأخطاء الثلاثة تأتي بأكوادها الخاصة، لا بـ `VALIDATION_ERROR`، ولا تحمل `details` حقلية.
-- طبّق الترتيب نفسه في النموذج قبل الإرسال: إغلاق الجمع ≤ بدء الاستثمار < عودة الأموال، والحد الأدنى ≤ الكلفة. الخادم يفحص هذا الترتيب عند إنشاء المسودة أيضاً، لا عند الإرسال فقط.
+- هذه الأخطاء الأربعة (422) تأتي بأكوادها الخاصة، لا بـ `VALIDATION_ERROR`، ولا تحمل `details` حقلية. يُفحص نطاق العائد أولاً.
+- طبّق الترتيب نفسه في النموذج قبل الإرسال: إغلاق الجمع ≤ بدء الاستثمار < عودة الأموال، والحد الأدنى ≤ الكلفة، والحد الأدنى للعائد ≤ الحد الأعلى. الخادم يفحص هذا الترتيب عند إنشاء المسودة أيضاً، لا عند الإرسال فقط.
 - **حقول ناقصة في تصميم «إضافة فرصة»:**
   - ⚠️ لا يحوي اختيار النوع، وهو إلزامي (UC-33): أضف «صفقة / صندوق جماعي» وأرسل `kind`.
   - ⚠️ لا يحوي «موعد إغلاق الجمع» و«بدء الاستثمار»، وهما إلزاميان (SRS UC-33) مع `funds_return_on`، ولا تجمعهما أي خطوة من الثلاث: أضفهما للخطوة 1، وإلا يرد الإنشاء 422.
-  - لا يحوي «نسبة الاكتمال» رغم أن UC-33 يطلبها. الخادم يقبل `completion_percentage` اختيارياً (0-100، الافتراضي 0): أضفه للخطوة 1، وإلا تُنشر الفرصة بنسبة 0. بعد النشر لا يمكن تعديلها.
+  - لا يحوي «نسبة الاكتمال» رغم أن UC-33 يطلبها. الخادم يقبل `completion_percentage` اختيارياً (0-100، الافتراضي 0): أضفه للخطوة 1، وإلا تُنشر الفرصة بنسبة 0. بعد النشر تتغير فقط عبر تحديث نسبة الاكتمال (§22.32.2) بعد المراجعة.
 - **ربط حقول «إضافة فرصة/1»:**
   - «المدة *» («5 سنوات»): لا يوجد حقل للمدة. احسب `funds_return_on = investment_starts_on + المدة` في التطبيق، واعرض المدة في المراجعة من `payback_months`.
   - «رأس المال المطلوب *» («450,000 $»): التصميم يعرض $ فقط، فأرسل `currency = "USD"`، و`total_cost_amount` = «رأس المال المطلوب».
-  - «سنوياً، نطاق تقديري»: لعرض «سنوياً» أرسل `return_period = "annual"` صراحة، فالافتراضي `null` («غير محددة»). أما `return_is_estimated` فافتراضيه `true`.
-  - «المنطقة *» («جرمانا، ريف دمشق»): التصميم يجعلها إلزامية والخادم لا يفعل، فتحقّق منها في التطبيق. اسم المحافظة من أب المنطقة (انظر صف `region` في §22.0).
+  - «سنوياً، نطاق تقديري»: لعرض «سنوياً» أرسل `return_period = "annual"` صراحة، فالافتراضي `null` («غير محددة»). أما `return_is_estimated` فافتراضيه `true`. للنطاق («12–16%») أرسل `expected_return_percentage = 12` و`expected_return_max_percentage = 16`.
+  - «القطاع» (سكني / تجاري / زراعي / سياحي) = `sector`.
+  - «المنطقة *» («جرمانا، ريف دمشق»): التصميم يجعلها إلزامية والخادم لا يفعل، فتحقّق منها في التطبيق. اسم المحافظة في الاستجابة من `location.governorate`.
 
 ### 22.27 تفاصيل فرصتي
 
@@ -7279,9 +7824,29 @@ new ──► contacted ──► scheduled ──► executed
     "status": "changes_requested",
     "submission_version": 1,
     "last_decision_reason": "أضيفوا دراسة الجدوى كملف عام",
-    "submitted_at": "2026-12-09T10:00:00.000000Z"
+    "submitted_at": "2026-12-09T10:00:00.000000Z",
+    "close_reason": null,
+    "interest_count": 0,
+    "views_count": 0,
+    "completion_updates": []
   }
 }
+```
+
+ومثال `completion_updates` لفرصة منشورة فيها تحديث ينتظر المراجعة:
+```json
+[
+  {
+    "id": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+    "completion_percentage": 60,
+    "previous_percentage": 40,
+    "note": "اكتمل الهيكل الإنشائي",
+    "status": "pending_review",
+    "decision_reason": null,
+    "submitted_at": "2026-12-20T09:00:00.000000Z",
+    "decided_at": null
+  }
+]
 ```
 
 **أخطاء خاصة بهذه العملية:**
@@ -7293,7 +7858,30 @@ new ──► contacted ──► scheduled ──► executed
 **ملاحظات للواجهة:**
 - اعرض شارة «خاص بالمراجعة» على الملفات التي `is_public = false`.
 - روابط الملفات هنا تتطلب Bearer.
-- ⚠️ لا يوجد مسار لحذف فرصة. أخفِ زر «حذف» في «فرصي/فرصة مرفوضة».
+- زر «حذف» في «فرصي/فرصة مرفوضة» يستدعي §22.27.1، ويظهر فقط عند `status` بقيمة `draft` أو `rejected` أو `changes_requested`.
+- لفرصة `published` مع `is_open = true`: زر «إغلاق الفرصة» (§22.32.1) وزر «تحديث نسبة الاكتمال» (§22.32.2). عطّل الثاني إن كان في `completion_updates` عنصر حالته `pending_review`.
+
+### 22.27.1 حذف فرصة
+
+`DELETE /api/v1/mobile/investments/company/opportunities/{opportunity}` · **المصادقة:** Bearer مطلوب (شركة مفعّلة) · **الشاشة:** زر «حذف» في «فرصي/فرصة مرفوضة»، وفي المسودات
+
+يحذف فرصة لم تظهر للعموم: الحالات `draft` و`rejected` و`changes_requested` فقط. تختفي الفرصة من كل القوائم، ويحتفظ الخادم برقمها `reference` وسجل مراجعتها. الفرصة المنشورة لا تُحذف؛ أغلقها بدلاً من ذلك (§22.32.1).
+
+**المدخلات:** المعامل `opportunity` (uuid) في المسار فقط.
+
+**الاستجابة `200`:**
+```json
+{ "deleted": true }
+```
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `OPPORTUNITY_NOT_EDITABLE` | 409 | الفرصة قيد المراجعة أو منشورة (مفتوحة أو مغلقة) |
+| `NOT_FOUND` | 404 | الفرصة غير موجودة، أو محذوفة من قبل، أو لا تخص الشركة |
+
+**ملاحظات للواجهة:** اطلب تأكيداً قبل الحذف، ثم احذف العنصر محلياً وأعد جلب §22.25 لتحديث `summary`.
 
 ### 22.28 تعديل مسودة فرصة
 
@@ -7310,11 +7898,12 @@ new ──► contacted ──► scheduled ──► executed
 | الكود | HTTP | متى يحدث |
 | --- | --- | --- |
 | `OPPORTUNITY_NOT_EDITABLE` | 409 | الفرصة قيد المراجعة أو منشورة |
+| `EXPECTED_RETURN_RANGE_INVALID` | 422 | كما في §22.26، على القيم بعد الدمج |
 | `FUNDS_RETURN_BEFORE_INVESTMENT_START` | 422 | كما في §22.26 |
 | `COLLECTION_CLOSES_AFTER_INVESTMENT_START` | 422 | كما في §22.26 |
 | `MINIMUM_PARTICIPATION_EXCEEDS_COST` | 422 | كما في §22.26 |
 
-**ملاحظات للواجهة:** لمسح `return_period` أرسل `null`.
+**ملاحظات للواجهة:** لمسح `return_period` أو `sector` أو `expected_return_max_percentage` أرسل `null`. إن خفّضت `expected_return_percentage` أو رفعته فتأكد أن الحد الأعلى المخزّن ما زال أكبر منه أو يساويه.
 
 ### 22.29 رفع ملف للفرصة
 
@@ -7328,7 +7917,7 @@ new ──► contacted ──► scheduled ──► executed
 | --- | --- | --- | --- |
 | `opportunity` (مسار) | uuid | نعم | |
 | `kind` | string | نعم | `image` أو `document` |
-| `is_public` | boolean | لا | الافتراضي `true` للصور و`false` للمستندات. المستند غير العام يراه فريق المراجعة فقط |
+| `is_public` | boolean | لا | الافتراضي `true` للصور و`false` للمستندات. المستند غير العام يراه فريق المراجعة والشركة فقط. أرسل `true` لأي مستند يجب أن يظهر في صفحة الفرصة العامة |
 | `file` | file | نعم | 10 MB كحد أقصى. مع `document`: `pdf` أو `jpg` أو `jpeg` أو `png` أو `webp`. ومع `image`: `jpg` أو `jpeg` أو `png` أو `webp` |
 
 **الاستجابة `201`:**
@@ -7353,8 +7942,9 @@ new ──► contacted ──► scheduled ──► executed
 
 **ملاحظات للواجهة:**
 - الاستجابة لا تحمل `original_name` ولا `size_bytes`. أعد جلب §22.27 لعرضهما.
-- ⚠️ في «إضافة فرصة/2 الصور والوثائق» الوثائق للمراجعة فقط («الوثائق بيشوفها فريق Inside للمراجعة فقط، وما بتنعرض للعامة»): لا ترسل `is_public` مع `document` (الافتراضي `false`). إرسال `is_public = true` يُظهر الملف للزوار، مثل «نشرة الاكتتاب.pdf» و«دراسة الجدوى.pdf» في `12 فرصة استثمار`، لكنه يخالف نص هذه الشاشة. يلزم قرار منتج إن كانت وثائق صفحة الفرصة العامة مطلوبة.
-- أول صورة عامة تصبح غلاف الفرصة.
+- ⚠️ **المستندات غير عامة افتراضياً** (`is_public = false`)، فلا تظهر في صفحة الفرصة العامة (§22.6) ولا يمكن تنزيلها من §22.7. أرسل `is_public=true` مع كل ملف يجب أن تعرضه شاشة التفاصيل العامة، مثل «دراسة الجدوى.pdf» و«نشرة الاكتتاب.pdf» في `12 فرصة استثمار`. الوثائق الداخلية للمراجعة فقط (مثل عقد الشراكة) أرسلها دون `is_public`. نص «الوثائق بيشوفها فريق Inside للمراجعة فقط» في «إضافة فرصة/2» ينطبق على هذه الأخيرة فقط، فاجعل في الواجهة خياراً لكل مستند («يظهر للعامة»).
+- **الصور عامة افتراضياً** (`is_public = true`)، وأول صورة عامة تصبح غلاف الفرصة. أرسل `is_public=false` لصورة للمراجعة فقط.
+- لا يمكن تغيير `is_public` بعد الرفع: احذف الملف (§22.31) وارفعه من جديد، وهذا ممكن فقط قبل الإرسال أو بعد الرفض أو طلب التعديلات.
 
 ### 22.30 تنزيل ملف من فرصتي
 
@@ -7412,11 +8002,69 @@ new ──► contacted ──► scheduled ──► executed
 | --- | --- | --- |
 | `OPPORTUNITY_NOT_EDITABLE` | 409 | الفرصة قيد المراجعة أو منشورة |
 | `DISCLAIMER_NOT_PUBLISHED` | 409 | لا يوجد تنبيه منشور |
-| `FUNDS_RETURN_BEFORE_INVESTMENT_START` و`COLLECTION_CLOSES_AFTER_INVESTMENT_START` و`MINIMUM_PARTICIPATION_EXCEEDS_COST` | 422 | يُعاد فحص الترتيب عند الإرسال |
+| `EXPECTED_RETURN_RANGE_INVALID` و`FUNDS_RETURN_BEFORE_INVESTMENT_START` و`COLLECTION_CLOSES_AFTER_INVESTMENT_START` و`MINIMUM_PARTICIPATION_EXCEEDS_COST` | 422 | يُعاد فحص الترتيب عند الإرسال |
 
 **ملاحظات للواجهة:**
 - القرار يصل بالإشعار `investment.opportunity_approved` أو `investment.opportunity_rejected` أو `investment.opportunity_changes_requested`، مع السبب.
 - صندوق «تنبيه إلزامي · يُضاف تلقائياً» في «3 المراجعة» يُعرض من `disclaimer.body.ar` في كائن الفرصة، لا نصاً ثابتاً.
+- رقم الفرصة في «إضافة فرصة/تم الإرسال» من `opportunity.reference` (`OPP-0012`).
+
+### 22.32.1 إغلاق فرصة
+
+`POST /api/v1/mobile/investments/company/opportunities/{opportunity}/close` · **المصادقة:** Bearer مطلوب (شركة مفعّلة) · **الشاشة:** حوار «إغلاق الفرصة» في تفاصيل فرصتي
+
+يوقف تسجيلات الاهتمام الجديدة في فرصة منشورة ومفتوحة قبل موعد إغلاق الجمع. الفرصة **تختفي من قائمة الفرص العامة** (§22.5، ومنها «عرض الكل» في صفحة الشركة)، لكنها تبقى منشورة وصفحتها تُفتح بشارة «مغلقة» (`is_open = false`) لمن يصلها من «اهتماماتي» أو من رابط (1:4788). التسجيلات الموجودة تبقى عند فريق INSIDE. لا يوجد مسار لإعادة فتحها، ولا يصل إشعار لأحد.
+
+**المدخلات** (body بصيغة JSON):
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `opportunity` (مسار) | uuid | نعم | فرصة الشركة |
+| `reason` | string أو null | لا | من 3 إلى 500 حرف. يُحفظ في `close_reason` ويظهر للشركة فقط |
+
+**الاستجابة `200`:** `{ "opportunity": {...} }` بحقول الناشر، و`is_open = false`، و`closed_at` بوقت الإغلاق، و`close_reason`. تبقى `status = "published"`.
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `OPPORTUNITY_NOT_PUBLISHED` | 409 | الفرصة ليست منشورة (مسودة أو قيد المراجعة أو مرفوضة) |
+| `OPPORTUNITY_CLOSED` | 409 | الفرصة مغلقة من قبل، يدوياً أو بانقضاء موعد الجمع |
+| `VALIDATION_ERROR` | 422 | `reason` أقصر من 3 أحرف أو أطول من 500 |
+
+**ملاحظات للواجهة:**
+- اعرض زر «إغلاق الفرصة» فقط عند `status = published` و`is_open = true`.
+- **ما يحدث بعد الإغلاق:** تختفي الفرصة فوراً من القائمة العامة (§22.5) ومن «عرض الكل» و«آخر الفرص» في صفحة الشركة (§22.6.1)، وتبقى صفحتها (§22.6) تُفتح بـ `is_open = false`. تُحتسب في `stats.closed_opportunities_count`. في «فرصي» تنتقل إلى تبويب «مغلقة» (`status=closed` في §22.25).
+- نص حوار التصميم «رح تختفي من البحث» (1:18667) يطابق سلوك الخادم، فاعرضه كما هو.
+
+### 22.32.2 تحديث نسبة الاكتمال
+
+`POST /api/v1/mobile/investments/company/opportunities/{opportunity}/completion-updates` · **المصادقة:** Bearer مطلوب (شركة مفعّلة) · **الشاشة:** «تحديث نسبة الاكتمال» في تفاصيل فرصتي
+
+يرسل نسبة اكتمال جديدة لفرصة **منشورة** (مفتوحة أو مغلقة). يدخل التحديث المراجعة، وتبقى `completion_percentage` العامة على قيمتها المعتمدة حتى يُقبل. يُسمح بتحديث واحد فقط قيد الانتظار في كل مرة.
+
+**المدخلات** (body بصيغة JSON):
+
+| الحقل | النوع | إلزامي | القواعد والملاحظات |
+| --- | --- | --- | --- |
+| `opportunity` (مسار) | uuid | نعم | فرصة منشورة |
+| `completion_percentage` | int | نعم | من 0 إلى 100. يُقبل أيضاً الانخفاض دون تأكيد خاص |
+| `note` | string أو null | لا | من 3 إلى 2000 حرف، ملاحظة للمراجع |
+| `status` | — | ممنوع | وجوده يعطي 422 |
+
+**الاستجابة `201`:** `{ "opportunity": {...} }` بحقول الناشر. يظهر التحديث في `completion_updates[0]` بحالة `pending_review`، وتبقى `completion_percentage` على القيمة المعتمدة.
+
+**أخطاء خاصة بهذه العملية:**
+
+| الكود | HTTP | متى يحدث |
+| --- | --- | --- |
+| `OPPORTUNITY_NOT_PUBLISHED` | 409 | الفرصة غير منشورة |
+| `COMPLETION_UPDATE_PENDING` | 409 | يوجد تحديث آخر قيد المراجعة |
+| `VALIDATION_ERROR` | 422 | النسبة خارج 0–100، أو `note` أقصر من 3 أحرف |
+
+**ملاحظات للواجهة:**
+- عطّل الزر إن كان في `completion_updates` عنصر بحالة `pending_review`، واعرض «بانتظار المراجعة: 60%».
+- القرار يصل بالإشعار `investment.completion_update_approved` أو `investment.completion_update_rejected` (§21.0). عند القبول تتغير `completion_percentage`، وعند الرفض اعرض `completion_updates[].decision_reason`.
 
 ### 22.33 ملخّص سريع
 
@@ -7428,12 +8076,17 @@ new ──► contacted ──► scheduled ──► executed
 | GET | `/api/v1/public/investments/projects` | بدون | قائمة المشاريع المنشورة مع الفلاتر |
 | GET | `/api/v1/public/investments/projects/{project}` | بدون | تفاصيل مشروع منشور |
 | GET | `/api/v1/public/investments/projects/{project}/media/{media}` | بدون | تنزيل صورة أو مخطط مشروع منشور |
-| GET | `/api/v1/public/investments/opportunities` | بدون | قائمة الفرص المنشورة |
+| GET | `/api/v1/public/investments/developers/{organization}` | بدون | صفحة المطوّر العامة (§22.3.1) |
+| GET | `/api/v1/public/investments/opportunities` | بدون | قائمة الفرص المنشورة بدون التي أغلقتها الشركة. منتهية الجمع تظهر بـ `is_open = false` |
 | GET | `/api/v1/public/investments/opportunities/{opportunity}` | بدون، وBearer اختياري | تفاصيل فرصة، مع `viewer_interest` للمسجّل |
 | GET | `/api/v1/public/investments/opportunities/{opportunity}/files/{file}` | بدون | تنزيل ملف عام لفرصة |
+| GET | `/api/v1/public/investments/companies/{organization}` | بدون | صفحة شركة الاستثمار العامة (§22.6.1) |
 | POST | `/api/v1/mobile/investments/opportunities/{opportunity}/interest` | Bearer | تسجيل الاهتمام أو تعديل المبلغ |
 | GET | `/api/v1/mobile/investments/opportunities/{opportunity}/interest` | Bearer | تسجيلي في فرصة |
 | GET | `/api/v1/mobile/investments/interests` | Bearer | اهتماماتي |
+| GET | `/api/v1/mobile/investments/favorites/projects` | Bearer | المشاريع المفضلة (§22.10.1) |
+| POST | `/api/v1/mobile/investments/projects/{project}/favorite` | Bearer | حفظ مشروع في المفضلة |
+| DELETE | `/api/v1/mobile/investments/projects/{project}/favorite` | Bearer | إزالة مشروع من المفضلة |
 | GET | `/api/v1/mobile/organizations/{organization}/capabilities` | Bearer (المالك) | حالة قدرتي المطوّر وشركة الاستثمار |
 | POST | `/api/v1/mobile/organizations/{organization}/capabilities` | Bearer (المالك) | طلب قدرة |
 | POST | `/api/v1/mobile/organizations/{organization}/capabilities/{type}/documents` | Bearer (المالك) | رفع وثيقة (multipart) |
@@ -7442,6 +8095,7 @@ new ──► contacted ──► scheduled ──► executed
 | POST | `/api/v1/mobile/investments/developer/projects` | Bearer (مطوّر مفعّل) | إنشاء مسودة مشروع |
 | GET | `/api/v1/mobile/investments/developer/projects/{project}` | Bearer (مطوّر مفعّل) | تفاصيل مشروعي |
 | PATCH | `/api/v1/mobile/investments/developer/projects/{project}` | Bearer (مطوّر مفعّل) | تعديل مسودة مشروع |
+| DELETE | `/api/v1/mobile/investments/developer/projects/{project}` | Bearer (مطوّر مفعّل) | حذف مشروع غير منشور (§22.17.1) |
 | POST | `/api/v1/mobile/investments/developer/projects/{project}/media` | Bearer (مطوّر مفعّل) | رفع صورة أو مخطط (multipart) |
 | GET | `/api/v1/mobile/investments/developer/projects/{project}/media/{media}` | Bearer (مطوّر مفعّل) | تنزيل وسيط خاص |
 | DELETE | `/api/v1/mobile/investments/developer/projects/{project}/media/{media}` | Bearer (مطوّر مفعّل) | حذف وسيط |
@@ -7452,10 +8106,13 @@ new ──► contacted ──► scheduled ──► executed
 | POST | `/api/v1/mobile/investments/company/opportunities` | Bearer (شركة مفعّلة) | إنشاء مسودة فرصة |
 | GET | `/api/v1/mobile/investments/company/opportunities/{opportunity}` | Bearer (شركة مفعّلة) | تفاصيل فرصتي |
 | PATCH | `/api/v1/mobile/investments/company/opportunities/{opportunity}` | Bearer (شركة مفعّلة) | تعديل مسودة فرصة |
+| DELETE | `/api/v1/mobile/investments/company/opportunities/{opportunity}` | Bearer (شركة مفعّلة) | حذف فرصة غير منشورة (§22.27.1) |
 | POST | `/api/v1/mobile/investments/company/opportunities/{opportunity}/files` | Bearer (شركة مفعّلة) | رفع ملف (multipart) |
 | GET | `/api/v1/mobile/investments/company/opportunities/{opportunity}/files/{file}` | Bearer (شركة مفعّلة) | تنزيل ملف خاص |
 | DELETE | `/api/v1/mobile/investments/company/opportunities/{opportunity}/files/{file}` | Bearer (شركة مفعّلة) | حذف ملف |
 | POST | `/api/v1/mobile/investments/company/opportunities/{opportunity}/submit` | Bearer (شركة مفعّلة) | إرسال الفرصة للمراجعة |
+| POST | `/api/v1/mobile/investments/company/opportunities/{opportunity}/close` | Bearer (شركة مفعّلة) | إغلاق فرصة منشورة أمام التسجيلات الجديدة (§22.32.1) |
+| POST | `/api/v1/mobile/investments/company/opportunities/{opportunity}/completion-updates` | Bearer (شركة مفعّلة) | إرسال تحديث نسبة الاكتمال (§22.32.2) |
 
 ---
 
@@ -7478,7 +8135,7 @@ new ──► contacted ──► scheduled ──► executed
 **شاشة «الدفع · ملخص» وزر «الانتقال إلى البوابة»:**
 
 - الشاشة تجمع عرض السعر (§18.5 للاشتراك، أو خيارات §23.3 و§23.4) مع طرق الدفع من §23.1.
-- البند = `description.ar` بعد فتح الدفعة، أو من عرض السعر قبلها. المدة = `remaining_days` للترقية، و`target.duration_days` للاشتراك الجديد والتجديد (§18.5)، و`days` للتمييز والترويج. السعر = `price.amount`، وسعر الصرف = `gateway_amount.rate`، والمبلغ بعملة البوابة = `gateway_amount.amount`.
+- البند = `description.ar` بعد فتح الدفعة، أو من عرض السعر قبلها. المدة = `remaining_days` للترقية (أو `subject.remaining_days` بعد فتح الدفعة)، و`target.duration_days` للاشتراك الجديد والتجديد (§18.5)، و`days` للتمييز والترويج. السعر = `price.amount`، وسعر الصرف = `gateway_amount.rate`، والمبلغ بعملة البوابة = `gateway_amount.amount`.
 - الزر يستدعي §23.2 أو §23.3 أو §23.4 مع `method`. إن عادت الدفعة بـ`collection = gateway` فافتح `checkout_url`. وإن عادت بـ`collection = manual_transfer` فلا يوجد تطبيق يُفتح ثم يعود: اعرض شاشة التحويل (رمز QR، و`transfer.amount`، و`transfer.reference`، وآخر موعد `transfer.upload_before`) مع زرّي «ارفع الإيصال» (§23.6) و«إلغاء الدفعة» (§23.5)، ثم شاشة «بانتظار التأكيد» بعد الرفع.
 - عند `409 PAYMENT_ALREADY_PENDING` افتح الدفعة `details.payment_id` بدل فتح دفعة جديدة.
 - إذا خرج الدافع من شاشة التحويل دون رفع الإيصال فاستدعِ الإلغاء (§23.5) واعرض «ألغيت عملية الدفع». بدونه تبقى الدفعة `pending` حتى `expires_at`، ويعيد أي دفع جديد للشراء نفسه `409 PAYMENT_ALREADY_PENDING`.
@@ -7491,15 +8148,15 @@ new ──► contacted ──► scheduled ──► executed
 | `reference` | string | رقم الدفعة مثل `PAY-261228-000001` |
 | `purpose` | string | `subscription_new`، `subscription_renewal`، `subscription_upgrade`، `listing_featuring`، `promotion` |
 | `status` | string | انظر جدول الحالات |
-| `description` | object | `{ar, en}` وصف الشراء |
-| `subject` | object | ما اشتُري: `package_version_id` و`subscription_id` و`special_discount_id`، أو `listing_id` و`featuring_days`، أو `placement` و`target_type` و`target_id` و`promotion_days` و`starts_at` |
+| `description` | object | `{ar, en}` سطر الدفعة كما تكتبه شاشات الدفع (الصيغ أدناه). يُنسخ إلى الإيصال `receipt.item` |
+| `subject` | object | ما اشتُري: `package_version_id` و`subscription_id` و`special_discount_id` (ومعها `remaining_days` للترقية فقط)، أو `listing_id` و`featuring_days`، أو `placement` و`target_type` و`target_id` و`promotion_days` و`price_per_day_usd` و`starts_at` |
 | `price` | object | `{price, discount, amount, currency}` بالدولار، مبالغ نصية |
 | `gateway_amount` | object | `{amount, currency, rate, rate_effective_at}` المبلغ المطلوب بعملة التحصيل، مثبّت لحظة فتح الدفعة. `rate` هنا مختصر مثل `13000` |
 | `method` | string | `sham_cash` أو `paymera`. اعرض اسم الوسيلة `name_ar` من §23.1 للعنصر الذي له `method` نفسه |
 | `collection` | string | `manual_transfer` أو `gateway` |
 | `checkout_url` | string\|null | صفحة بوابة الدفع ما دامت `pending`. دائماً `null` في التحويل اليدوي |
 | `transfer` | object\|null | `{qr_image_url, amount{amount,currency}, reference, upload_before}` ما دامت الدفعة اليدوية `pending` أو `under_review`. `upload_before` = `null` أثناء المراجعة |
-| `proof` | object\|null | `{submitted_at, note}` إيصال التحويل المرفوع |
+| `proof` | object\|null | `{submitted_at, note}` إيصال التحويل المرفوع. بعد حذف الحساب تُحذف صورة الإيصال ويصبح `note` = `null`، وتبقى المبالغ والإيصال المالي (§7.8) |
 | `review` | object\|null | `{decision, note, reviewed_at}`. `decision` = `approved` أو `rejected`، و`note` سبب الرفض |
 | `expires_at` | datetime | آخر موعد لإتمام الدفع أو رفع الإيصال |
 | `paid_at` | datetime\|null | وقت التأكيد |
@@ -7519,13 +8176,23 @@ new ──► contacted ──► scheduled ──► executed
 
 الدفعة `failed` أو `cancelled` أو `expired` لا تمنع فتح دفعة جديدة للشراء نفسه. يمنعها فقط `pending` لم تنتهِ مهلتها أو `under_review` (`409 PAYMENT_ALREADY_PENDING`).
 
+**صيغ `description` للاشتراك** (X = اسم الباقة، والمدة كلمة واحدة حسب أيام الباقة: 7 «أسبوعي»، 30 «شهري»، 90 «ربع سنوي»، 180 «نصف سنوي»، 365 «سنوي»، وغيرها «لمدة N يوماً»):
+
+| `purpose` | `description.ar` | `description.en` |
+| --- | --- | --- |
+| `subscription_new` | «اشتراك «X» شهري» | `Monthly "X" subscription` |
+| `subscription_renewal` | «تجديد «X» شهري» | `Monthly "X" renewal` |
+| `subscription_upgrade` | «ترقية إلى X (7 أيام)»، والعدد هو الأيام المتبقية `subject.remaining_days` بصيغة العدد العربية (يوم واحد، يومان، 3–10 أيام، 11 يوماً فأكثر) | `Upgrade to X (7 days)` |
+
+الدفعات القديمة تحتفظ بنصها كما حُفظ. اعرض `description` كما يصل ولا تركّبه.
+
 ```json
 {
   "id": "4c1e…",
   "reference": "PAY-261228-000001",
   "purpose": "subscription_new",
   "status": "pending",
-  "description": { "ar": "اشتراك في باقة المكتب الذهبي", "en": "Package subscription: Gold Office" },
+  "description": { "ar": "اشتراك «المكتب الذهبي» شهري", "en": "Monthly \"Gold Office\" subscription" },
   "subject": { "package_version_id": "7a2b…", "subscription_id": null, "special_discount_id": null },
   "price": { "price": "50.0000", "discount": "0.0000", "amount": "50.0000", "currency": "USD" },
   "gateway_amount": { "amount": "650000.00", "currency": "SYP", "rate": "13000", "rate_effective_at": "2026-12-01T00:00:00.000000Z" },
@@ -7571,16 +8238,30 @@ new ──► contacted ──► scheduled ──► executed
       "method": "sham_cash",
       "name_ar": "شام كاش",
       "name_en": "Sham Cash",
+      "enabled": true,
       "available": true,
       "collection": "manual_transfer",
       "qr_image_url": "https://<host>/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e",
       "proof_window_minutes": 1440
+    },
+    {
+      "method": "paymera",
+      "name_ar": "Paymera",
+      "name_en": "Paymera",
+      "enabled": false,
+      "available": false,
+      "collection": "gateway",
+      "qr_image_url": null,
+      "proof_window_minutes": null
     }
   ]
 }
 ```
 
-- تظهر الطرق المفعّلة في إعدادات الخادم فقط. اعرض أي طريقة تصل بـ`available = false` رمادية بعبارة «غير متاحة حالياً» ولا تسمح باختيارها. لا تثبّت Paymera في التطبيق: ما دامت معطّلة في الخادم لا تصل في القائمة، فلا تعرض صفها.
+- تصل كل الطرق المعرّفة في الخادم، المفعّلة أولاً. `enabled` = مفتاح الإدارة، و`available = true` فقط إذا كانت الطريقة مفعّلة وجاهزة للدفع الآن (شام كاش تصبح جاهزة بعد أن ترفع الإدارة رمز QR).
+- اعرض كل طريقة `available = false` رمادية ولا تسمح باختيارها: «غير مفعّلة حالياً» عند `enabled = false` (مثل «Paymera · غير مفعّلة حالياً»)، و«غير متاحة حالياً» عند `enabled = true`. لا تثبّت أسماء الطرق في التطبيق، بل اعرض ما يصل.
+- الدفع بطريقة `enabled = false` يعيد `422 PAYMENT_METHOD_NOT_ENABLED`، وبطريقة مفعّلة غير جاهزة يعيد `503 PAYMENT_GATEWAY_UNAVAILABLE`.
+- `qr_image_url` يصل فقط لطريقة تحويل يدوي متاحة، وإلا `null`. `proof_window_minutes` يصل لطريقة تحويل يدوي مفعّلة، وإلا `null`.
 - اكتب وصف الطريقة حسب `collection`، لا حسب نص التصميم: `manual_transfer` = «امسح رمز QR وادفع في شام كاش ثم ارفع صورة الإيصال»، و`gateway` = «تُفتح صفحة البوابة ثم تعود هنا».
 - `proof_window_minutes` مهلة رفع الإيصال بعد فتح الدفعة.
 
@@ -7667,12 +8348,17 @@ new ──► contacted ──► scheduled ──► executed
       "placement": "home",
       "target_type": "organization",
       "days": 7,
-      "price": { "amount": "20.00", "currency": "USD" },
-      "gateway_amount": { "amount": "260000.00", "currency": "SYP", "rate": "13000.0000000000" }
+      "price_per_day_usd": "3.00",
+      "total": { "amount": "21.00", "currency": "USD" },
+      "price": { "amount": "21.00", "currency": "USD" },
+      "gateway_amount": { "amount": "273000.00", "currency": "SYP", "rate": "13000.0000000000" }
     }
   ]
 }
 ```
+
+- الإدارة تحدد سعراً يومياً بالدولار لكل موضع وهدف، و`price_per_day_usd` هو هذا السعر (نص). `total` = السعر اليومي × `days`، وهو المبلغ الذي يُدفع. `price` نسخة من `total` باقية للتوافق، فاعتمد `total` في الشاشات الجديدة.
+- سطر «6 USD × 14 يوماً = 84 USD» يُبنى من `price_per_day_usd` و`days` و`total.amount`. السعر اليومي واحد لكل مدد الموضع والهدف نفسيهما.
 
 `GET /api/v1/mobile/payments/promotion-quote` · **المصادقة:** Bearer مطلوب
 
@@ -7694,8 +8380,10 @@ new ──► contacted ──► scheduled ──► executed
     "target_type": "organization",
     "target_id": "8f2d…",
     "days": 7,
-    "price": { "amount": "20.00", "currency": "USD" },
-    "gateway_amount": { "amount": "260000.00", "currency": "SYP", "rate": "13000.0000000000" },
+    "price_per_day_usd": "3.00",
+    "total": { "amount": "21.00", "currency": "USD" },
+    "price": { "amount": "21.00", "currency": "USD" },
+    "gateway_amount": { "amount": "273000.00", "currency": "SYP", "rate": "13000.0000000000" },
     "requested_starts_at": "2026-12-28T10:00:00.000000Z",
     "available": false,
     "starts_at": "2026-12-30T10:00:00.000000Z",
@@ -7725,11 +8413,24 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 
 | الحقل | النوع | إلزامي | القواعد والملاحظات |
 | --- | --- | --- | --- |
-| `status` | string | لا | إحدى حالات §23.0 |
+| `status` | string | لا | حالة واحدة من §23.0، أو عدة حالات مفصولة بفاصلة لشرائح الفلترة، مثل `failed,expired` أو `pending,under_review`. أي قيمة غير معروفة تعطي `422` |
 | `page` | int | لا | ≥ 1 |
 | `per_page` | int | لا | 1–100، الافتراضي 20 |
 
-**الاستجابة `200`:** الشكل A (§4)، `{items: [Payment], pagination}`، الأحدث أولاً.
+**الاستجابة `200`:** الشكل A (§4) مع `summary`، الأحدث أولاً:
+```json
+{
+  "items": ["<Payment §23.0>"],
+  "summary": {
+    "year": 2026,
+    "paid": [{ "amount": "129.33", "currency": "USD" }]
+  },
+  "pagination": { "current_page": 1, "per_page": 20, "total": 7, "last_page": 1 }
+}
+```
+
+- `summary` = «مجموع المدفوع هذه السنة»: مجموع `price.amount` للدفعات الناجحة التي `paid_at` فيها داخل السنة الحالية بتوقيت دمشق (`year`). `paid` عنصر لكل عملة سعر، بخانتين. القائمة الفارغة `[]` تعني لا مدفوعات هذه السنة، فاعرض «0 USD».
+- `summary` لا يتأثر بـ`status` ولا بالصفحة، فاعرضه من أي استدعاء.
 
 - كل سطر: العنوان `description.ar`، وشارة الحالة بتسميات §23.0. للناجحة اعرض `receipt.number` و`paid_at`، ولغيرها `reference` و`created_at`.
 - الإيصال موجود داخل كل عنصر (`receipt`)، فلا تستدعِ مسار الإيصال لكل سطر.
@@ -7747,7 +8448,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
   "receipt": {
     "number": "RCP-2026-000001",
     "issued_at": "2026-12-28T11:00:00.000000Z",
-    "item": { "ar": "اشتراك في باقة المكتب الذهبي", "en": "Package subscription: Gold Office" },
+    "item": { "ar": "اشتراك «المكتب الذهبي» شهري", "en": "Monthly \"Gold Office\" subscription" },
     "price_usd": "50.0000",
     "discount_usd": "0.0000",
     "amount_usd": "50.0000",
@@ -7822,14 +8523,21 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | الخدمة | الوضع الحالي | أثرها على التطبيق |
 | --- | --- | --- |
 | إرسال رمز التحقق برسالة نصية (SMS) | يعتمد على تهيئة مزوّد الرسائل في الخادم. بدون مزوّد يعيد طلب الرمز `503 SERVICE_UNAVAILABLE` | اعرض "الخدمة غير متاحة حالياً، حاول لاحقاً". لا يعيد الخادم الرمز في الاستجابة أبداً. للتجربة استعمل الحسابات التجريبية (أ.4) |
-| الإشعارات الفورية (Push) | تسجيل توكن الجهاز يعمل (§21). الإرسال عبر FCM مبني في الخادم، لكنه متوقف حتى يضبط مسؤول الخادم `PUSH_DRIVER=fcm` مع `FCM_PROJECT_ID` و`FCM_CREDENTIALS` | الإشعارات تُحفظ في صندوق الإشعارات داخل التطبيق وتظهر عبر §21 حتى بدون Push |
+| الإشعارات الفورية (Push) | تسجيل توكن الجهاز يعمل (§21). الإرسال عبر FCM مبني في الخادم، لكنه متوقف حتى يضبط مسؤول الخادم `PUSH_DRIVER=fcm` مع `FCM_PROJECT_ID` و`FCM_CREDENTIALS`، ويشغّل عامل الطوابير (`queue:work`) والمجدول. بدونها يُسجَّل الإرسال «متخطّى» | الإشعارات تُحفظ في صندوق الإشعارات داخل التطبيق وتظهر عبر §21 حتى بدون Push |
 | الدفع | شام كاش يعمل بالتحويل اليدوي عبر QR ومراجعة الإيصال (§23). Paymera بلا ربط بعد ومعطّلة | ما دامت بوابة الدفع مغلقة يبقى الاشتراك تجربة مجانية (§18) أو تفعيلاً يدوياً من الإدارة |
 
 ### أ.3 تغييرات بيانات يجب أن يعرفها فريق التطبيق
 
 - أنواع العقارات المزروعة في قاعدة البيانات تتبع التصميم: `house` = منزل (جديد)، `apartment` = شقة (كان اسمها منزل)، `shop` = محل، مع ترتيب عرض جديد. **لا تعتمد على الأسماء أو الترتيب في الكود**، بل على `code` و`display_order` القادمين من §8.
 - خصائص العقار الديناميكية (غرف، حمامات، اتجاه، مصعد…) تأتي من §8 مع `display_group` و`icon_key`. اربط `icon_key` بأيقونات التطبيق، واعرض أيقونة افتراضية لأي مفتاح لا تعرفه.
+- أرقام طلبات العقار صارت تسلسلية بالشكل `REQ-0001` (§19.0)، وأُعيد ترقيم الطلبات القديمة بترتيب إنشائها. لا تعتمد على أرقام مخزّنة محلياً بالشكل القديم `REQ-YYMMDD-XXXXXX`؛ اربط بالمعرّف `id`.
+- إشعار «ما زلت تبحث؟» (`request.continuation_question`) صارت أزراره `yes` و`found` و`close`، وأُزيل المفتاح `no` (§21.0). الإشعارات المحفوظة قبل التغيير تُعرض بالأزرار الجديدة لأن الأزرار تُحسب من النوع.
+- أسعار الظهور المروّج صارت يومية: `price_per_day_usd` مع `total` (§23.4).
+- الاستثمار (§22): المشاريع والفرص وتسجيلات الاهتمام صار لها أرقام تسلسلية `PRJ-0001` و`OPP-0001` و`INT-0001` في `reference`، ورُقّمت السجلات القائمة بترتيب إنشائها. المحافظة تصل جاهزة في `location.governorate`، فلا حاجة لاشتقاقها من §8.2. الفرصة التي أغلقتها الشركة تخرج من القائمة العامة وتبقى صفحتها، ومنتهية الجمع تبقى في القائمة بـ `is_open = false`؛ اعتمد `is_open` لا التاريخ. تسجيل الاهتمام صار يحمل `opportunity {id, reference, title}`.
 - الباقات: اربط شكل بطاقة الباقة بـ `package_code` (§18.0) لا بالاسم أو السعر أو الترتيب. الإدارة هي من تضع الرموز، فقد تظهر باقة برمز جديد في أي وقت؛ اعرض لها شكلاً افتراضياً.
+- الكتالوج (§8.4، §8.6): أُضيفت الأنواع `rest_house` (استراحة) و`room` (غرفة) و`studio` (استوديو) و`chalet` (شاليه) بخصائص السكني، وأُعيد ترتيب الأنواع ليطابق شبكة التصميم مع `land` أخيراً. صار للمزرعة خاصيتا «الإكساء» و«الوضع القانوني» وللأرض «الوضع القانوني». `finishing` و`ownership_type` صارتا قابلتين للفلترة في البحث (§9)، وتسمية `ownership_type` صارت «الوضع القانوني» وخيار `notary_agency` «كاتب عدل».
+- المكتب الموثّق يعدّل صفحته الآن (§14.3) بدل `409`: الاسم ورقم السجل يمرّان بمراجعة (`pending_changes` و`last_profile_change` في §14.0). وصار في كائن المكتب `working_hours` و`member_since`، والإيقاف في `suspension {suspended_at, reason}`.
+- عقارات المكتب تظهر وتختفي فور تغيّر الباقة أو قرار التوثيق، لا بعد الجولة المجدولة (§16.15، §18).
 
 ### أ.4 الحسابات التجريبية
 
@@ -7859,7 +8567,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 
 ## ملحق ب: جدول مرجعي سريع لكل المسارات
 
-كل المسارات غير الإدارية في الخادم (159 مساراً)، مرتّبة حسب أقسام هذا المرجع.
+كل المسارات غير الإدارية في الخادم (172 مساراً)، مرتّبة حسب أقسام هذا المرجع.
 
 | القسم | الطريقة | المسار (بعد `/api/v1`) | المصادقة | البوابة |
 | --- | --- | --- | --- | --- |
@@ -7879,6 +8587,8 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §6 | `POST` | `/mobile/auth/register/otp/verify` | بدون | — |
 | §6 | `GET` | `/public/legal-documents` | بدون | — |
 | §6 | `GET` | `/public/support` | بدون | — |
+| §6 | `GET` | `/public/faqs` | بدون | — |
+| §6 | `GET` | `/public/legal-documents/{type}` | بدون | — |
 | §7 | `POST` | `/mobile/account/deletion/confirm` | Bearer | — |
 | §7 | `POST` | `/mobile/account/deletion/request` | Bearer | — |
 | §7 | `GET` | `/mobile/profile` | Bearer | — |
@@ -7930,6 +8640,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §16 | `GET` | `/mobile/listings/{listing}` | Bearer | — |
 | §16 | `POST` | `/mobile/listings/{listing}/archive` | Bearer | — |
 | §16 | `PATCH` | `/mobile/listings/{listing}/draft` | Bearer | — |
+| §16 | `DELETE` | `/mobile/listings/{listing}/draft` | Bearer | — |
 | §16 | `POST` | `/mobile/listings/{listing}/hide` | Bearer | — |
 | §16 | `POST` | `/mobile/listings/{listing}/images` | Bearer | — |
 | §16 | `DELETE` | `/mobile/listings/{listing}/images/{image}` | Bearer | — |
@@ -7957,6 +8668,7 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §19 | `POST` | `/mobile/requests` | Bearer | — |
 | §19 | `GET` | `/mobile/requests/{propertyRequest}` | Bearer | — |
 | §19 | `PATCH` | `/mobile/requests/{propertyRequest}` | Bearer | — |
+| §19 | `DELETE` | `/mobile/requests/{propertyRequest}` | Bearer | — |
 | §19 | `POST` | `/mobile/requests/{propertyRequest}/close` | Bearer | — |
 | §19 | `POST` | `/mobile/requests/{propertyRequest}/continuation` | Bearer | — |
 | §19 | `GET` | `/mobile/requests/{propertyRequest}/matches` | Bearer | — |
@@ -7980,6 +8692,9 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §22 | `POST` | `/mobile/investments/company/opportunities` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/company/opportunities/{opportunity}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `PATCH` | `/mobile/investments/company/opportunities/{opportunity}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `DELETE` | `/mobile/investments/company/opportunities/{opportunity}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `POST` | `/mobile/investments/company/opportunities/{opportunity}/close` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `POST` | `/mobile/investments/company/opportunities/{opportunity}/completion-updates` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/company/opportunities/{opportunity}/files` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `DELETE` | `/mobile/investments/company/opportunities/{opportunity}/files/{file}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/company/opportunities/{opportunity}/files/{file}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
@@ -7988,19 +8703,25 @@ body JSON بالحقول نفسها مع `method` (إلزامي). **الاستج
 | §22 | `POST` | `/mobile/investments/developer/projects` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/developer/projects/{project}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `PATCH` | `/mobile/investments/developer/projects/{project}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `DELETE` | `/mobile/investments/developer/projects/{project}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/developer/projects/{project}/media` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `DELETE` | `/mobile/investments/developer/projects/{project}/media/{media}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/developer/projects/{project}/media/{media}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/developer/projects/{project}/progress-updates` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/developer/projects/{project}/submit` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `PATCH` | `/mobile/investments/developer/projects/{project}/units/{unit}` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `GET` | `/mobile/investments/favorites/projects` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/interests` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/investments/opportunities/{opportunity}/interest` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/investments/opportunities/{opportunity}/interest` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `POST` | `/mobile/investments/projects/{project}/favorite` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `DELETE` | `/mobile/investments/projects/{project}/favorite` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/mobile/organizations/{organization}/capabilities` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/organizations/{organization}/capabilities` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/documents` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `POST` | `/mobile/organizations/{organization}/capabilities/{type}/submit` | Bearer | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `GET` | `/public/investments/companies/{organization}` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
+| §22 | `GET` | `/public/investments/developers/{organization}` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/public/investments/disclaimer` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/public/investments/opportunities` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |
 | §22 | `GET` | `/public/investments/opportunities/{opportunity}` | بدون | D3 `INSIDE_FEATURE_INVESTMENTS` |

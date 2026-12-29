@@ -398,6 +398,7 @@ trait DemoSeedingToolkit
             ExchangeRate::query()->create([
                 'base_currency' => 'USD', 'quote_currency' => (string) config('payments.gateway_currency', 'SYP'), 'rate' => '13000',
                 'effective_at' => $this->daysAgo(120), 'created_by' => $this->reviewer->id,
+                'reason' => 'Demo rate for the demo payments; replace it with the real rate.',
             ]);
             $this->command?->warn('No USD exchange rate was set: a demo rate of 13,000 SYP was added. Set the real rate in the dashboard.');
         }

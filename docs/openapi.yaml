@@ -1683,6 +1683,17 @@ paths:
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.listings.draft.destroy
+      summary: Mobile listings draft destroy
+      tags: [Listings]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: No pending draft}, '409': {description: INVALID_LISTING_TRANSITION}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/listings/{listing}/feature:
     post:
       operationId: api.v1.mobile.listings.feature
@@ -1887,6 +1898,17 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: []
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.requests.destroy
+      summary: Mobile requests destroy
+      tags: [PropertyRequests]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-REQ-01..06, FR-ADM-02]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: propertyRequest, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: REQUEST_NOT_DELETABLE}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/requests/{propertyRequest}/close:
     post:
       operationId: api.v1.mobile.requests.close
@@ -3222,6 +3244,17 @@ paths:
       parameters:
         - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.investments.company.opportunities.destroy
+      summary: Mobile investments company opportunities destroy
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: OPPORTUNITY_NOT_EDITABLE}, '403': {description: 'ORGANIZATION_SUSPENDED or CAPABILITY_NOT_ACTIVE'}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/company/opportunities/{opportunity}/files:
     post:
       operationId: api.v1.mobile.investments.company.opportunities.files.store
@@ -3313,6 +3346,17 @@ paths:
       parameters:
         - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    delete:
+      operationId: api.v1.mobile.investments.developer.projects.destroy
+      summary: Mobile investments developer projects destroy
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: PROJECT_NOT_EDITABLE}, '403': {description: 'ORGANIZATION_SUSPENDED or CAPABILITY_NOT_ACTIVE'}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/mobile/investments/developer/projects/{project}/media:
     post:
       operationId: api.v1.mobile.investments.developer.projects.media.store
@@ -4288,6 +4332,270 @@ paths:
       x-delivery-phase: "D2 (gate inside.features.payments)"
       x-required-permissions: [payments.view]
       responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/faqs/{faq}:
+    delete:
+      operationId: api.v1.admin.faqs.destroy
+      summary: Admin faqs destroy
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: faq, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.faqs.update
+      summary: Admin faqs update
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: faq, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/legal-pages/{page}:
+    delete:
+      operationId: api.v1.admin.legal-pages.destroy
+      summary: Admin legal pages destroy
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: page, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: LEGAL_PAGE_PUBLISHED}, default: {$ref: '#/components/responses/ApiError'}}
+    get:
+      operationId: api.v1.admin.legal-pages.show
+      summary: Admin legal pages show
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      parameters:
+        - {name: page, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    patch:
+      operationId: api.v1.admin.legal-pages.update
+      summary: Admin legal pages update
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: page, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: LEGAL_PAGE_PUBLISHED}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/projects/{project}/favorite:
+    delete:
+      operationId: api.v1.mobile.investments.projects.favorite.destroy
+      summary: Mobile investments projects favorite destroy
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.mobile.investments.projects.favorite.store
+      summary: Mobile investments projects favorite store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: project, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '201': {description: Newly favorited}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/faqs:
+    get:
+      operationId: api.v1.admin.faqs.index
+      summary: Admin faqs index
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.faqs.store
+      summary: Admin faqs store
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      responses: {'200': {description: Success envelope}, '201': {description: 'Created {faq}'}, '422': {description: Validation}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/legal-pages:
+    get:
+      operationId: api.v1.admin.legal-pages.index
+      summary: Admin legal pages index
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.view]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.legal-pages.store
+      summary: Admin legal pages store
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      responses: {'200': {description: Success envelope}, '201': {description: 'Created {page}'}, '422': {description: 'Validation (version unique per type)'}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/office-document-requirements:
+    get:
+      operationId: api.v1.admin.organizations.office-document-requirements.index
+      summary: Admin organizations office document requirements index
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.review|organizations.manage]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.organizations.office-document-requirements.store
+      summary: Admin organizations office document requirements store
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.manage]
+      responses: {'200': {description: Success envelope}, '201': {description: 'Created {requirement}'}, '409': {description: DOCUMENT_REQUIREMENT_EXISTS}, '422': {description: Validation}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/profile-changes:
+    get:
+      operationId: api.v1.admin.organizations.profile-changes.index
+      summary: Admin organizations profile changes index
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.review]
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/favorites/projects:
+    get:
+      operationId: api.v1.mobile.investments.favorites.projects.index
+      summary: Mobile investments favorites projects index
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/faqs:
+    get:
+      operationId: api.v1.public.faqs.index
+      summary: Public faqs index
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/companies/{organization}:
+    get:
+      operationId: api.v1.public.investments.companies.show
+      summary: Public investments companies show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/investments/developers/{organization}:
+    get:
+      operationId: api.v1.public.investments.developers.show
+      summary: Public investments developers show
+      tags: [Investments]
+      security: []
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/public/legal-documents/{type}:
+    get:
+      operationId: api.v1.public.legal-documents.show
+      summary: Public legal documents show
+      tags: [Content]
+      security: []
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: []
+      parameters:
+        - {name: type, in: path, required: true, schema: {type: string, pattern: '^(terms|privacy)$'}}
+      responses: {'200': {description: Success envelope}, '404': {description: No published version yet}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/office-document-requirements/{requirement}:
+    patch:
+      operationId: api.v1.admin.organizations.office-document-requirements.update
+      summary: Admin organizations office document requirements update
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.manage]
+      parameters:
+        - {name: requirement, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Not an office requirement}, '422': {description: 'Validation (code and organization_type are immutable)'}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/legal-pages/{page}/publish:
+    post:
+      operationId: api.v1.admin.legal-pages.publish
+      summary: Admin legal pages publish
+      tags: [Content]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-ADM-15]
+      x-delivery-phase: D1
+      x-required-permissions: [content.manage]
+      parameters:
+        - {name: page, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: LEGAL_PAGE_PUBLISHED}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/organizations/{organization}/profile-changes/{change}/decision:
+    post:
+      operationId: api.v1.admin.organizations.profile-changes.decision
+      summary: Admin organizations profile changes decision
+      tags: [Organizations]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-INV-01, FR-OFC-01]
+      x-delivery-phase: D1
+      x-required-permissions: [organizations.review]
+      parameters:
+        - {name: organization, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: change, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '404': {description: Change belongs to another organization}, '409': {description: 'PROFILE_CHANGE_ALREADY_DECIDED, or commercial registration number taken'}, '422': {description: 'Validation (reason required when rejected)'}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}/close:
+    post:
+      operationId: api.v1.mobile.investments.company.opportunities.close
+      summary: Mobile investments company opportunities close
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '409': {description: 'OPPORTUNITY_CLOSED or OPPORTUNITY_NOT_PUBLISHED'}, '403': {description: 'ORGANIZATION_SUSPENDED or CAPABILITY_NOT_ACTIVE'}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/mobile/investments/company/opportunities/{opportunity}/completion-updates:
+    post:
+      operationId: api.v1.mobile.investments.company.opportunities.completion-updates.store
+      summary: Mobile investments company opportunities completion updates store
+      tags: [Investments]
+      security: [{CustomerBearer: []}]
+      x-requirements: [FR-INV-01..06, FR-ADM-14]
+      x-delivery-phase: "D3 (gate inside.features.investments)"
+      x-required-permissions: []
+      parameters:
+        - {name: opportunity, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, '201': {description: Completion update submitted for review}, '409': {description: 'COMPLETION_UPDATE_PENDING or OPPORTUNITY_NOT_PUBLISHED'}, '403': {description: 'ORGANIZATION_SUSPENDED or CAPABILITY_NOT_ACTIVE'}, '404': {description: Not found or phase gate closed}, default: {$ref: '#/components/responses/ApiError'}}
 components:
   securitySchemes:
     CustomerBearer: {type: http, scheme: bearer}

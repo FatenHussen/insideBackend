@@ -127,8 +127,10 @@ final class PublicInvestmentController extends Controller
     }
 
     /**
-     * Closed opportunities stay in the list and read as closed (`is_open`
-     * false); `open_only` leaves them out. `q` matches the title, escaped as
+     * An opportunity its company closed leaves the list, as the close dialog
+     * (1:18667) promises, but its detail page still opens and reads as closed
+     * (1:4788). One past its closing day stays listed with `is_open` false;
+     * `open_only` leaves those out too. `q` matches the title, escaped as
      * for projects; the governorate, region and organization filters work as
      * they do for projects.
      */
@@ -148,7 +150,7 @@ final class PublicInvestmentController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        $page = Opportunity::query()->publiclyVisible()
+        $page = Opportunity::query()->publiclyVisible()->whereNull('investment_opportunities.closed_at')
             ->when(isset($filters['q']), fn (Builder $query) => $query->where('title', 'like', '%'.addcslashes((string) $filters['q'], '%_\\').'%'))
             ->when(isset($filters['kind']), fn (Builder $query) => $query->where('kind', $filters['kind']))
             ->when(isset($filters['sector']), fn (Builder $query) => $query->where('sector', $filters['sector']))

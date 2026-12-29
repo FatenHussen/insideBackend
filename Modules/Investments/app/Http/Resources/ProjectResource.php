@@ -8,11 +8,13 @@ use Illuminate\Support\Collection;
 use Modules\Catalog\Infrastructure\Persistence\Models\Neighborhood;
 use Modules\Catalog\Infrastructure\Persistence\Models\PropertyType;
 use Modules\Catalog\Infrastructure\Persistence\Models\Region;
+use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Investments\Application\Services\InvestmentDisclaimer;
 use Modules\Investments\Application\Services\InvestmentViewCounter;
 use Modules\Investments\Infrastructure\Persistence\Models\InvestmentView;
 use Modules\Investments\Infrastructure\Persistence\Models\ProgressUpdate;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
+use Modules\Investments\Infrastructure\Persistence\Models\ProjectFavorite;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectMedia;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectPriceRange;
 use Modules\Investments\Infrastructure\Persistence\Models\ProjectUnit;
@@ -156,6 +158,7 @@ final class ProjectResource extends JsonResource
             'disclaimer' => InvestmentDisclaimer::payload(app(InvestmentDisclaimer::class)->current()),
             'published_at' => $project->published_at?->toISOString(),
             'share_url' => rtrim((string) config('inside.share_base_url'), '/').'/projects/'.$project->id,
+            'is_favorite' => $this->isFavorite($project, $request),
         ];
 
         if ($this->audience === self::AUDIENCE_PUBLIC) {
@@ -177,6 +180,22 @@ final class ProjectResource extends JsonResource
             'progress_updates' => $this->updates($project, ProgressUpdate::query()->where('project_id', $project->id)
                 ->orderByDesc('submitted_at')->orderByDesc('id')->get()->all()),
         ];
+    }
+
+    /**
+     * The heart on the project screen: whether the signed-in customer saved
+     * this project; null for a guest, an invalid token or a staff caller.
+     * Public routes carry no auth middleware, so the Sanctum guard is asked
+     * explicitly.
+     */
+    private function isFavorite(Project $project, Request $request): ?bool
+    {
+        $viewer = $request->user('sanctum');
+        if (! $viewer instanceof User || $viewer->status !== 'active') {
+            return null;
+        }
+
+        return ProjectFavorite::query()->where('user_id', $viewer->id)->where('project_id', $project->id)->exists();
     }
 
     /** @return array{id: string, name: array{ar: string, en: string}} */

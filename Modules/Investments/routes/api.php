@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Investments\Http\Controllers\Api\V1\CompanyOpportunityController;
 use Modules\Investments\Http\Controllers\Api\V1\DeveloperProjectController;
+use Modules\Investments\Http\Controllers\Api\V1\ProjectFavoriteController;
 use Modules\Investments\Http\Controllers\Api\V1\PublicInvestmentController;
 use Modules\Investments\Http\Controllers\Api\V1\PublicPublisherController;
 use Modules\Investments\Http\Controllers\Api\V1\SeekerInterestController;
@@ -63,6 +64,12 @@ Route::prefix('mobile/investments')->name('mobile.investments.')->middleware(['f
         Route::post('{opportunity}/submit', 'submit')->whereUuid('opportunity')->name('submit');
         Route::post('{opportunity}/close', 'close')->whereUuid('opportunity')->name('close');
         Route::post('{opportunity}/completion-updates', 'storeCompletionUpdate')->whereUuid('opportunity')->name('completion-updates.store');
+    });
+
+    Route::controller(ProjectFavoriteController::class)->group(function (): void {
+        Route::get('favorites/projects', 'index')->name('favorites.projects.index');
+        Route::post('projects/{project}/favorite', 'store')->whereUuid('project')->name('projects.favorite.store');
+        Route::delete('projects/{project}/favorite', 'destroy')->whereUuid('project')->name('projects.favorite.destroy');
     });
 
     Route::controller(SeekerInterestController::class)->group(function (): void {

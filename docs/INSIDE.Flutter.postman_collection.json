@@ -470,6 +470,18 @@
       "description": "مشروع (عام من القائمة، ثم مشروعك بعد الإنشاء في مجلد المطوّر)."
     },
     {
+      "key": "developer_organization_id",
+      "value": "",
+      "type": "string",
+      "description": "منظمة مطوّر لصفحته العامة. يُحفظ من publisher.organization_id في «تفاصيل مشروع»."
+    },
+    {
+      "key": "company_organization_id",
+      "value": "",
+      "type": "string",
+      "description": "منظمة شركة استثمار لصفحتها العامة. يُحفظ من publisher.organization_id في «تفاصيل فرصة»."
+    },
+    {
       "key": "unit_id",
       "value": "",
       "type": "string",
@@ -921,7 +933,7 @@
         },
         {
           "id": "c3a71e90-4b22-4f18-9d6a-51e8c0b7a914",
-          "name": "رقم الدعم وواتساب",
+          "name": "قنوات الدعم (هاتف، واتساب، بريد، أوقات العمل)",
           "event": [
             {
               "listen": "test",
@@ -931,9 +943,8 @@
                   "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.eql(200));",
                   "const payload = pm.response.json();",
                   "pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
-                  "pm.test('phone و whatsapp', () => {",
-                  "    pm.expect(payload.data).to.have.property('phone');",
-                  "    pm.expect(payload.data).to.have.property('whatsapp');",
+                  "pm.test('حقول الدعم الستة', () => {",
+                  "    ['phone', 'whatsapp', 'whatsapp_url', 'email', 'hours_ar', 'hours_en'].forEach((key) => pm.expect(payload.data).to.have.property(key));",
                   "});"
                 ]
               }
@@ -950,7 +961,90 @@
               "host": ["{{base_url}}"],
               "path": ["api", "{{api_version}}", "public", "support"]
             },
-            "description": "§6.3.1 أزرار المساعدة وتواصل مع الدعم. يعيد phone و whatsapp أو null إن لم يُضبط INSIDE_CONTACT_PHONE / INSIDE_CONTACT_WHATSAPP.",
+            "description": "§6.3.1 أزرار المساعدة وشاشة «المساعدة والدعم» (1:7327). يعيد phone و whatsapp و whatsapp_url و email و hours_ar و hours_en، وكل قيمة null إن لم تُضبط (INSIDE_CONTACT_PHONE / INSIDE_CONTACT_WHATSAPP / INSIDE_CONTACT_EMAIL / INSIDE_SUPPORT_HOURS_AR / INSIDE_SUPPORT_HOURS_EN).",
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "id": "6ff4c3c9-37cc-4fc2-a1bc-69c44da33b50",
+          "name": "الأسئلة الشائعة",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const payload = pm.response.json();",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('items مصفوفة بحد 100', () => {",
+                  "        pm.expect(payload.data.items).to.be.an('array');",
+                  "        pm.expect(payload.data.items.length).to.be.at.most(100);",
+                  "    });",
+                  "    if (payload.data.items.length) {",
+                  "        pm.test('حقول السؤال', () => ['id', 'question_ar', 'question_en', 'answer_ar', 'answer_en', 'display_order'].forEach((key) => pm.expect(payload.data.items[0]).to.have.property(key)));",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-ID", "value": "{{correlation_id}}", "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب." }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/faqs?q=",
+              "host": ["{{base_url}}"],
+              "path": ["api", "{{api_version}}", "public", "faqs"],
+              "query": [
+                { "key": "q", "value": "", "description": "اختياري، حتى 100 حرف. بحث جزئي في السؤال والجواب بالعربية والإنجليزية. فارغ = الكل.", "disabled": true }
+              ]
+            },
+            "description": "§6.3.2 شاشة «المساعدة والدعم» (1:7327): الأسئلة المفعّلة بترتيب display_order، بحد 100 وبلا ترقيم. 422 VALIDATION_ERROR إن تجاوز q 100 حرف، و429 بعد 60 طلباً في الدقيقة.",
+            "auth": { "type": "noauth" }
+          }
+        },
+        {
+          "id": "8bc11c34-a691-4ed8-accd-8e353138b9b7",
+          "name": "نص وثيقة قانونية (الشروط أو الخصوصية)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200, 404];",
+                  "pm.test('الحالة المتوقعة: 200 أو 404 قبل النشر', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "const payload = pick(() => pm.response.json()) || {};",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('حقول الوثيقة', () => ['type', 'version', 'title_ar', 'title_en', 'body_ar', 'body_en', 'format', 'updated_at', 'url'].forEach((key) => pm.expect(payload.data.document).to.have.property(key)));",
+                  "    pm.test('format = text', () => pm.expect(payload.data.document.format).to.eql('text'));",
+                  "} else {",
+                  "    pm.test('NOT_FOUND', () => pm.expect(pick(() => payload.error.code)).to.eql('NOT_FOUND'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Request-ID", "value": "{{correlation_id}}", "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب." }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/public/legal-documents/privacy",
+              "host": ["{{base_url}}"],
+              "path": ["api", "{{api_version}}", "public", "legal-documents", "privacy"]
+            },
+            "description": "§6.3.3 تبويبا «سياسة الخصوصية» و«شروط الاستخدام» (1:7444). غيّر آخر جزء إلى terms أو privacy. يعيد document بنص عادي (الفقرات يفصلها سطر فارغ)، و«آخر تحديث» = document.updated_at. يعيد 404 NOT_FOUND حتى تُنشر نسخة من لوحة التحكم.",
             "auth": { "type": "noauth" }
           }
         },
@@ -5351,7 +5445,7 @@
     {
       "id": "67afc5c1-2747-5352-aa6f-13f074610aa7",
       "name": "14 حساب المكتب والتوثيق",
-      "description": "إنشاء المكتب وتعديله ورفع الشعار والغلاف ووثيقتي التوثيق (owner_identity و activity_proof) ثم الإرسال للتوثيق. Bearer مطلوب، والمالك يملك مكتباً واحداً.\n\nالتعديل ورفع الوثائق مسموحان فقط في draft أو rejected أو changes_requested؛ غير ذلك 409 ORGANIZATION_NOT_EDITABLE مع details.verification_status. قرار التوثيق يتخذه الفريق من لوحة التحكم.",
+      "description": "إنشاء المكتب وتعديله ورفع الشعار والغلاف ووثيقتي التوثيق (owner_identity و activity_proof) ثم الإرسال للتوثيق. Bearer مطلوب، والمالك يملك مكتباً واحداً.\n\nالتعديل ورفع الوثائق مسموحان في draft أو rejected أو changes_requested. المكتب الموثّق (verified) يعدّل صفحته بـ 200: معظم الحقول فوراً، والاسم ورقم السجل يمرّان بمراجعة (pending_changes). أثناء المراجعة (pending) يعيد التعديل 409 ORGANIZATION_NOT_EDITABLE، ورفع الوثائق يعيده أيضاً بعد التوثيق. قرار التوثيق يتخذه الفريق من لوحة التحكم.",
       "item": [
         {
           "id": "b9b153b8-0d16-5e38-ade6-2369f27856d5",
@@ -5623,7 +5717,7 @@
                 "me"
               ]
             },
-            "description": "الشاشة: حساب مكتب. عرض المالك مع has_commercial_registration_number (الرقم نفسه لا يُعاد). 404 إن لم يكن لديك مكتب."
+            "description": "الشاشة: حساب مكتب. عرض المالك مع has_commercial_registration_number و commercial_registration_number، و suspension {suspended_at, reason}|null، و pending_changes [{id, field, value, requested_at}] و last_profile_change {id, status, changes, reason, decided_at}|null (§14.0). 404 إن لم يكن لديك مكتب."
           }
         },
         {
@@ -5690,7 +5784,7 @@
                 "{{organization_id}}"
               ]
             },
-            "description": "كل الحقول اختيارية. يعيد نفس كائن \"مكتبي\". 409 ORGANIZATION_NOT_EDITABLE (مع details.verification_status) أثناء المراجعة أو بعد التوثيق، و403 لمكتب موقوف.",
+            "description": "§14.3 كل الحقول اختيارية (ومنها working_hours حتى 120 حرفاً، و description حتى 300). يعيد نفس كائن \"مكتبي\". للمكتب الموثّق: 200، وتُطبّق contact_numbers و whatsapp_number و address و region_id و working_hours و description والصور فوراً، بينما commercial_name و commercial_registration_number يُنشئان طلب مراجعة يظهر في pending_changes (والطلب الجديد يلغي المعلّق). 409 ORGANIZATION_NOT_EDITABLE (مع details.verification_status) أثناء المراجعة فقط، و403 لمكتب موقوف، و422 لرقم سجل مستخدم.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"commercial_name\": \"{{organization_name}}\",\n  \"address\": \"{{organization_address}}\",\n  \"commercial_registration_number\": \"{{commercial_registration_number}}\",\n  \"contact_numbers\": [\n    \"{{organization_contact_phone}}\"\n  ],\n  \"whatsapp_number\": \"{{organization_contact_phone}}\",\n  \"description\": \"{{organization_description}}\"\n}",
@@ -5762,7 +5856,7 @@
                 "{{organization_id}}"
               ]
             },
-            "description": "POST مع _method=PATCH لقراءة الملفات. أرسل logo أو cover أو كليهما. نفس قيود التعديل (409 ORGANIZATION_NOT_EDITABLE).",
+            "description": "POST مع _method=PATCH لقراءة الملفات. أرسل logo أو cover أو كليهما. نفس قيود التعديل (409 ORGANIZATION_NOT_EDITABLE أثناء المراجعة فقط؛ المكتب الموثّق تُطبّق صوره فوراً).",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -6989,10 +7083,88 @@
                 "submit"
               ]
             },
-            "description": "الشاشة: نشر عقار - المراجعة والإرسال. للمالك يلزم قبول نسخة شروط الوساطة الحالية (422 TERMS_VERSION_MISMATCH، 409 TERMS_VERSION_NOT_PUBLISHED).\n\n422 LISTING_INCOMPLETE مع الحقول الناقصة (النوع، الغرض، المنطقة، السعر والعملة، 3–20 صورة). title_ar يُولَّد تلقائياً إن غاب.",
+            "description": "الشاشة: نشر عقار - المراجعة والإرسال. للمالك يلزم قبول نسخة شروط الوساطة الحالية (422 TERMS_VERSION_MISMATCH، 409 TERMS_VERSION_NOT_PUBLISHED).\n\n422 LISTING_INCOMPLETE مع الحقول الناقصة (النوع، الغرض، المنطقة، السعر والعملة، 3–20 صورة). title_ar يُولَّد تلقائياً إن غاب.\n\nلإعلان المكتب: feature_on_approval اختياري (انظر الطلب التالي).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"accepted_terms_version_id\": \"{{brokerage_terms_version_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "db75e0f7-64f2-4533-8f87-ae2eae1b4547",
+          "name": "إرسال إعلان المكتب مع التمييز بعد القبول",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"my_listing_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200, 409];",
+                  "pm.test('الحالة المتوقعة: 200 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (pm.response.code === 200) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('working_revision.feature_on_approval = true', () => pm.expect(pick(() => data.listing.working_revision.feature_on_approval)).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/listings/{{my_listing_id}}/submit",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "listings",
+                "{{my_listing_id}}",
+                "submit"
+              ]
+            },
+            "description": "§16.11. بديل «إرسال للمراجعة» لمسودة إعلان مكتب (بحساب المكتب): «ميّز الإعلان بعد القبول». feature_on_approval مسموح لإعلان المكتب فقط، ومع إعلان مالك يعيد 422 VALIDATION_ERROR. الرصيد يُفحص الآن ويُخصم عند القبول: 409 ALLOWANCE_EXHAUSTED (لا رصيد تمييز أو لا باقة)، 409 LISTING_ALREADY_FEATURED. إن تعذّر التمييز لحظة القبول يُنشر الإعلان بلا تمييز ويصل إشعار listing.featuring_not_applied.\n\nبعد «إرسال للمراجعة» أعلاه يعيد هذا الطلب 409 REVISION_ALREADY_PENDING؛ شغّله بدلاً منه على مسودة مكتب.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feature_on_approval\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7036,9 +7208,10 @@
                   "        pm.expect(data.items).to.be.an('array');",
                   "        pm.expect(data.pagination).to.be.an('object');",
                   "    });",
-                  "    pm.test('summary: counts + active + awaiting_availability + over_limit', () => {",
+                  "    pm.test('summary: counts + active + awaiting_availability + over_limit + views_total', () => {",
                   "        pm.expect(data.summary).to.be.an('object');",
-                  "        pm.expect(data.summary).to.include.all.keys('counts', 'active', 'awaiting_availability', 'over_limit');",
+                  "        pm.expect(data.summary).to.include.all.keys('counts', 'active', 'awaiting_availability', 'over_limit', 'views_total');",
+                  "        pm.expect(data.summary.views_total).to.be.a('number');",
                   "        pm.expect(data.summary.counts).to.include.all.keys('draft', 'pending_review', 'published', 'rejected', 'hidden', 'archived');",
                   "        pm.expect(data.summary.awaiting_availability).to.be.a('number');",
                   "        pm.expect(data.summary.over_limit).to.be.a('number');",
@@ -7099,7 +7272,7 @@
                 }
               ]
             },
-            "description": "الشاشة: عقاراتي. كل عنصر فيه display_status و cover_image_url و last_review و availability_question.days_left و hidden.reasons. summary.counts لكل تبويب، و summary.active {used, limit}، و summary.awaiting_availability (شارة «الإتاحة والتمييز»: إعلانات غير مؤرشفة عليها سؤال «هل ما زال متاحاً؟» لم يُجب عنه)، و summary.over_limit (عقارات مكتب مخفية بالسبب over_limit تنتظر مكاناً ضمن الباقة). كلها تتأثر بـ publisher_type؛ أرسل publisher_type=office لحساب المكتب."
+            "description": "الشاشة: عقاراتي. كل عنصر فيه display_status و views_count و cover_image_url و last_review و availability_question.days_left و hidden.reasons. summary.counts لكل تبويب، و summary.active {used, limit}، و summary.awaiting_availability (شارة «الإتاحة والتمييز»: إعلانات غير مؤرشفة عليها سؤال «هل ما زال متاحاً؟» لم يُجب عنه)، و summary.over_limit (عقارات مكتب مخفية بالسبب over_limit تنتظر مكاناً ضمن الباقة)، و summary.views_total (مجموع المشاهدات، ومنها المؤرشفة: «1,240 مشاهدة»). كلها تتأثر بـ publisher_type؛ أرسل publisher_type=office لحساب المكتب."
           }
         },
         {
@@ -8113,7 +8286,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquote.kind: new|renewal|upgrade|downgrade مع remaining_days و amount و discount و gateway_amount (SYP للعرض) و payment_required. discount = الخصم الخاص للمكتب على نفس نسخة الباقة {special_discount_id, discount_type, percentage, amount: {amount, currency}, valid_until}، يُطرح من amount في new و renewal فقط؛ وهو null في upgrade و downgrade أو عند عدم وجود عرض صالح. amount و gateway_amount بعد الخصم، وهما ما يطلبه دفع الاشتراك (§23.2). باقة النزول المعلّق تعطي renewal قابلاً للدفع يسري عند نهاية الفترة. 422 PACKAGE_CURRENCY_MISMATCH أو PACKAGE_VERSION_NOT_PUBLISHED."
+                "description": "⚠️ بوابة D2: تعمل فقط عند INSIDE_FEATURE_SUBSCRIPTION_CHANGES=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nquote.kind: new|renewal|upgrade|downgrade مع remaining_days و amount و discount و gateway_amount (SYP للعرض) و payment_required. discount = الخصم الخاص للمكتب على نفس نسخة الباقة {special_discount_id, discount_type, percentage, amount: {amount, currency}, valid_until, max_uses, uses_remaining}، يُطرح من amount في new و renewal فقط؛ وهو null في upgrade و downgrade أو عند عدم وجود عرض صالح. amount و gateway_amount بعد الخصم، وهما ما يطلبه دفع الاشتراك (§23.2). باقة النزول المعلّق تعطي renewal قابلاً للدفع يسري عند نهاية الفترة. 422 PACKAGE_CURRENCY_MISMATCH أو PACKAGE_VERSION_NOT_PUBLISHED."
               }
             },
             {
@@ -8558,7 +8731,7 @@
                 }
               ]
             },
-            "description": "الشاشة: طلباتي. كل طلب فيه stage و labels و matches_count و last_activity_at. summary {open_count, open_limit:3, can_create}: أخفِ زر الإنشاء عند can_create=false."
+            "description": "الشاشة: طلباتي. كل طلب فيه reference (REQ-0148) و title {ar, en} و stage و labels و matches_count و last_activity_at. الطلبات المحذوفة لا تظهر. summary {open_count, open_limit:3, can_create}: أخفِ زر الإنشاء عند can_create=false."
           }
         },
         {
@@ -8627,7 +8800,7 @@
                 "requests"
               ]
             },
-            "description": "الشاشة: طلب عقار. region_id أو neighborhood_id (أحدهما على الأقل، والحي داخل المنطقة). budget_max و budget_currency (SYP|USD) إلزاميان و budget_min اختياري (يُخزَّن 0).\n\nfinishing: super_deluxe|deluxe|standard|unfinished؛ rent_duration_months فقط مع غرض الإيجار. 409 OPEN_REQUEST_LIMIT_REACHED بعد 3 طلبات مفتوحة.",
+            "description": "الشاشة: طلب عقار. region_id أو neighborhood_id (أحدهما على الأقل، والحي داخل المنطقة). budget_max و budget_currency (SYP|USD) إلزاميان و budget_min اختياري (يُخزَّن 0).\n\nfinishing: super_deluxe|deluxe|standard|unfinished؛ rent_duration_months فقط مع غرض الإيجار. 409 OPEN_REQUEST_LIMIT_REACHED بعد 3 طلبات مفتوحة، و details = {open_count, open_limit, open_requests: [{id, reference, title, status, stage}]}.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"purpose_id\": \"{{purpose_id}}\",\n  \"property_type_id\": \"{{property_type_id}}\",\n  \"region_id\": \"{{region_id}}\",\n  \"neighborhood_id\": \"{{neighborhood_id}}\",\n  \"budget_min\": \"80000\",\n  \"budget_max\": \"120000\",\n  \"budget_currency\": \"USD\",\n  \"rooms\": 3,\n  \"area_sqm\": 120,\n  \"floor\": 2,\n  \"finishing\": \"deluxe\",\n  \"furnishing\": \"unfurnished\",\n  \"description\": \"شقة مشمسة قريبة من الجامعة.\"\n}",
@@ -9152,7 +9325,7 @@
                 "continuation"
               ]
             },
-            "description": "الرد على سؤال «ما زلت تبحث؟» من البانر أو من زرّي الإشعار request.continuation_question: الزر yes يرسل still_searching: true فيبقى الطلب مفتوحاً، والزر no يرسل still_searching: false فيُغلق الطلب بسبب no_longer_searching (لذلك يرسل هذا الطلب true حتى لا يُغلق طلب الاختبار). الرد لا يعلّم الإشعار كمقروء. 409 NO_PENDING_CONTINUATION_QUESTION إن لم يوجد سؤال معلّق.",
+            "description": "الرد على سؤال «ما زلت تبحث؟» من البانر أو من أزرار الإشعار request.continuation_question الثلاثة: الزر yes «إي، لسا عم دوّر» يرسل still_searching: true فيبقى الطلب مفتوحاً، والزر close «ما عاد بدي، سكّر الطلب» يرسل still_searching: false فيُغلق الطلب بسبب no_longer_searching (لذلك يرسل هذا الطلب true حتى لا يُغلق طلب الاختبار). الزر found «لقيت عقار» لا يستدعي هذا المسار: يسأل التطبيق أين وُجد العقار ثم يستدعي «إغلاق الطلب» بالسبب found_via_inside أو found_elsewhere. الرد لا يعلّم الإشعار كمقروء. 409 NO_PENDING_CONTINUATION_QUESTION إن لم يوجد سؤال معلّق.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"still_searching\": true\n}",
@@ -9229,7 +9402,7 @@
                 "close"
               ]
             },
-            "description": "الشاشة: إغلاق الطلب. reason: found_via_inside|found_elsewhere|no_longer_searching و note اختياري (حتى 500).",
+            "description": "الشاشة: إغلاق الطلب، وزر «لقيت عقار» (found) في إشعار «ما زلت تبحث؟». reason: found_via_inside|found_elsewhere|no_longer_searching و note اختياري (حتى 500).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"found_elsewhere\",\n  \"note\": \"وجدت عقاراً مناسباً.\"\n}",
@@ -9239,6 +9412,70 @@
                 }
               }
             }
+          }
+        },
+        {
+          "id": "aa2b1c7b-bcd7-4abb-b107-a851bb43c89f",
+          "name": "حذف الطلب",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"customer_token\",\"request_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                  "if (missing.length) {",
+                  "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = [200];",
+                  "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                  "if (expected.includes(pm.response.code)) {",
+                  "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                  "    const payload = pick(() => pm.response.json()) || {};",
+                  "    const data = payload.data || {};",
+                  "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                  "    pm.test('data.deleted = true', () => pm.expect(data.deleted).to.eql(true));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Request-ID",
+                "value": "{{correlation_id}}",
+                "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/{{api_version}}/mobile/requests/{{request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "{{api_version}}",
+                "mobile",
+                "requests",
+                "{{request_id}}"
+              ]
+            },
+            "description": "§19.5.1. الشاشة: «حذف» على بطاقة الطلب المرفوض أو المغلق. يخفي الطلب عن صاحبه فقط ويعيد {deleted: true}، وتكرار الحذف يعيد 200 نفسه. 409 REQUEST_NOT_DELETABLE إن كان الطلب مفتوحاً (أغلقه أولاً)، و404 لطلب مستخدم آخر. بعده تعيد كل مسارات الطلب 404 ولا يظهر في «طلباتي»، لذلك يأتي بعد «إغلاق الطلب»."
           }
         }
       ]
@@ -9781,7 +10018,7 @@
                 }
               ]
             },
-            "description": "الشاشة: الإشعارات. items مع unread_count و pagination. title و body جاهزان بصياغة التصميم (مثل «وصلك عرضان جديدان على طلبك»). actions غير فارغة فقط في listing.availability_question و request.continuation_question، وفارغة [] لباقي الأنواع."
+            "description": "الشاشة: الإشعارات. items مع unread_count و pagination. title و body جاهزان بصياغة التصميم (مثل «وصلك عرضان جديدان على طلبك»). actions غير فارغة فقط في listing.availability_question (available/sold/rented) و request.continuation_question (yes/found/close)، وفارغة [] لباقي الأنواع."
           }
         },
         {
@@ -10270,12 +10507,12 @@
     {
       "id": "a183a481-d17a-5db9-92b0-1dca56846b22",
       "name": "22 الاستثمار (D3 — مغلق افتراضياً)",
-      "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالمشاريع العقارية والفرص الاستثمارية وتسجيل الاهتمام وقدرات المطوّر/شركة الاستثمار. تسجيل الاهتمام ليس استثماراً: لا توجد أي خطوة أو حقول دفع (حقول الدفع ممنوعة بـ 422).\n\nشغّل \"عام\" ثم \"الاهتمام\" قبل \"المطوّر\" و\"شركة الاستثمار\"، لأن الإنشاء يستبدل project_id و opportunity_id بمسوداتك.",
+      "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالمشاريع العقارية والفرص الاستثمارية وتسجيل الاهتمام وقدرات المطوّر/شركة الاستثمار. تسجيل الاهتمام ليس استثماراً: لا توجد أي خطوة أو حقول دفع (حقول الدفع ممنوعة بـ 422).\n\nشغّل \"عام\" ثم \"الاهتمام\" و\"مفضلة المشاريع\" قبل \"المطوّر\" و\"شركة الاستثمار\"، لأن الإنشاء يستبدل project_id و opportunity_id بمسوداتك، والحذف في آخر المجلدين يحذفها.\n\nمنظمة المطوّر أو الشركة الموقوفة: عناصرها تعيد 404 في المسارات العامة، ومسارات المطوّر والشركة تعيد 403 ORGANIZATION_SUSPENDED.",
       "item": [
         {
           "id": "6fa78ece-a1c9-53db-83fc-bdfaecc3b63f",
           "name": "عام",
-          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nقراءات عامة بلا مصادقة للمشاريع والفرص المنشورة.",
+          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nقراءات عامة بلا مصادقة للمشاريع والفرص المنشورة، وصفحتا المطوّر والشركة العامتان. «تفاصيل مشروع» و«تفاصيل فرصة» يحفظان developer_organization_id و company_organization_id لهاتين الصفحتين.",
           "item": [
             {
               "id": "22e54787-d70f-5a97-b59d-88c0b189bf71",
@@ -10426,7 +10663,13 @@
                     {
                       "key": "q",
                       "value": "المزة",
-                      "description": "بحث باسم المشروع، 2–100.",
+                      "description": "2–100. يبحث في اسم المشروع أو اسم منطقته أو حيّه (ar/en).",
+                      "disabled": true
+                    },
+                    {
+                      "key": "governorate_id",
+                      "value": "{{governorate_id}}",
+                      "description": "UUID محافظة نشطة (kind=governorate)، وإلا 422. يشمل مناطقها. region_id يتقدّم عليه.",
                       "disabled": true
                     },
                     {
@@ -10439,6 +10682,12 @@
                       "key": "neighborhood_id",
                       "value": "{{neighborhood_id}}",
                       "description": "UUID.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "organization_id",
+                      "value": "{{developer_organization_id}}",
+                      "description": "UUID. مشاريع مطوّر واحد («عرض الكل» في صفحة المطوّر).",
                       "disabled": true
                     },
                     {
@@ -10491,7 +10740,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: المشاريع. starting_price و cover_image_url و units_count و available_units_count و publisher.verified.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: المشاريع. starting_price و cover_image_url و units_count و available_units_count و publisher.verified، ومعها reference (PRJ-0031) و location.governorate و unit_property_types («شقق ومكاتب») و is_favorite.\n\nis_favorite = null بلا توكن؛ أرسل Bearer العميل (Authorization) ليصل true/false.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10531,6 +10780,7 @@
                       "    const project = pick(() => data.project);",
                       "    if (project) {",
                       "        save('project_id', project.id);",
+                      "        save('developer_organization_id', pick(() => project.publisher.organization_id));",
                       "        save('unit_id', pick(() => project.units[0].id));",
                       "        const media = [",
                       "            ...(pick(() => project.media.current_state) || []),",
@@ -10539,6 +10789,11 @@
                       "        ];",
                       "        save('media_id', pick(() => media[0].id));",
                       "    }",
+                      "    pm.test('reference + location.governorate + is_favorite', () => {",
+                      "        pm.expect(data.project.reference).to.match(/^PRJ-\\d{4,}$/);",
+                      "        pm.expect(data.project.location).to.have.property('governorate');",
+                      "        pm.expect(data.project).to.have.property('is_favorite');",
+                      "    });",
                       "}"
                     ]
                   }
@@ -10571,7 +10826,79 @@
                     "{{project_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تفاصيل المشروع. الوحدات (unit_code, rooms, availability) والوسائط والجدول الزمني المعتمد و share_url و disclaimer.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تفاصيل المشروع. الوحدات (unit_code, property_type, rooms, availability) و unit_property_types والوسائط والجدول الزمني المعتمد و share_url و disclaimer، ومعها reference و location.governorate و is_favorite (القلب).\n\nكل قراءة تُحسب مشاهدة (مرة لكل زائر في اليوم). is_favorite = null بلا توكن؛ أرسل Bearer العميل ليصل true/false. منظمة مطوّر موقوفة أو مشروع محذوف = 404.",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "id": "bc61e568-feda-4e04-b042-f09bb06379cd",
+              "name": "صفحة المطوّر العامة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"developer_organization_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('organization + stats + recent_projects', () => {",
+                      "        pm.expect(data.organization.type).to.eql('property_developer');",
+                      "        pm.expect(data.stats).to.have.property('projects_count');",
+                      "        pm.expect(data.recent_projects).to.be.an('array');",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/public/investments/developers/{{developer_organization_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "public",
+                    "investments",
+                    "developers",
+                    "{{developer_organization_id}}"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة المطوّر العامة. organization {id, slug, type, name, logo_url, about, location {region, governorate, address}, contact {phone, whatsapp}, verified, member_since}، و stats {projects_count, units_count, completed_projects_count = null}، و recent_projects (حتى 5، الأحدث نشراً)، و share_url.\n\n404 إن لم تكن المنظمة نشطة بقدرة property_developer مفعّلة. «عرض الكل» = المشاريع مع organization_id.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10716,15 +11043,39 @@
                   ],
                   "query": [
                     {
+                      "key": "q",
+                      "value": "صندوق",
+                      "description": "2–100. يبحث في عنوان الفرصة فقط.",
+                      "disabled": true
+                    },
+                    {
                       "key": "kind",
                       "value": "collective_fund",
                       "description": "deal|collective_fund",
                       "disabled": true
                     },
                     {
+                      "key": "sector",
+                      "value": "residential",
+                      "description": "residential|commercial|agricultural|tourism",
+                      "disabled": true
+                    },
+                    {
+                      "key": "governorate_id",
+                      "value": "{{governorate_id}}",
+                      "description": "UUID محافظة نشطة، وإلا 422. يشمل مناطقها. region_id يتقدّم عليه.",
+                      "disabled": true
+                    },
+                    {
                       "key": "region_id",
                       "value": "{{region_id}}",
                       "description": "UUID.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "organization_id",
+                      "value": "{{company_organization_id}}",
+                      "description": "UUID. فرص شركة واحدة («عرض الكل» في صفحة الشركة).",
                       "disabled": true
                     },
                     {
@@ -10742,7 +11093,7 @@
                     {
                       "key": "open_only",
                       "value": "1",
-                      "description": "المفتوحة للتسجيل فقط.",
+                      "description": "المفتوحة للتسجيل فقط: يخفي أيضاً المنتهي موعد جمعها. المغلقة من الشركة مستبعدة دائماً، وبدونه تظهر منتهية الجمع بـ is_open=false.",
                       "disabled": true
                     },
                     {
@@ -10759,7 +11110,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: فرص الاستثمار. expected_return (period و is_estimated) و payback_months و cover_image_url.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: فرص الاستثمار. expected_return (period و is_estimated و max_percentage للنطاق «12–16%») و payback_months و cover_image_url، ومعها reference (OPP-0012) و sector و location {region, governorate} و is_open و closed_at.\n\nالفرص التي أغلقتها الشركة (closed_at) لا تظهر في القائمة أبداً. منتهية الجمع تبقى بـ is_open=false ما لم يُرسل open_only=1.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10799,9 +11150,14 @@
                       "    const opportunity = pick(() => data.opportunity);",
                       "    if (opportunity) {",
                       "        save('opportunity_id', opportunity.id);",
+                      "        save('company_organization_id', pick(() => opportunity.publisher.organization_id));",
                       "        save('file_id', pick(() => opportunity.files[0].id));",
                       "        save('disclaimer_version_id', pick(() => opportunity.disclaimer.id));",
                       "    }",
+                      "    pm.test('reference + is_open', () => {",
+                      "        pm.expect(data.opportunity.reference).to.match(/^OPP-\\d{4,}$/);",
+                      "        pm.expect(data.opportunity.is_open).to.be.a('boolean');",
+                      "    });",
                       "}"
                     ]
                   }
@@ -10834,7 +11190,79 @@
                     "{{opportunity_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: فرصة استثمار. files[] العامة و disclaimer. إرسال Bearer اختياري ويضيف viewer_interest {registered, interest_id}.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: فرصة استثمار. files[] العامة فقط (is_public=true) و disclaimer. إرسال Bearer اختياري ويضيف viewer_interest {registered, interest_id}.\n\nالفرصة المغلقة تصل 200 بـ is_open=false (شاشة «فرصة استثمار/مغلقة» 1:4788)، ومنها التي أغلقتها الشركة وخرجت من القائمة وتُفتح من «اهتماماتي» أو رابط. كل قراءة تُحسب مشاهدة (مرة لكل زائر في اليوم).",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
+              "id": "fceb2ff4-08b2-44cc-a775-ef701f121776",
+              "name": "صفحة شركة الاستثمار العامة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"company_organization_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('organization + stats + recent_opportunities', () => {",
+                      "        pm.expect(data.organization.type).to.eql('investment_company');",
+                      "        pm.expect(data.stats.total_capital).to.be.an('array');",
+                      "        pm.expect(data.recent_opportunities).to.be.an('array');",
+                      "    });",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/public/investments/companies/{{company_organization_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "public",
+                    "investments",
+                    "companies",
+                    "{{company_organization_id}}"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: صفحة الشركة العامة. organization بشكل صفحة المطوّر (type = investment_company)، و stats {published_opportunities_count (المفتوحة فقط), total_capital [{amount, currency}] (الدولار أولاً), closed_opportunities_count}، و recent_opportunities (حتى 5 مفتوحة)، و share_url.\n\n404 إن لم تكن المنظمة نشطة بقدرة investment_company مفعّلة. «عرض الكل» = الفرص مع organization_id (بدون التي أغلقتها الشركة، مع أنها تُحتسب في closed_opportunities_count).",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10982,7 +11410,7 @@
                     "interest"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تسجيل الاهتمام. الإقرار بنسخة التنبيه الحالية إلزامي (422 DISCLAIMER_VERSION_MISMATCH)، و expected_amount اختياري. 409 OPPORTUNITY_CLOSED. 30 طلباً/دقيقة؛ التكرار يعيد 200.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: تسجيل الاهتمام. الإقرار بنسخة التنبيه الحالية إلزامي (422 DISCLAIMER_VERSION_MISMATCH)، و expected_amount اختياري. 409 OPPORTUNITY_CLOSED لتسجيل جديد في فرصة is_open=false (انتهى موعد الجمع أو أغلقتها الشركة)؛ تعديل تسجيل موجود يبقى مسموحاً. 30 طلباً/دقيقة؛ التكرار يعيد 200.\n\ninterest يحمل reference (INT-0007) و opportunity {id, reference, title}.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"expected_amount\": \"10000\",\n  \"disclaimer_acknowledged\": true,\n  \"disclaimer_version_id\": \"{{disclaimer_version_id}}\"\n}",
@@ -11134,7 +11562,223 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nكل تسجيلات اهتمام المستخدم الأحدث أولاً."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nكل تسجيلات اهتمام المستخدم الأحدث أولاً. كل عنصر يحمل reference و opportunity {id, reference, title}، فلا حاجة لجلب الفرصة لعرض عنوانها."
+              }
+            }
+          ]
+        },
+        {
+          "id": "26248f1b-e9a6-4955-9712-1bf5ec5851e9",
+          "name": "مفضلة المشاريع",
+          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nقلب المشروع (Bearer). منفصلة عن مفضلة العقارات (مجلد 11). يعتمد على project_id من «المشاريع» أو «تفاصيل مشروع».",
+          "item": [
+            {
+              "id": "3d47fd97-fe3b-4a64-92ed-ab786691a027",
+              "name": "حفظ مشروع في المفضلة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"project_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200, 201];",
+                      "pm.test('الحالة المتوقعة: 200 أو 201', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('favorited = true', () => pm.expect(data.favorited).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/projects/{{project_id}}/favorite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "projects",
+                    "{{project_id}}",
+                    "favorite"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: القلب في تفاصيل المشروع. بلا body. 201 عند الحفظ الأول و200 إن كان محفوظاً. 404 لمشروع غير ظاهر للعموم (غير منشور، محذوف، أو منظمته موقوفة)."
+              }
+            },
+            {
+              "id": "6f36db1a-2fbb-4372-93f1-1c176ed39ec3",
+              "name": "المشاريع المفضلة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('items + pagination', () => {",
+                      "        pm.expect(data.items).to.be.an('array');",
+                      "        pm.expect(data.pagination).to.be.an('object');",
+                      "    });",
+                      "    (data.items || []).forEach((item) => pm.test('availability: ' + item.id, () => pm.expect(item.availability).to.be.oneOf(['available', 'unavailable'])));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/favorites/projects",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "favorites",
+                    "projects"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "رقم الصفحة (20).",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالمشاريع المحفوظة، الأحدث حفظاً أولاً. كل عنصر availability + favorited_at: available = كائن المشروع العام كاملاً؛ unavailable = {id, reference, name, is_favorite} فقط (منظمة موقوفة أو مشروع محذوف)."
+              }
+            },
+            {
+              "id": "4599ec53-d90a-4d07-b7af-a1117379b53e",
+              "name": "إزالة مشروع من المفضلة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"project_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200];",
+                      "pm.test('الحالة المتوقعة: 200', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (expected.includes(pm.response.code)) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('favorited = false', () => pm.expect(data.favorited).to.eql(false));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/projects/{{project_id}}/favorite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "projects",
+                    "{{project_id}}",
+                    "favorite"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nإزالة القلب. idempotent: يعيد 200 {favorited:false} حتى لو لم يكن المشروع محفوظاً، ويعمل للعنصر unavailable."
               }
             }
           ]
@@ -11442,7 +12086,7 @@
         {
           "id": "765cc595-2ae2-562d-bff7-f6a1b8a3fe8f",
           "name": "المطوّر",
-          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nمشاريع المطوّر (Bearer). تتطلب قدرة property_developer فعالة، وإلا 403 CAPABILITY_NOT_ACTIVE.",
+          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nمشاريع المطوّر (Bearer). تتطلب قدرة property_developer فعالة، وإلا 403 CAPABILITY_NOT_ACTIVE. منظمة موقوفة = 403 ORGANIZATION_SUSPENDED (يُفحص قبله).",
           "item": [
             {
               "id": "965e884c-f591-5a6e-895d-e55f8a124be2",
@@ -11525,7 +12169,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nمشاريع مكتبك الأحدث تعديلاً أولاً."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nمشاريع مكتبك الأحدث تعديلاً أولاً، ومعها summary {total, by_status {draft, pending_review, published, rejected, changes_requested}, views_count} لعدّادات «مشاريعي» و«860 مشاهدة». summary لا يتأثر بفلتر status. كل عنصر يحمل reference و views_count."
               }
             },
             {
@@ -11537,7 +12181,7 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "const missing = [\"customer_token\",\"region_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "const missing = [\"customer_token\",\"region_id\",\"property_type_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
                       "if (missing.length) {",
                       "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
                       "    pm.execution.skipRequest();",
@@ -11606,10 +12250,10 @@
                     "projects"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nإلزامي: name و region_id و completion_percentage و delivery_date (Y-m-d) و payment_method (cash|installments|both). الوحدات حتى 200 لكل منها details و area_sqm و price_amount و price_currency.\n\ndelivery_precision: day|month|quarter|year؛ availability: available|reserved|sold.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nإلزامي: name و region_id و completion_percentage و delivery_date (Y-m-d) و payment_method (cash|installments|both). الوحدات حتى 200 لكل منها details و area_sqm و price_amount و price_currency، و property_type_id اختياري (نوع عقار نشط من الكتالوج).\n\ndelivery_precision: day|month|quarter|year؛ availability: available|reserved|sold. reference ممنوع (يولّده الخادم PRJ-0031).",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"أبراج المزة السكنية\",\n  \"description\": \"ثلاثة أبراج سكنية مع مواقف وحديقة.\",\n  \"region_id\": \"{{region_id}}\",\n  \"neighborhood_id\": \"{{neighborhood_id}}\",\n  \"address_line\": \"المزة - الأوتوستراد\",\n  \"current_status_note\": \"الهيكل مكتمل حتى الطابق الخامس.\",\n  \"construction_status\": \"under_construction\",\n  \"completion_percentage\": 40,\n  \"delivery_date\": \"2028-06-30\",\n  \"delivery_precision\": \"quarter\",\n  \"payment_method\": \"both\",\n  \"units\": [\n    {\n      \"unit_code\": \"A-101\",\n      \"details\": \"غرفتا نوم، إطلالة شمالية\",\n      \"rooms\": 2,\n      \"area_sqm\": \"95.50\",\n      \"price_amount\": \"85000\",\n      \"price_currency\": \"USD\",\n      \"availability\": \"available\"\n    },\n    {\n      \"unit_code\": \"A-102\",\n      \"details\": \"ثلاث غرف نوم، زاوية\",\n      \"rooms\": 3,\n      \"area_sqm\": \"140\",\n      \"price_amount\": \"120000\",\n      \"price_currency\": \"USD\",\n      \"availability\": \"available\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"أبراج المزة السكنية\",\n  \"description\": \"ثلاثة أبراج سكنية مع مواقف وحديقة.\",\n  \"region_id\": \"{{region_id}}\",\n  \"neighborhood_id\": \"{{neighborhood_id}}\",\n  \"address_line\": \"المزة - الأوتوستراد\",\n  \"current_status_note\": \"الهيكل مكتمل حتى الطابق الخامس.\",\n  \"construction_status\": \"under_construction\",\n  \"completion_percentage\": 40,\n  \"delivery_date\": \"2028-06-30\",\n  \"delivery_precision\": \"quarter\",\n  \"payment_method\": \"both\",\n  \"units\": [\n    {\n      \"unit_code\": \"A-101\",\n      \"property_type_id\": \"{{property_type_id}}\",\n      \"details\": \"غرفتا نوم، إطلالة شمالية\",\n      \"rooms\": 2,\n      \"area_sqm\": \"95.50\",\n      \"price_amount\": \"85000\",\n      \"price_currency\": \"USD\",\n      \"availability\": \"available\"\n    },\n    {\n      \"unit_code\": \"A-102\",\n      \"details\": \"ثلاث غرف نوم، زاوية\",\n      \"rooms\": 3,\n      \"area_sqm\": \"140\",\n      \"price_amount\": \"120000\",\n      \"price_currency\": \"USD\",\n      \"availability\": \"available\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -11693,7 +12337,7 @@
                     "{{project_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nعرض الناشر مع progress_updates وحالة المراجعة."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nعرض الناشر مع progress_updates وحالة المراجعة، و reference و views_count (مشاهدات الصفحة العامة)."
               }
             },
             {
@@ -12242,13 +12886,82 @@
                   ]
                 }
               }
+            },
+            {
+              "id": "46f63e0a-8dfe-492f-a5e5-bc5e8c54a9d1",
+              "name": "حذف مشروع",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"project_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200, 404, 409];",
+                      "pm.test('الحالة المتوقعة: 200 أو 404 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "if (pm.response.code === 200) {",
+                      "    const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "    const payload = pick(() => pm.response.json()) || {};",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('deleted = true', () => pm.expect(data.deleted).to.eql(true));",
+                      "}",
+                      "if (pm.response.code === 409) {",
+                      "    pm.test('409 PROJECT_NOT_EDITABLE', () => pm.expect(pm.response.json().error.code).to.eql('PROJECT_NOT_EDITABLE'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/developer/projects/{{project_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "developer",
+                    "projects",
+                    "{{project_id}}"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: «مشاريعي/مشروع مرفوض» ← حذف. فقط draft و rejected و changes_requested، وإلا 409 PROJECT_NOT_EDITABLE. يعيد {deleted: true}؛ المشروع يختفي من القوائم ويبقى رقمه. التكرار = 404.\n\n⚠️ آخر طلب في المجلد عمداً، لأنه يحذف project_id."
+              }
             }
           ]
         },
         {
           "id": "0f8a50a3-255c-5c42-89ee-e377dff2c390",
           "name": "شركة الاستثمار",
-          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nفرص شركة الاستثمار (Bearer). تتطلب قدرة investment_company فعالة، وإلا 403 CAPABILITY_NOT_ACTIVE.",
+          "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nفرص شركة الاستثمار (Bearer). تتطلب قدرة investment_company فعالة، وإلا 403 CAPABILITY_NOT_ACTIVE. منظمة موقوفة = 403 ORGANIZATION_SUSPENDED (يُفحص قبله).",
           "item": [
             {
               "id": "96be65d2-fbf4-5120-88f6-5631d916a16e",
@@ -12318,6 +13031,12 @@
                   ],
                   "query": [
                     {
+                      "key": "status",
+                      "value": "closed",
+                      "description": "draft|pending_review|published|rejected|changes_requested|closed. هنا published = المنشورة المفتوحة، و closed = المنشورة التي is_open=false.",
+                      "disabled": true
+                    },
+                    {
                       "key": "page",
                       "value": "1",
                       "description": "رقم الصفحة (20).",
@@ -12325,7 +13044,7 @@
                     }
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nفرص شركتك الأحدث تعديلاً أولاً."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nفرص شركتك الأحدث تعديلاً أولاً، ومعها summary {total, by_status {draft, pending_review, published, rejected, changes_requested, closed}, interest_count, interests_this_month, views_count}. summary لا يتأثر بفلتر status.\n\nكل عنصر يحمل reference و is_open و closed_at و close_reason و interest_count و views_count و completion_updates[]. أرقام فقط، بلا هوية المهتمين."
               }
             },
             {
@@ -12401,10 +13120,10 @@
                     "opportunities"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nkind: deal|collective_fund؛ التواريخ Y-m-d؛ return_period: annual|total؛ investment_starts_precision: day|month. حقول الدفع ممنوعة.\n\nعند الإرسال: 422 COLLECTION_CLOSES_AFTER_INVESTMENT_START و FUNDS_RETURN_BEFORE_INVESTMENT_START و MINIMUM_PARTICIPATION_EXCEEDS_COST.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nkind: deal|collective_fund؛ sector (اختياري): residential|commercial|agricultural|tourism؛ التواريخ Y-m-d؛ return_period: annual|total؛ investment_starts_precision: day|month. expected_return_max_percentage اختياري لنطاق «12–16%». حقول الدفع و reference و closed_at ممنوعة.\n\nعند الإرسال: 422 EXPECTED_RETURN_RANGE_INVALID (الحد الأعلى أقل من الأدنى) و COLLECTION_CLOSES_AFTER_INVESTMENT_START و FUNDS_RETURN_BEFORE_INVESTMENT_START و MINIMUM_PARTICIPATION_EXCEEDS_COST.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"kind\": \"collective_fund\",\n  \"title\": \"صندوق فندق دمشق القديمة\",\n  \"underlying_description\": \"ترميم بيت دمشقي تراثي وتحويله إلى فندق صغير.\",\n  \"region_id\": \"{{region_id}}\",\n  \"currency\": \"USD\",\n  \"total_cost_amount\": \"500000\",\n  \"minimum_participation_amount\": \"5000\",\n  \"collection_closes_on\": \"2027-03-31\",\n  \"investment_starts_on\": \"2027-04-01\",\n  \"investment_starts_precision\": \"month\",\n  \"expected_return_percentage\": \"12.50\",\n  \"expected_return_note\": \"سنوياً بعد التكاليف التشغيلية.\",\n  \"return_period\": \"annual\",\n  \"return_is_estimated\": true,\n  \"funds_return_on\": \"2030-04-01\",\n  \"completion_percentage\": 10\n}",
+                  "raw": "{\n  \"kind\": \"collective_fund\",\n  \"sector\": \"tourism\",\n  \"title\": \"صندوق فندق دمشق القديمة\",\n  \"underlying_description\": \"ترميم بيت دمشقي تراثي وتحويله إلى فندق صغير.\",\n  \"region_id\": \"{{region_id}}\",\n  \"currency\": \"USD\",\n  \"total_cost_amount\": \"500000\",\n  \"minimum_participation_amount\": \"5000\",\n  \"collection_closes_on\": \"2027-03-31\",\n  \"investment_starts_on\": \"2027-04-01\",\n  \"investment_starts_precision\": \"month\",\n  \"expected_return_percentage\": \"12.50\",\n  \"expected_return_max_percentage\": \"16.00\",\n  \"expected_return_note\": \"سنوياً بعد التكاليف التشغيلية.\",\n  \"return_period\": \"annual\",\n  \"return_is_estimated\": true,\n  \"funds_return_on\": \"2030-04-01\",\n  \"completion_percentage\": 10\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -12483,7 +13202,7 @@
                     "{{opportunity_id}}"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nعرض الناشر مع كل الملفات (العامة والخاصة)."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nعرض الناشر مع كل الملفات (العامة والخاصة)، ومعه close_reason و interest_count و views_count و completion_updates[] (الأحدث أولاً: completion_percentage, previous_percentage, note, status, decision_reason, submitted_at, decided_at)."
               }
             },
             {
@@ -12630,7 +13349,7 @@
                     "files"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nيعيد file (id و kind و is_public و url). 422 MEDIA_LIMIT_REACHED عند بلوغ الحد.",
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nيعيد file (id و kind و is_public و url). 422 MEDIA_LIMIT_REACHED عند بلوغ الحد.\n\n⚠️ is_public: الوثائق (document) خاصة افتراضياً (false) فلا تظهر في صفحة الفرصة العامة. أرسل is_public=true لكل ملف يجب أن تعرضه شاشة التفاصيل العامة، مثل دراسة الجدوى أو نشرة الاكتتاب. الصور (image) عامة افتراضياً، وأول صورة عامة هي الغلاف. لا يتغير is_public بعد الرفع: احذف الملف وارفعه من جديد.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -12643,7 +13362,7 @@
                     {
                       "key": "is_public",
                       "type": "text",
-                      "description": "اختياري؛ الافتراضي عام للصور وخاص للوثائق.",
+                      "description": "اختياري؛ الافتراضي 1 للصور و0 للوثائق. فعّله (1) لوثيقة يجب أن تظهر في صفحة الفرصة العامة (دراسة الجدوى مثلاً).",
                       "value": "1",
                       "disabled": true
                     },
@@ -12854,7 +13573,245 @@
                     "submit"
                   ]
                 },
-                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nتصبح pending_review حتى قرار الفريق من لوحة التحكم."
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nتصبح pending_review حتى قرار الفريق من لوحة التحكم. 422 EXPECTED_RETURN_RANGE_INVALID وأخطاء ترتيب التواريخ تُفحص من جديد هنا."
+              }
+            },
+            {
+              "id": "95e02843-0cab-4b95-bbef-48b49537f938",
+              "name": "تحديث نسبة الاكتمال",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"opportunity_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [201, 409];",
+                      "pm.test('الحالة المتوقعة: 201 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "const payload = pick(() => pm.response.json()) || {};",
+                      "if (pm.response.code === 201) {",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('completion_updates[0] = pending_review', () => pm.expect(pick(() => data.opportunity.completion_updates[0].status)).to.eql('pending_review'));",
+                      "}",
+                      "if (pm.response.code === 409) {",
+                      "    pm.test('409 OPPORTUNITY_NOT_PUBLISHED أو COMPLETION_UPDATE_PENDING', () => pm.expect(pick(() => payload.error.code)).to.be.oneOf(['OPPORTUNITY_NOT_PUBLISHED', 'COMPLETION_UPDATE_PENDING']));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/company/opportunities/{{opportunity_id}}/completion-updates",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "company",
+                    "opportunities",
+                    "{{opportunity_id}}",
+                    "completion-updates"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: «تحديث نسبة الاكتمال». للفرصة المنشورة فقط (مفتوحة أو مغلقة)، وإلا 409 OPPORTUNITY_NOT_PUBLISHED. تحديث واحد بانتظار المراجعة، وإلا 409 COMPLETION_UPDATE_PENDING.\n\ncompletion_percentage إلزامي 0–100، و note اختياري 3–2000. يعيد 201 {opportunity}؛ النسبة العامة لا تتغير حتى القبول. القرار بالإشعار investment.completion_update_approved أو _rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"completion_percentage\": 60,\n  \"note\": \"اكتمل الهيكل الإنشائي.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "54531039-cd6a-4294-9c18-7af05b72735e",
+              "name": "إغلاق الفرصة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"opportunity_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200, 409];",
+                      "pm.test('الحالة المتوقعة: 200 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "const payload = pick(() => pm.response.json()) || {};",
+                      "if (pm.response.code === 200) {",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('is_open = false و status = published', () => {",
+                      "        pm.expect(pick(() => data.opportunity.is_open)).to.eql(false);",
+                      "        pm.expect(pick(() => data.opportunity.status)).to.eql('published');",
+                      "    });",
+                      "}",
+                      "if (pm.response.code === 409) {",
+                      "    pm.test('409 OPPORTUNITY_NOT_PUBLISHED أو OPPORTUNITY_CLOSED', () => pm.expect(pick(() => payload.error.code)).to.be.oneOf(['OPPORTUNITY_NOT_PUBLISHED', 'OPPORTUNITY_CLOSED']));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/company/opportunities/{{opportunity_id}}/close",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "company",
+                    "opportunities",
+                    "{{opportunity_id}}",
+                    "close"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: حوار «إغلاق الفرصة». يوقف التسجيلات الجديدة لفرصة منشورة ومفتوحة. reason اختياري 3–500 (يُحفظ في close_reason). يعيد 200 {opportunity} بـ is_open=false و closed_at، و status يبقى published. لا إعادة فتح ولا إشعار.\n\n409 OPPORTUNITY_NOT_PUBLISHED (غير منشورة) أو OPPORTUNITY_CLOSED (مغلقة من قبل).\n\nبعد الإغلاق تختفي الفرصة من القائمة العامة ومن «عرض الكل» في صفحة الشركة، وتبقى صفحتها تُفتح بـ is_open=false. نص التصميم «رح تختفي من البحث» يطابق السلوك.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"اكتمل جمع المبلغ المطلوب.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "d28c8205-f149-45fc-ac8c-f84fb25f1971",
+              "name": "حذف فرصة",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const missing = [\"customer_token\",\"opportunity_id\"].filter((key) => !String(pm.variables.get(key) || '').trim());",
+                      "if (missing.length) {",
+                      "    console.warn('تم تخطي \"' + pm.info.requestName + '\". عيّن المتغيرات: ' + missing.join(', '));",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const expected = [200, 404, 409];",
+                      "pm.test('الحالة المتوقعة: 200 أو 404 أو 409', () => pm.expect(pm.response.code).to.be.oneOf(expected));",
+                      "const pick = (read) => { try { return read(); } catch (error) { return undefined; } };",
+                      "const payload = pick(() => pm.response.json()) || {};",
+                      "if (pm.response.code === 200) {",
+                      "    const data = payload.data || {};",
+                      "    pm.test('success = true', () => pm.expect(payload.success).to.eql(true));",
+                      "    pm.test('deleted = true', () => pm.expect(data.deleted).to.eql(true));",
+                      "}",
+                      "if (pm.response.code === 409) {",
+                      "    pm.test('409 OPPORTUNITY_NOT_EDITABLE', () => pm.expect(pick(() => payload.error.code)).to.eql('OPPORTUNITY_NOT_EDITABLE'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Request-ID",
+                    "value": "{{correlation_id}}",
+                    "description": "UUID للتتبع يولّده سكربت المجموعة لكل طلب."
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/{{api_version}}/mobile/investments/company/opportunities/{{opportunity_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "{{api_version}}",
+                    "mobile",
+                    "investments",
+                    "company",
+                    "opportunities",
+                    "{{opportunity_id}}"
+                  ]
+                },
+                "description": "⚠️ بوابة D3: تعمل فقط عند INSIDE_FEATURE_INVESTMENTS=true على الخادم؛ البوابة المغلقة تعيد 404.\n\nالشاشة: «فرصي/فرصة مرفوضة» ← حذف. فقط draft و rejected و changes_requested، وإلا 409 OPPORTUNITY_NOT_EDITABLE (ومنها المنشورة: أغلقها بدل حذفها). يعيد {deleted: true}؛ الفرصة تختفي من القوائم ويبقى رقمها. التكرار = 404.\n\n⚠️ آخر طلب في المجلد عمداً، لأنه يحذف opportunity_id."
               }
             }
           ]
@@ -12931,7 +13888,7 @@
                 "methods"
               ]
             },
-            "description": "§23.1. الطرق المفعّلة مع available و collection و qr_image_url و proof_window_minutes. يحفظ أول طريقة متاحة في payment_method."
+            "description": "§23.1. كل الطرق المعرّفة (المفعّلة أولاً) مع enabled و available و collection و qr_image_url و proof_window_minutes. الطريقة enabled = false تُعرض رمادية «غير مفعّلة حالياً»، والدفع بها يعيد 422 PAYMENT_METHOD_NOT_ENABLED. يحفظ أول طريقة available في payment_method."
           },
           "response": [
             {
@@ -12962,7 +13919,7 @@
                     "methods"
                   ]
                 },
-                "description": "§23.1. الطرق المفعّلة مع available و collection و qr_image_url و proof_window_minutes. يحفظ أول طريقة متاحة في payment_method."
+                "description": "§23.1. كل الطرق المعرّفة (المفعّلة أولاً) مع enabled و available و collection و qr_image_url و proof_window_minutes. الطريقة enabled = false تُعرض رمادية «غير مفعّلة حالياً»، والدفع بها يعيد 422 PAYMENT_METHOD_NOT_ENABLED. يحفظ أول طريقة available في payment_method."
               },
               "status": "OK",
               "code": 200,
@@ -12974,7 +13931,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"method\": \"sham_cash\",\n        \"name_ar\": \"شام كاش\",\n        \"name_en\": \"Sham Cash\",\n        \"available\": true,\n        \"collection\": \"manual_transfer\",\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"proof_window_minutes\": 1440\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"method\": \"sham_cash\",\n        \"name_ar\": \"شام كاش\",\n        \"name_en\": \"Sham Cash\",\n        \"enabled\": true,\n        \"available\": true,\n        \"collection\": \"manual_transfer\",\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"proof_window_minutes\": 1440\n      },\n      {\n        \"method\": \"paymera\",\n        \"name_ar\": \"Paymera\",\n        \"name_en\": \"Paymera\",\n        \"enabled\": false,\n        \"available\": false,\n        \"collection\": \"gateway\",\n        \"qr_image_url\": null,\n        \"proof_window_minutes\": null\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -13173,7 +14130,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n        \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -13495,7 +14452,7 @@
                     "promotion-options"
                   ]
                 },
-                "description": "§23.4. الخيارات المسعّرة. يحفظ أول خيار لصفحة المكتب."
+                "description": "§23.4. الخيارات المسعّرة: price_per_day_usd (السعر اليومي) و total = السعر اليومي × days (price نسخة منه). يحفظ أول خيار لصفحة المكتب."
               },
               "response": [
                 {
@@ -13526,7 +14483,7 @@
                         "promotion-options"
                       ]
                     },
-                    "description": "§23.4. الخيارات المسعّرة. يحفظ أول خيار لصفحة المكتب."
+                    "description": "§23.4. الخيارات المسعّرة: price_per_day_usd (السعر اليومي) و total = السعر اليومي × days (price نسخة منه). يحفظ أول خيار لصفحة المكتب."
                   },
                   "status": "OK",
                   "code": 200,
@@ -13538,7 +14495,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"placement\": \"home\",\n        \"target_type\": \"organization\",\n        \"days\": 7,\n        \"price\": {\n          \"amount\": \"20.00\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"260000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\"\n        }\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"placement\": \"home\",\n        \"target_type\": \"organization\",\n        \"days\": 7,\n        \"price_per_day_usd\": \"3.00\",\n        \"total\": {\n          \"amount\": \"21.00\",\n          \"currency\": \"USD\"\n        },\n        \"price\": {\n          \"amount\": \"21.00\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"273000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\"\n        }\n      }\n    ]\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
                 }
               ]
             },
@@ -13632,7 +14589,7 @@
                     }
                   ]
                 },
-                "description": "§23.4. إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
+                "description": "§23.4. السعر: price_per_day_usd و total (price نسخة منه). إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
               },
               "response": [
                 {
@@ -13692,7 +14649,7 @@
                         }
                       ]
                     },
-                    "description": "§23.4. إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
+                    "description": "§23.4. السعر: price_per_day_usd و total (price نسخة منه). إن كان available=false فأقرب موعد في starts_at. 409 ACTIVE_SUBSCRIPTION_REQUIRED، 422 PROMOTION_OPTION_UNKNOWN، 409 PROMOTION_TARGET_NOT_PROMOTABLE."
                   },
                   "status": "OK",
                   "code": 200,
@@ -13704,7 +14661,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"quote\": {\n      \"placement\": \"home\",\n      \"target_type\": \"organization\",\n      \"days\": 7,\n      \"price\": {\n        \"amount\": \"20.00\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"260000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\"\n      },\n      \"target_id\": \"8f2d1c3b-4a5e-4f6a-9b8c-7d6e5f4a3b2c\",\n      \"requested_starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"available\": true,\n      \"starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"ends_at\": \"2027-01-04T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"quote\": {\n      \"placement\": \"home\",\n      \"target_type\": \"organization\",\n      \"days\": 7,\n      \"price_per_day_usd\": \"3.00\",\n      \"total\": {\n        \"amount\": \"21.00\",\n        \"currency\": \"USD\"\n      },\n      \"price\": {\n        \"amount\": \"21.00\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"273000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\"\n      },\n      \"target_id\": \"8f2d1c3b-4a5e-4f6a-9b8c-7d6e5f4a3b2c\",\n      \"requested_starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"available\": true,\n      \"starts_at\": \"2026-12-28T10:00:00.000000Z\",\n      \"ends_at\": \"2027-01-04T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
                 }
               ]
             },
@@ -13873,7 +14830,7 @@
                 }
               ]
             },
-            "description": "§23.5. دفعات المستخدم، الأحدث أولاً. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
+            "description": "§23.5. دفعات المستخدم، الأحدث أولاً. status اختياري: حالة واحدة أو عدة حالات مفصولة بفاصلة (مثل failed,expired). summary = {year, paid: [{amount, currency}]} مجموع المدفوع هذه السنة بتوقيت دمشق، ولا يتأثر بالفلتر ولا بالصفحة. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
           },
           "response": [
             {
@@ -13923,7 +14880,7 @@
                     }
                   ]
                 },
-                "description": "§23.5. دفعات المستخدم، الأحدث أولاً. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
+                "description": "§23.5. دفعات المستخدم، الأحدث أولاً. status اختياري: حالة واحدة أو عدة حالات مفصولة بفاصلة (مثل failed,expired). summary = {year, paid: [{amount, currency}]} مجموع المدفوع هذه السنة بتوقيت دمشق، ولا يتأثر بالفلتر ولا بالصفحة. يحفظ أحدث دفعة في payment_id إن كان فارغاً."
               },
               "status": "OK",
               "code": 200,
@@ -13935,7 +14892,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n        \"reference\": \"PAY-261228-000001\",\n        \"purpose\": \"subscription_new\",\n        \"status\": \"pending\",\n        \"description\": {\n          \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n          \"en\": \"Package subscription: Gold Office\"\n        },\n        \"subject\": {\n          \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n          \"subscription_id\": null,\n          \"special_discount_id\": null\n        },\n        \"price\": {\n          \"price\": \"50.0000\",\n          \"discount\": \"0.0000\",\n          \"amount\": \"50.0000\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\",\n          \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n        },\n        \"method\": \"sham_cash\",\n        \"collection\": \"manual_transfer\",\n        \"checkout_url\": null,\n        \"transfer\": {\n          \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n          \"amount\": {\n            \"amount\": \"650000.00\",\n            \"currency\": \"SYP\"\n          },\n          \"reference\": \"PAY-261228-000001\",\n          \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n        },\n        \"proof\": null,\n        \"review\": null,\n        \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n        \"paid_at\": null,\n        \"failure_reason\": null,\n        \"fulfilled\": false,\n        \"receipt\": null,\n        \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n      }\n    ],\n    \"pagination\": {\n      \"current_page\": 1,\n      \"per_page\": 20,\n      \"total\": 1,\n      \"last_page\": 1\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"items\": [\n      {\n        \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n        \"reference\": \"PAY-261228-000001\",\n        \"purpose\": \"subscription_new\",\n        \"status\": \"pending\",\n        \"description\": {\n          \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n          \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n        },\n        \"subject\": {\n          \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n          \"subscription_id\": null,\n          \"special_discount_id\": null\n        },\n        \"price\": {\n          \"price\": \"50.0000\",\n          \"discount\": \"0.0000\",\n          \"amount\": \"50.0000\",\n          \"currency\": \"USD\"\n        },\n        \"gateway_amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\",\n          \"rate\": \"13000\",\n          \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n        },\n        \"method\": \"sham_cash\",\n        \"collection\": \"manual_transfer\",\n        \"checkout_url\": null,\n        \"transfer\": {\n          \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n          \"amount\": {\n            \"amount\": \"650000.00\",\n            \"currency\": \"SYP\"\n          },\n          \"reference\": \"PAY-261228-000001\",\n          \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n        },\n        \"proof\": null,\n        \"review\": null,\n        \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n        \"paid_at\": null,\n        \"failure_reason\": null,\n        \"fulfilled\": false,\n        \"receipt\": null,\n        \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n      }\n    ],\n    \"summary\": {\n      \"year\": 2026,\n      \"paid\": []\n    },\n    \"pagination\": {\n      \"current_page\": 1,\n      \"per_page\": 20,\n      \"total\": 1,\n      \"last_page\": 1\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -14043,7 +15000,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"pending\",\n      \"description\": {\n        \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n        \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": \"2026-12-29T10:00:00.000000Z\"\n      },\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -14187,7 +15144,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"under_review\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": null\n      },\n      \"proof\": {\n        \"submitted_at\": \"2026-12-28T10:15:00.000000Z\",\n        \"note\": \"تم التحويل عبر شام كاش\"\n      },\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"under_review\",\n      \"description\": {\n        \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n        \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": {\n        \"qr_image_url\": \"http://127.0.0.1:8000/api/v1/mobile/payments/methods/sham_cash/qr?v=3f9a1c0b7d2e\",\n        \"amount\": {\n          \"amount\": \"650000.00\",\n          \"currency\": \"SYP\"\n        },\n        \"reference\": \"PAY-261228-000001\",\n        \"upload_before\": null\n      },\n      \"proof\": {\n        \"submitted_at\": \"2026-12-28T10:15:00.000000Z\",\n        \"note\": \"تم التحويل عبر شام كاش\"\n      },\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": null,\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -14297,7 +15254,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"receipt\": {\n      \"number\": \"RCP-2026-000001\",\n      \"issued_at\": \"2026-12-28T11:00:00.000000Z\",\n      \"item\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"price_usd\": \"50.0000\",\n      \"discount_usd\": \"0.0000\",\n      \"amount_usd\": \"50.0000\",\n      \"exchange_rate\": \"13000\",\n      \"amount_collected\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\"\n      },\n      \"method\": \"sham_cash\",\n      \"gateway_reference\": \"SC-8841203\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"receipt\": {\n      \"number\": \"RCP-2026-000001\",\n      \"issued_at\": \"2026-12-28T11:00:00.000000Z\",\n      \"item\": {\n        \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n        \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n      },\n      \"price_usd\": \"50.0000\",\n      \"discount_usd\": \"0.0000\",\n      \"amount_usd\": \"50.0000\",\n      \"exchange_rate\": \"13000\",\n      \"amount_collected\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\"\n      },\n      \"method\": \"sham_cash\",\n      \"gateway_reference\": \"SC-8841203\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         },
@@ -14407,7 +15364,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"cancelled\",\n      \"description\": {\n        \"ar\": \"اشتراك في باقة المكتب الذهبي\",\n        \"en\": \"Package subscription: Gold Office\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": null,\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": \"cancelled_by_payer\",\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"payment\": {\n      \"id\": \"4c1e8a2b-6d3f-4e5a-9b7c-1d2e3f4a5b6c\",\n      \"reference\": \"PAY-261228-000001\",\n      \"purpose\": \"subscription_new\",\n      \"status\": \"cancelled\",\n      \"description\": {\n        \"ar\": \"اشتراك «المكتب الذهبي» شهري\",\n        \"en\": \"Monthly \\\"Gold Office\\\" subscription\"\n      },\n      \"subject\": {\n        \"package_version_id\": \"7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d\",\n        \"subscription_id\": null,\n        \"special_discount_id\": null\n      },\n      \"price\": {\n        \"price\": \"50.0000\",\n        \"discount\": \"0.0000\",\n        \"amount\": \"50.0000\",\n        \"currency\": \"USD\"\n      },\n      \"gateway_amount\": {\n        \"amount\": \"650000.00\",\n        \"currency\": \"SYP\",\n        \"rate\": \"13000\",\n        \"rate_effective_at\": \"2026-12-01T00:00:00.000000Z\"\n      },\n      \"method\": \"sham_cash\",\n      \"collection\": \"manual_transfer\",\n      \"checkout_url\": null,\n      \"transfer\": null,\n      \"proof\": null,\n      \"review\": null,\n      \"expires_at\": \"2026-12-29T10:00:00.000000Z\",\n      \"paid_at\": null,\n      \"failure_reason\": \"cancelled_by_payer\",\n      \"fulfilled\": false,\n      \"receipt\": null,\n      \"created_at\": \"2026-12-28T10:00:00.000000Z\"\n    }\n  },\n  \"meta\": {\n    \"request_id\": \"6a54a72e-845b-4e90-880a-d9bd4b275441\"\n  }\n}"
             }
           ]
         }
