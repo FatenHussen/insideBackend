@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Modules\AccessControl\Database\Seeders\AccessControlDatabaseSeeder;
 use Modules\Brokerage\Application\Services\InquiryFollowUp;
 use Modules\Brokerage\Application\Services\InquiryIntake;
 use Modules\Brokerage\Infrastructure\Persistence\Models\BrokerageInquiry;
@@ -23,6 +24,7 @@ use Modules\Investments\Application\Services\InvestmentDisclaimer;
 use Modules\Investments\Application\Services\OpportunityPublishing;
 use Modules\Investments\Application\Services\ProgressUpdates;
 use Modules\Investments\Application\Services\ProjectPublishing;
+use Modules\Investments\Database\Seeders\InvestmentDisclaimerSeeder;
 use Modules\Investments\Infrastructure\Persistence\Models\Opportunity;
 use Modules\Investments\Infrastructure\Persistence\Models\OpportunityFile;
 use Modules\Investments\Infrastructure\Persistence\Models\Project;
@@ -36,6 +38,7 @@ use Modules\Listings\Infrastructure\Persistence\Models\ListingAvailabilityCheck;
 use Modules\Listings\Infrastructure\Persistence\Models\ListingFavorite;
 use Modules\Moderation\Infrastructure\Persistence\Models\ReviewTask;
 use Modules\Notifications\Infrastructure\Persistence\Models\InboxNotification;
+use Modules\Organizations\Database\Seeders\CapabilityDocumentRequirementSeeder;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
 use Modules\Organizations\Infrastructure\Persistence\Models\OrganizationCapability;
 use Modules\Payments\Application\Services\PaymentCheckout;
@@ -49,6 +52,7 @@ use Modules\PropertyRequests\Application\Services\SeekerRequests;
 use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequest;
 use Modules\PropertyRequests\Infrastructure\Persistence\Models\PropertyRequestOffer;
 use Modules\Services\Application\Services\ServiceRequestWorkflow;
+use Modules\Services\Database\Seeders\ServicesDatabaseSeeder;
 use Modules\Services\Domain\ServiceRequestStatus;
 use Modules\Services\Infrastructure\Persistence\Models\ServiceType;
 use Modules\Subscriptions\Application\Services\SocialPublicationService;
@@ -117,6 +121,19 @@ class DemoAccountSeeder extends Seeder
         if (! PropertyType::query()->where('code', 'apartment')->exists() || ! Region::query()->where('code', 'damascus-mazzeh')->exists()) {
             throw new RuntimeException('The catalog reference data is missing. Run `php artisan db:seed` first.');
         }
+
+        /**
+         * Reference data the demo content builds on (permissions, the four
+         * services, capability documents, the investment disclaimer). Each of
+         * these seeders is idempotent and adds no business content, so a
+         * server that never ran `db:seed` still gets a complete demo.
+         */
+        $this->call([
+            AccessControlDatabaseSeeder::class,
+            ServicesDatabaseSeeder::class,
+            CapabilityDocumentRequirementSeeder::class,
+            InvestmentDisclaimerSeeder::class,
+        ]);
 
         $this->startedAt = CarbonImmutable::now();
         $this->workDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'inside-demo-seed-'.Str::lower(Str::random(8));
