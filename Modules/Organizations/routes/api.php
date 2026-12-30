@@ -40,6 +40,8 @@ Route::prefix('admin/organizations')->name('admin.organizations.')->middleware([
     Route::get('office-document-requirements', [StaffOfficeRequirementController::class, 'index'])->middleware('permission:organizations.review|organizations.manage,staff')->name('office-document-requirements.index');
     Route::post('office-document-requirements', [StaffOfficeRequirementController::class, 'store'])->middleware('permission:organizations.manage,staff')->name('office-document-requirements.store');
     Route::patch('office-document-requirements/{requirement}', [StaffOfficeRequirementController::class, 'update'])->whereUuid('requirement')->middleware('permission:organizations.manage,staff')->name('office-document-requirements.update');
+    /** Dashboard «إضافة مكتب عقاري»: registered for an existing customer and verified at once. */
+    Route::post('', [OrganizationController::class, 'staffStore'])->middleware('permission:organizations.create,staff')->name('store');
     Route::get('{organization}', [StaffOrganizationController::class, 'show'])->whereUuid('organization')->middleware('permission:organizations.view,staff')->name('show');
     /** Both the office page (organizations.view) and the review screen (organizations.review) show the images. */
     Route::get('{organization}/logo', [StaffOrganizationController::class, 'logo'])->whereUuid('organization')->middleware('permission:organizations.view|organizations.review,staff')->name('logo');

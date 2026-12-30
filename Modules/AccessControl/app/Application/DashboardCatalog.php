@@ -63,6 +63,7 @@ final class DashboardCatalog
                 'module' => 'Organizations',
                 'view' => ['organizations.view'],
                 'actions' => [
+                    'create' => ['organizations.create'],
                     'review' => ['organizations.review'],
                     'approve' => ['organizations.approve'],
                     'reject' => ['organizations.reject'],

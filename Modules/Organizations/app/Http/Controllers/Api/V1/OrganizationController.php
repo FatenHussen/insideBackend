@@ -22,6 +22,7 @@ use Modules\Identity\Infrastructure\Persistence\Models\User;
 use Modules\Organizations\Domain\Exceptions\OrganizationException;
 use Modules\Organizations\Http\Resources\OrganizationDocumentResource;
 use Modules\Organizations\Http\Resources\OrganizationResource;
+use Modules\Organizations\Http\Resources\StaffOrganizationResource;
 use Modules\Organizations\Http\Resources\VerificationRequestResource;
 use Modules\Organizations\Infrastructure\Persistence\Models\DocumentRequirement;
 use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
@@ -78,6 +79,64 @@ final class OrganizationController extends Controller
         $this->storeImages($request, $organization);
 
         return ApiResponse::success($request, ['organization' => (new OrganizationResource($organization->refresh()))->forOwner()->resolve($request)], 201);
+    }
+
+    /**
+     * Dashboard «إضافة مكتب عقاري»: the team registers a real estate office
+     * for an existing customer account and verifies it in the same step. The
+     * owner keeps the account they signed up with, so they accepted the
+     * privacy policy and terms themselves. The verification is recorded as an
+     * approved request decided by the staff member, with `note` (what the
+     * team checked) as its reason, so the office history reads like any
+     * other. A package is activated afterwards from the subscriptions screen.
+     */
+    public function staffStore(Request $request): JsonResponse
+    {
+        $staff = $request->user('staff');
+        abort_unless($staff instanceof StaffUser, 401);
+        $staffData = $request->validate([
+            'owner_user_id' => ['required', 'uuid', Rule::exists('identity_users', 'id')->where('status', 'active')],
+            'note' => ['required', 'string', 'min:3', 'max:2000'],
+        ]);
+        $data = $this->profileData($request, true, true);
+        unset($data['owner_user_id']);
+        $owner = User::query()->findOrFail($staffData['owner_user_id']);
+        $data['contact_numbers'] ??= [$owner->phone];
+        $this->assertRegistrationAvailable($data['commercial_registration_hash'] ?? null);
+        try {
+            [$organization, $verification] = DB::transaction(function () use ($staff, $owner, $data, $staffData): array {
+                if (Organization::where('owner_user_id', $owner->id)->exists()) {
+                    throw OrganizationException::alreadyRegistered();
+                }
+                unset($data['logo'], $data['cover']);
+                $organization = (new Organization)->forceFill($data + [
+                    'owner_user_id' => $owner->id, 'slug' => Str::slug($data['commercial_name']).'-'.Str::lower(Str::random(8)),
+                    'verification_status' => 'verified', 'verified_at' => now(), 'account_status' => 'active',
+                ]);
+                $organization->save();
+                $organization->refresh();
+                DB::table('organization_capabilities')->insert(['id' => (string) Str::uuid(), 'organization_id' => $organization->id, 'type' => OrganizationCapability::TYPE_OFFICE, 'status' => OrganizationCapability::STATUS_ACTIVE, 'created_at' => now(), 'updated_at' => now()]);
+                $this->recordAccountType($owner, OrganizationCapability::TYPE_OFFICE);
+                $verification = VerificationRequest::create([
+                    'organization_id' => $organization->id, 'submission_version' => 1, 'profile_version' => $organization->profile_version,
+                    'document_versions' => [], 'status' => 'approved', 'locked_by' => $staff->id, 'locked_at' => now(),
+                    'submitted_at' => now(), 'decided_at' => now(),
+                ]);
+                DB::table('organization_verification_decisions')->insert(['id' => (string) Str::uuid(), 'verification_request_id' => $verification->id, 'reviewer_id' => $staff->id, 'decision' => 'approved', 'reason' => $staffData['note'], 'submission_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+                $this->audit->record('organization.created_by_staff', $staff, 'organization', (string) $organization->id, [
+                    'owner_user_id' => $owner->id, 'type' => OrganizationCapability::TYPE_OFFICE, 'note' => $staffData['note'],
+                    'commercial_registration_recorded' => isset($data['commercial_registration_hash']),
+                ]);
+
+                return [$organization, $verification];
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['commercial_registration_number' => 'The organization or commercial registration is already in use.']);
+        }
+        $this->storeImages($request, $organization);
+        $this->notifyOwnerOfDecision($verification, 'approved', null);
+
+        return ApiResponse::success($request, ['organization' => (new StaffOrganizationResource($organization->refresh()))->resolve($request)], 201);
     }
 
     public function mine(Request $request): JsonResponse
@@ -476,7 +535,7 @@ final class OrganizationController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function profileData(Request $request, bool $creating): array
+    private function profileData(Request $request, bool $creating, bool $byStaff = false): array
     {
         $image = ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
         $data = $request->validate([
@@ -493,9 +552,11 @@ final class OrganizationController extends Controller
             'working_hours' => ['sometimes', 'nullable', 'string', 'max:120'],
             /** «6 منفّذ سابقاً» (Figma 1:17748): a developer's projects delivered before INSIDE. */
             'past_projects_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:999'],
-            'verification_status' => ['prohibited'], 'account_status' => ['prohibited'], 'owner_user_id' => ['prohibited'],
-            /** Chosen once, at registration (office, developer or investment company). */
-            'type' => $creating ? ['sometimes', 'string', Rule::in(OrganizationCapability::TYPES)] : ['prohibited'],
+            'verification_status' => ['prohibited'], 'account_status' => ['prohibited'],
+            /** The team names the owner account; a customer always registers their own. */
+            'owner_user_id' => $byStaff ? ['required'] : ['prohibited'],
+            /** Chosen once, at registration (office, developer or investment company). The team registers offices only. */
+            'type' => $creating && ! $byStaff ? ['sometimes', 'string', Rule::in(OrganizationCapability::TYPES)] : ['prohibited'],
         ]);
         if (isset($data['contact_numbers'])) {
             $data['contact_numbers'] = array_map($this->normalizeContactNumber(...), array_keys($data['contact_numbers']), $data['contact_numbers']);

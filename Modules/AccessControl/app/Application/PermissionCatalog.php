@@ -34,6 +34,7 @@ final class PermissionCatalog
             'catalog.manage' => 'Catalog',
             'organizations.view' => 'Organizations',
             'organizations.manage' => 'Organizations',
+            'organizations.create' => 'Organizations',
             'organizations.review' => 'Organizations',
             'organizations.approve' => 'Organizations',
             'organizations.reject' => 'Organizations',
