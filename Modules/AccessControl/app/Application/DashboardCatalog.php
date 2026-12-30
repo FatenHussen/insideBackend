@@ -127,6 +127,7 @@ final class DashboardCatalog
                 'module' => 'Listings',
                 'view' => ['listings.view'],
                 'actions' => [
+                    'create' => ['listings.create'],
                     'hide' => ['listings.manage'],
                     'transfer' => ['listings.manage'],
                     'view_originals' => ['listings.originals.view'],

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Listings\Http\Controllers\Api\V1\PublisherListingController;
 use Modules\Listings\Http\Controllers\Api\V1\StaffListingController;
+use Modules\Listings\Http\Controllers\Api\V1\StaffListingEntryController;
 
 /**
  * M05 Listings, D1 (FR-LST-01–10). Public reads live in M06 Search; review
@@ -44,4 +45,15 @@ Route::prefix('admin/listings')->name('admin.listings.')->middleware(['staff.aut
         Route::get('{listing}/images/{image}/original', 'originalImage')->whereUuid('listing')->whereUuid('image')->middleware('permission:listings.originals.view,staff')->name('images.original');
         Route::post('{listing}/hide', 'hide')->whereUuid('listing')->middleware('permission:listings.manage,staff')->name('hide');
         Route::post('{listing}/unhide', 'unhide')->whereUuid('listing')->middleware('permission:listings.manage,staff')->name('unhide');
+    });
+
+/** Dashboard «إضافة عقار»: the team enters a listing for an owner or office and publishes it directly. */
+Route::prefix('admin/listings')->name('admin.listings.')->middleware(['staff.auth', 'permission:listings.create,staff'])
+    ->controller(StaffListingEntryController::class)->group(function (): void {
+        Route::post('', 'store')->name('store');
+        Route::patch('{listing}/draft', 'updateDraft')->whereUuid('listing')->name('draft.update');
+        Route::post('{listing}/images', 'addImage')->whereUuid('listing')->name('images.store');
+        Route::put('{listing}/images/order', 'reorderImages')->whereUuid('listing')->name('images.order');
+        Route::delete('{listing}/images/{image}', 'removeImage')->whereUuid('listing')->whereUuid('image')->name('images.destroy');
+        Route::post('{listing}/publish', 'publish')->whereUuid('listing')->name('publish');
     });

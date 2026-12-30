@@ -1,10 +1,11 @@
 # INSIDE — مرجع واجهات لوحة تحكم الموظفين (Dashboard API)
 
-> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-29 · **عدد المسارات:** 245
+> **الإصدار:** `v1` · **البادئة:** `/api/v1/admin` · **آخر تحديث:** 2026-12-30 · **عدد المسارات:** 251
 > **الجمهور:** مطوّرو واجهة لوحة التحكم (React) ومن يختبر الـ API يدوياً.
 > هذا المرجع مكتوب من الكود الفعلي (routes, controllers, form requests, resources, policies) في الفرع الحالي، وليس من خطة أو تصوّر.
 > **المسارات السبعة عشر المضافة في هذا التحديث:** متطلبات مستندات المكتب (§11.9)، مراجعة تعديل اسم المكتب أو رقم سجله (§11.10)، قنوات الدعم (§18.5)، الأسئلة الشائعة (§25.9)، والشروط والخصوصية (§25.10).
 > **ثم مساران آخران:** قراءة ربط الخصائص بنوع العقار للموظفين (§12.4)، وحذف مسودة حملة (§26.7.1). ومعهما تصحيحات سلوك ظهرت أثناء بناء الشاشات: `display_order` مع الخاصية يُرفض بـ 422 (§12.2)، فحص حلقات المناطق (§12.2)، اسم المكتب في قوائم الاشتراكات والخصومات والترويج (§14.1، §15.1، §16.1)، الخصم على نسخة منشورة فقط (§15.2)، سعر الصرف برقم صحيح (§18.4)، وجمهور الحملة من القيم النشطة فقط (§26.3).
+> **ثم ستة مسارات «إضافة عقار من الإدارة»** (§21.10): الموظف يُدخل إعلاناً باسم مالك أو مكتب موجود، يرفع صوره، ثم ينشره فوراً بلا طابور مراجعة. صلاحية جديدة `listings.create` (للمدير فقط افتراضياً)، وحقل جديد `created_by_staff_id` في StaffListing، وفلتر `created_by_staff` في §21.1.
 
 ---
 
@@ -190,7 +191,10 @@ api.interceptors.response.use(
 | `REPORT_ALREADY_RESOLVED` | 409 | معالجة بلاغ معالَج مسبقاً (§20) |
 | `DUPLICATE_ALREADY_DECIDED` | 409 | قرار على مرشح تكرار محسوم (§20) |
 | `INVALID_LISTING_TRANSITION` | 409 | إجراء غير مسموح في حالة الإعلان الحالية (§20، §21) |
-| `OFFICE_NOT_ENTITLED` | 409 | نقل إعلان لمكتب غير موثّق أو غير نشط؛ `details: {"upgrade":"package"}` (§21) |
+| `OFFICE_NOT_ENTITLED` | 409 | نقل إعلان لمكتب غير موثّق أو غير نشط، أو إضافة إعلان لمكتب بلا باقة فعّالة؛ `details: {"upgrade":"package","reason":…}` (§21) |
+| `LISTING_LIMIT_REACHED` | 409 | إضافة إعلان من الإدارة لمالك عنده 3 إعلانات فعّالة أو لمكتب بلغ حد باقته؛ `details.limit` (§21.10) |
+| `LISTING_INCOMPLETE` | 422 | نشر إعلان من الإدارة ينقصه حقل أو صور (3–20)؛ `details.errors` بأسماء الحقول (§21.10) |
+| `TERMS_VERSION_NOT_PUBLISHED` | 409 | نشر إعلان مالك ولا توجد نسخة منشورة من شروط الوساطة (§17، §21.10) |
 | `INVALID_REQUEST_TRANSITION` | 409 | إجراء غير مسموح في حالة طلب العقار (§22) |
 | `MERGE_SAME_REQUEST` / `MERGE_DIFFERENT_SEEKER` | 422 | دمج طلب بنفسه أو بطلب باحث آخر (§22) |
 | `MERGE_SOURCE_NOT_PENDING` / `MERGE_TARGET_NOT_OPEN` | 409 | المصدر ليس قيد المراجعة / الهدف مغلق أو مرفوض (§22) |
@@ -348,6 +352,7 @@ api.interceptors.response.use(
 | | `audit.export` | تصدير CSV (مع `audit.view`) |
 | Listings | `listings.view` | قائمة العقارات وعرض عقار وإعداداتها (§21) |
 | | `listings.manage` | إخفاء/إظهار عقار ونقله لمكتب |
+| | `listings.create` | إضافة عقار باسم مالك أو مكتب ونشره فوراً (§21.10) — للمدير فقط افتراضياً |
 | | `listings.originals.view` | تنزيل الصورة الأصلية بلا علامة مائية (مسجَّل) |
 | | `listings.follow_up` | مهام التواصل بشأن إتاحة العقار |
 | | `listings.settings.manage` | تعديل إعدادات العقارات |
@@ -608,7 +613,7 @@ GET  /admin/dashboard/capabilities                              Authorization: B
 | `brokerage_terms` | `brokerage_terms.view` | `manage` · `publish` |
 | `exchange_rates` | `exchange_rates.view` | `manage` |
 | `settings` | `settings.view` | `manage` |
-| `listings` | `listings.view` | `hide`/`transfer`←listings.manage · `view_originals`←listings.originals.view · `contact_tasks`←listings.follow_up · `settings`←listings.settings.manage |
+| `listings` | `listings.view` | `create`←listings.create · `hide`/`transfer`←listings.manage · `view_originals`←listings.originals.view · `contact_tasks`←listings.follow_up · `settings`←listings.settings.manage |
 | `reviews` | `listings.review` | `approve`←listings.approve · `reject`←listings.reject · `reports`←listing_reports.manage · `rejection_reasons`←rejection_reasons.manage |
 | `requests` | `requests.view` أو `requests.view_all` | `accept` · `reject` · `merge` · `assign` · `send_offers`←offers.send |
 | `inquiries` | `inquiries.view` أو `inquiries.view_all` أو `inquiries.assign` | `update`←inquiries.update · `assign` · `record_deal`←deals.create · `record_commission`←commissions.record · `collect_commission`←commissions.collect · `adjust_commission`←commissions.adjust · `reports`←brokerage_reports.view · `export_reports`←brokerage_reports.view + brokerage_reports.export |
@@ -2340,6 +2345,7 @@ FR-ADM-01 م.ق-4: المعالجة تُغلق كل بلاغات الإعلان 
   "publisher_type": "owner",
   "owner_user_id": "uuid",
   "organization_id": null,
+  "created_by_staff_id": null,
   "status": "published",
   "is_public": true,
   "hidden_reasons": [],
@@ -2363,6 +2369,7 @@ FR-ADM-01 م.ق-4: المعالجة تُغلق كل بلاغات الإعلان 
 - `is_public` = منشور + غير مخفي + غير مؤرشف + غير منتهٍ.
 - `pending_revision_id` ≠ `null` يعني وجود تعديل ينتظر المراجعة (§20).
 - `archive_reason`: `sold` \| `rented` \| `account_deleted`.
+- `created_by_staff_id` ≠ `null` يعني أن الفريق أدخل الإعلان من اللوحة (§21.10). هذه الإعلانات فقط تقبل خطوات §21.10.
 
 ### 21.1 قائمة الإعلانات
 
@@ -2377,6 +2384,7 @@ FR-ADM-01 م.ق-4: المعالجة تُغلق كل بلاغات الإعلان 
 | `visibility` | `public` (ظاهر للعامة الآن) \| `hidden` (مخفي وغير مؤرشف) \| `archived` |
 | `reference` | ≤32، تطابق **تام** (مثل `LST-00412345`) |
 | `search` | 2–100، بحث **جزئي** في الرقم المرجعي والعنوانين العربي والإنجليزي (لا يشمل الوصف) |
+| `created_by_staff` | `1` = ما أدخله الفريق فقط · `0` = ما نشره العملاء من التطبيق فقط |
 | `page`, `per_page` | ≤100 (افتراضي 25) |
 
 ### 21.2 تفاصيل إعلان
@@ -2531,6 +2539,100 @@ FR-ADM-01 م.ق-4: المعالجة تُغلق كل بلاغات الإعلان 
 | `featured_duration_days` | 1–90 | 7 | مدة التمييز من رصيد باقة المكتب |
 
 **200** ← `{ "settings": { … } }`. أي مفتاح آخر يُتجاهل.
+
+### 21.10 إضافة عقار من الإدارة
+
+الموظف يُدخل إعلاناً **باسم مالك أو مكتب موجود** ويُنشر **فوراً** بلا طابور مراجعة. الإعلان يصير ملك المالك أو المكتب تماماً كأنه نُشر من التطبيق: يظهر في «إعلاناتي» عندهم، ويُحسب من حدّهم، ويصلهم إشعار النشر. **الصلاحية لكل الخطوات:** `listings.create` (المدير فقط افتراضياً). كل خطوة تُسجَّل في سجل الإجراءات باسم الموظف.
+
+**نفس قواعد التطبيق تماماً:** المالك الفرد حدّه 3 إعلانات فعّالة، والمكتب يجب أن يكون موثّقاً ونشطاً وعنده باقة فعّالة لم يبلغ حدّها، والإعلان يحتاج كل الحقول الإلزامية و3–20 صورة وخصائص نوع العقار الإلزامية.
+
+**الخطوات:**
+
+| # | الطلب | ماذا يفعل |
+| --- | --- | --- |
+| 1 | `POST /admin/listings` | ينشئ المسودة ويحدد الناشر والنوع والغرض |
+| 2 | `PATCH /admin/listings/{listing}/draft` | يحفظ التفاصيل (يمكن تكراره) |
+| 3 | `POST /admin/listings/{listing}/images` | يرفع صورة واحدة في كل طلب (كرّر 3–20 مرة) |
+| 3ب | `PUT /admin/listings/{listing}/images/order` · `DELETE /admin/listings/{listing}/images/{image}` | ترتيب الصور (الأولى غلاف) / حذف صورة |
+| 4 | `POST /admin/listings/{listing}/publish` | ينشر فوراً |
+
+كل الخطوات تُرجع `{ "listing": StaffListing + revisions }` (شكل §21.2) ما عدا رفع الصورة وحذفها. على إعلان نشره عميل من التطبيق (`created_by_staff_id = null`) الخطوات 2–4 تعيد **404**: الفريق لا يعدّل محتوى العملاء.
+
+#### 21.10.1 إنشاء المسودة
+
+`POST /admin/listings` · **201**
+
+| الحقل | القواعد |
+| --- | --- |
+| `publisher_type` | مطلوب: `owner` (مالك فرد) \| `office` (مكتب) |
+| `owner_user_id` | مطلوب مع `owner` وممنوع مع `office`: UUID حساب عميل **نشط** (ابحث عنه في §10.1 بالاسم أو برقم الهاتف كاملاً) |
+| `organization_id` | مطلوب مع `office` وممنوع مع `owner`: UUID مكتب (§11.1) |
+| `property_type_id` | مطلوب: نوع عقار نشط (§12) |
+| `purpose_id` | مطلوب: غرض نشط (بيع/إيجار…) |
+
+```json
+{ "publisher_type": "owner", "owner_user_id": "uuid", "property_type_id": "uuid", "purpose_id": "uuid" }
+```
+
+| الخطأ | السبب |
+| --- | --- |
+| 422 | حقل ناقص، أو حساب غير نشط، أو `owner_user_id` مع `office` |
+| 409 `LISTING_LIMIT_REACHED` | المالك عنده 3 إعلانات فعّالة، أو المكتب بلغ حد باقته (`details.limit`) |
+| 409 `OFFICE_NOT_ENTITLED` | المكتب غير موثّق أو بلا باقة (`details.reason`: `office_not_verified` \| `no_package`) |
+| 403 `ORGANIZATION_SUSPENDED` | المكتب موقوف |
+
+#### 21.10.2 حفظ التفاصيل
+
+`PATCH /admin/listings/{listing}/draft` · **200** · كل الحقول اختيارية هنا (الإلزام عند النشر):
+
+| الحقل | القواعد |
+| --- | --- |
+| `property_type_id` · `purpose_id` | تغيير النوع يمسح خصائص النوع القديم |
+| `region_id` | **إلزامي للنشر** · منطقة نشطة |
+| `neighborhood_id` | اختياري · يجب أن يتبع المنطقة |
+| `title_ar` | 3–200 · إن تُرك فارغاً يُولَّد تلقائياً من النوع والغرض والمنطقة |
+| `title_en` | 3–200 أو null |
+| `description` | ≤5000 |
+| `address_line` | ≤500 |
+| `price_amount` | **إلزامي للنشر** · رقم > 0 (حتى 4 منازل عشرية) |
+| `price_currency` | **إلزامي للنشر** · `SYP` \| `USD` |
+| `rooms` 0–99 · `floor` −5–200 · `bathrooms` 0–50 · `area_sqm` 1–1000000 · `furnishing` | اختيارية |
+| `attributes` | كائن: مفتاحه UUID الخاصية (من §12.4) وقيمته حسب نوعها؛ `null` يحذف القيمة. الخصائص الإلزامية للنوع مطلوبة عند النشر |
+
+ممنوع إرسال: `status`, `owner_user_id`, `organization_id`, `publisher_type`, `featured_until`, `hidden_at`.
+
+#### 21.10.3 الصور
+
+- `POST /admin/listings/{listing}/images` · `multipart/form-data` · الحقل `image`: jpg/jpeg/png/webp، ≤ 8 MB، أبعاد ≥ 320×240. **201** ← `{ "image": { "id", "display_order", "original_url" } }`. الحد 20 صورة (`IMAGE_LIMIT_REACHED`).
+- `PUT /admin/listings/{listing}/images/order` · `{ "image_ids": ["uuid", …] }` — **كل** صور المسودة مرة واحدة، الأولى غلاف.
+- `DELETE /admin/listings/{listing}/images/{image}` · **200** ← `{ "removed": true }`.
+- لعرض الصورة استخدم `original_url` (يحتاج `listings.originals.view`، §21.4).
+
+#### 21.10.4 النشر الفوري
+
+`POST /admin/listings/{listing}/publish` · **200**
+
+| الحقل | القواعد |
+| --- | --- |
+| `terms_confirmed` | **مطلوب لإعلان مالك** وقيمته `true`: الموظف قرأ للمالك شروط الوساطة النافذة هاتفياً ووافق عليها. **ممنوع لإعلان مكتب** |
+| `note` | مطلوب 3–1000: ماذا أكّد الموظف مع الناشر (مثال: «اتصلت بالمالك 0944… وقرأت الشروط ووافق») — يُحفظ في سجل الإجراءات |
+
+```json
+{ "terms_confirmed": true, "note": "اتصلت بالمالك وقرأت له شروط الوساطة ووافق" }
+```
+
+ماذا يحدث: تُفحص الحقول والصور والخصائص والحد، ثم يُعتمد الإعلان مباشرة (`status = published`) **بلا مهمة في طابور المراجعة**. لإعلان المالك تُسجَّل موافقته على نسخة الشروط النافذة ومصدرها «تأكيد هاتفي من الموظف». إن فشل أي فحص يبقى الإعلان مسودة كما هو.
+
+| الخطأ | السبب |
+| --- | --- |
+| 422 | `terms_confirmed` ناقص لإعلان مالك، أو مُرسَل لإعلان مكتب، أو `note` ناقص |
+| 422 `LISTING_INCOMPLETE` | ينقصه حقل أو صور أو خاصية إلزامية؛ `details.errors` يسمّي الحقول |
+| 409 `LISTING_LIMIT_REACHED` / `OFFICE_NOT_ENTITLED` | تغيّر الحد أو الباقة منذ إنشاء المسودة |
+| 409 `TERMS_VERSION_NOT_PUBLISHED` | لا توجد نسخة منشورة من شروط الوساطة (§17) |
+| 409 `REVISION_ALREADY_PENDING` | المالك أرسل تعديلاً من التطبيق ينتظر المراجعة |
+| 404 | الإعلان نشره عميل من التطبيق، لا الفريق |
+
+**تعديل إعلان أدخله الفريق بعد نشره:** نفس الخطوات 2–4 على الإعلان نفسه. الخطوة 2 تفتح نسخة جديدة من المحتوى المعتمد، والخطوة 4 تعتمدها فوراً. الإعلان المنشور يبقى ظاهراً بمحتواه القديم حتى النشر.
 
 ---
 
@@ -5581,8 +5683,14 @@ idempotent (لا يغيّر `read_at` إن كان مقروءاً). إشعار م
 | 243 | DELETE | `/legal-pages/{id}` | `content.manage` |
 | 244 | GET | `/catalog/property-types/{id}/attributes` | `catalog.view` |
 | 245 | DELETE | `/campaigns/{id}` | `campaigns.manage` |
+| 246 | POST | `/listings` | `listings.create` |
+| 247 | PATCH | `/listings/{id}/draft` | `listings.create` |
+| 248 | POST | `/listings/{id}/images` | `listings.create` |
+| 249 | PUT | `/listings/{id}/images/order` | `listings.create` |
+| 250 | DELETE | `/listings/{id}/images/{image}` | `listings.create` |
+| 251 | POST | `/listings/{id}/publish` | `listings.create` |
 
-> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة. المسارات 227–245 تعمل مع أقسام D1 ولا تحتاج بوابة مرحلة.
+> **D2 / D3** = خلف بوابة مرحلة مغلقة افتراضياً (`INSIDE_FEATURE_SOCIAL_PUBLICATION` و `INSIDE_FEATURE_PAYMENTS` و `INSIDE_FEATURE_SUBSCRIPTION_CHANGES` / `INSIDE_FEATURE_INVESTMENTS`): المسار يعيد 404 حتى تُفتح البوابة. المسارات 227–251 تعمل مع أقسام D1 ولا تحتاج بوابة مرحلة.
 
 ---
 

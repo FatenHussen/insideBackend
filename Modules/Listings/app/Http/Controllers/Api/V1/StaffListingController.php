@@ -50,6 +50,7 @@ final class StaffListingController extends Controller
             'visibility' => ['sometimes', Rule::in(['public', 'hidden', 'archived'])],
             'reference' => ['sometimes', 'string', 'max:32'],
             'search' => ['sometimes', 'string', 'min:2', 'max:100'],
+            'created_by_staff' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ]);
 
@@ -58,6 +59,9 @@ final class StaffListingController extends Controller
             if (isset($filters[$column])) {
                 $query->where($column, $filters[$column]);
             }
+        }
+        if (isset($filters['created_by_staff'])) {
+            $filters['created_by_staff'] ? $query->whereNotNull('created_by_staff_id') : $query->whereNull('created_by_staff_id');
         }
         if (isset($filters['reference'])) {
             $query->withReference($filters['reference']);

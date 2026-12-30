@@ -786,6 +786,15 @@ paths:
       x-delivery-phase: D1
       x-required-permissions: [listings.view]
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+    post:
+      operationId: api.v1.admin.listings.store
+      summary: Admin listings store (staff entry for an owner or office)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/listings/contact-tasks:
     get:
       operationId: api.v1.admin.listings.contact-tasks.index
@@ -849,6 +858,18 @@ paths:
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/draft:
+    patch:
+      operationId: api.v1.admin.listings.draft.update
+      summary: Admin listings draft update (staff-entered listings only)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/listings/{listing}/hide:
     post:
       operationId: api.v1.admin.listings.hide
@@ -860,6 +881,43 @@ paths:
       x-required-permissions: [listings.manage]
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/images:
+    post:
+      operationId: api.v1.admin.listings.images.store
+      summary: Admin listings images store (staff-entered listings only)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'201': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/images/order:
+    put:
+      operationId: api.v1.admin.listings.images.order
+      summary: Admin listings images order (staff-entered listings only)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/images/{image}:
+    delete:
+      operationId: api.v1.admin.listings.images.destroy
+      summary: Admin listings images destroy (staff-entered listings only)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/listings/{listing}/images/{image}/original:
     get:
@@ -873,6 +931,18 @@ paths:
       parameters:
         - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
         - {name: image, in: path, required: true, schema: {type: string, format: uuid}}
+      responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
+  /api/v1/admin/listings/{listing}/publish:
+    post:
+      operationId: api.v1.admin.listings.publish
+      summary: Admin listings publish (direct publication, no review queue)
+      tags: [Listings]
+      security: [{StaffBearer: []}]
+      x-requirements: [FR-LST-01..10]
+      x-delivery-phase: D1
+      x-required-permissions: [listings.create]
+      parameters:
+        - {name: listing, in: path, required: true, schema: {type: string, format: uuid}}
       responses: {'200': {description: Success envelope}, default: {$ref: '#/components/responses/ApiError'}}
   /api/v1/admin/listings/{listing}/unhide:
     post:

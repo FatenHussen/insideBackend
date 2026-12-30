@@ -32,6 +32,7 @@ use Modules\Organizations\Infrastructure\Persistence\Models\Organization;
  * @property string $owner_user_id
  * @property string|null $organization_id
  * @property string $publisher_type
+ * @property string|null $created_by_staff_id
  * @property string|null $property_type_id
  * @property string|null $purpose_id
  * @property string|null $region_id

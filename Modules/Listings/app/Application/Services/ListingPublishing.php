@@ -306,80 +306,106 @@ final class ListingPublishing
     {
         $now = CarbonImmutable::now();
 
-        $revision = DB::transaction(function () use ($listing, $user, $acceptedTermsVersionId, $ip, $userAgent, $featureOnApproval, $now): ListingRevision {
-            if ($listing->publisher_type === Listing::PUBLISHER_OFFICE) {
-                $organization = $this->lockOffice($user);
-                if ($organization->id !== $listing->organization_id) {
-                    throw ListingException::notEditable();
-                }
-            } else {
-                User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-            }
-
-            $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
-            if ($locked->archived_at !== null) {
-                throw ListingException::notEditable();
-            }
-            if ($locked->pending_revision_id !== null) {
-                throw ListingException::revisionAlreadyPending();
-            }
-            $draft = ListingRevision::query()->where('listing_id', $locked->id)->where('status', ListingRevision::STATUS_DRAFT)->lockForUpdate()->first();
-            if (! $draft instanceof ListingRevision) {
-                throw ListingException::invalidTransition();
-            }
-
-            $this->fillMissingTitle($draft);
-            $this->assertComplete($draft);
-
-            // A listing already counted as active is not counted twice.
-            $alreadyActive = in_array($locked->status, [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED], true);
-            if (! $alreadyActive) {
-                if ($locked->publisher_type === Listing::PUBLISHER_OFFICE) {
-                    $this->assertOfficeQuota(Organization::query()->findOrFail($locked->organization_id), $locked->id);
-                } else {
-                    $this->assertOwnerQuota($user->id, $locked->id);
-                }
-            }
-
-            if ($featureOnApproval) {
-                $this->assertFeaturingCredit($locked, $now);
-            }
-
-            $consentId = null;
-            if ($locked->publisher_type === Listing::PUBLISHER_OWNER) {
-                $current = $this->terms->currentPublished();
-                if (! $current instanceof BrokerageTermsVersion) {
-                    throw ListingException::termsNotPublished();
-                }
-                if ($acceptedTermsVersionId !== $current->id) {
-                    throw ListingException::termsVersionMismatch();
-                }
-                $consentId = $this->terms->recordConsent($current, $user->id, $ip, $userAgent, $now)->id;
-            }
-
-            $draft->forceFill([
-                'status' => ListingRevision::STATUS_SUBMITTED, 'submitted_at' => $now, 'brokerage_consent_id' => $consentId,
-                'feature_on_approval' => $featureOnApproval,
-            ])->save();
-
-            $updates = ['pending_revision_id' => $draft->id];
-            if ($locked->status !== Listing::STATUS_PUBLISHED) {
-                $updates['status'] = Listing::STATUS_PENDING_REVIEW;
-                $updates['first_submitted_at'] = $locked->first_submitted_at ?? $now;
-            }
-            $locked->forceFill($updates)->save();
-
-            $isEdit = $locked->approved_revision_id !== null;
-            $listingId = $locked->id;
-            $revisionId = $draft->id;
-            DB::afterCommit(fn () => event(new ListingRevisionSubmitted($listingId, $revisionId, $isEdit)));
-
-            return $draft;
-        });
+        $revision = DB::transaction(fn (): ListingRevision => $this->freezeDraft($listing, $user, $acceptedTermsVersionId, $ip, $userAgent, $featureOnApproval, $now, true));
 
         $this->audit->record('listing.submitted', $user, 'listing', $listing->id, ['revision_id' => $revision->id, 'revision_number' => $revision->revision_number]);
 
         return $revision;
+    }
+
+    /**
+     * Dashboard «إضافة عقار»: freezes the draft of a listing the team entered
+     * for its owner or office, under the same completeness, quota and office
+     * rules as the app, without opening a review task: the caller approves it
+     * in the same transaction. For an owner listing the team confirmed the
+     * brokerage terms in force with the owner by phone, so the consent is
+     * recorded for the owner with the staff member as its source.
+     */
+    public function submitForStaff(Listing $listing, StaffUser $staff, CarbonImmutable $now): ListingRevision
+    {
+        $publisher = User::query()->findOrFail($listing->owner_user_id);
+        $termsVersionId = $listing->publisher_type === Listing::PUBLISHER_OWNER ? $this->terms->currentPublished()?->id : null;
+
+        return DB::transaction(fn (): ListingRevision => $this->freezeDraft($listing, $publisher, $termsVersionId, null, 'staff-phone-confirmation:'.$staff->id, false, $now, false));
+    }
+
+    /**
+     * Freezes the draft for a decision. Runs inside the caller's transaction.
+     * A revision the publisher submits enters the review queue; one the team
+     * publishes directly does not.
+     */
+    private function freezeDraft(Listing $listing, User $user, ?string $acceptedTermsVersionId, ?string $ip, ?string $userAgent, bool $featureOnApproval, CarbonImmutable $now, bool $queueForReview): ListingRevision
+    {
+        if ($listing->publisher_type === Listing::PUBLISHER_OFFICE) {
+            $organization = $this->lockOffice($user);
+            if ($organization->id !== $listing->organization_id) {
+                throw ListingException::notEditable();
+            }
+        } else {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+        }
+
+        $locked = Listing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+        if ($locked->archived_at !== null) {
+            throw ListingException::notEditable();
+        }
+        if ($locked->pending_revision_id !== null) {
+            throw ListingException::revisionAlreadyPending();
+        }
+        $draft = ListingRevision::query()->where('listing_id', $locked->id)->where('status', ListingRevision::STATUS_DRAFT)->lockForUpdate()->first();
+        if (! $draft instanceof ListingRevision) {
+            throw ListingException::invalidTransition();
+        }
+
+        $this->fillMissingTitle($draft);
+        $this->assertComplete($draft);
+
+        // A listing already counted as active is not counted twice.
+        $alreadyActive = in_array($locked->status, [Listing::STATUS_PENDING_REVIEW, Listing::STATUS_PUBLISHED], true);
+        if (! $alreadyActive) {
+            if ($locked->publisher_type === Listing::PUBLISHER_OFFICE) {
+                $this->assertOfficeQuota(Organization::query()->findOrFail($locked->organization_id), $locked->id);
+            } else {
+                $this->assertOwnerQuota($user->id, $locked->id);
+            }
+        }
+
+        if ($featureOnApproval) {
+            $this->assertFeaturingCredit($locked, $now);
+        }
+
+        $consentId = null;
+        if ($locked->publisher_type === Listing::PUBLISHER_OWNER) {
+            $current = $this->terms->currentPublished();
+            if (! $current instanceof BrokerageTermsVersion) {
+                throw ListingException::termsNotPublished();
+            }
+            if ($acceptedTermsVersionId !== $current->id) {
+                throw ListingException::termsVersionMismatch();
+            }
+            $consentId = $this->terms->recordConsent($current, $user->id, $ip, $userAgent, $now)->id;
+        }
+
+        $draft->forceFill([
+            'status' => ListingRevision::STATUS_SUBMITTED, 'submitted_at' => $now, 'brokerage_consent_id' => $consentId,
+            'feature_on_approval' => $featureOnApproval,
+        ])->save();
+
+        $updates = ['pending_revision_id' => $draft->id];
+        if ($locked->status !== Listing::STATUS_PUBLISHED) {
+            $updates['status'] = Listing::STATUS_PENDING_REVIEW;
+            $updates['first_submitted_at'] = $locked->first_submitted_at ?? $now;
+        }
+        $locked->forceFill($updates)->save();
+
+        if ($queueForReview) {
+            $isEdit = $locked->approved_revision_id !== null;
+            $listingId = $locked->id;
+            $revisionId = $draft->id;
+            DB::afterCommit(fn () => event(new ListingRevisionSubmitted($listingId, $revisionId, $isEdit)));
+        }
+
+        return $draft;
     }
 
     /**

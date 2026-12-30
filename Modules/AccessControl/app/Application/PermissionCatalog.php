@@ -51,6 +51,7 @@ final class PermissionCatalog
             'discounts.create' => 'Subscriptions',
             'listings.view' => 'Listings',
             'listings.manage' => 'Listings',
+            'listings.create' => 'Listings',
             'listings.originals.view' => 'Listings',
             'listings.follow_up' => 'Listings',
             'listings.settings.manage' => 'Listings',

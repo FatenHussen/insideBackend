@@ -38,6 +38,7 @@ final class StaffListingResource extends JsonResource
             'publisher_type' => $listing->publisher_type,
             'owner_user_id' => $listing->owner_user_id,
             'organization_id' => $listing->organization_id,
+            'created_by_staff_id' => $listing->created_by_staff_id,
             'status' => $listing->status,
             'is_public' => $listing->isPubliclyVisible(),
             'hidden_reasons' => $listing->hidden_reason === null ? [] : explode(',', $listing->hidden_reason),

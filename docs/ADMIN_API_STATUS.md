@@ -6,9 +6,9 @@
 
 ## الجواب المختصر
 
-**نعم، واجهات لوحة التحكم مكتملة في الخادم: 245 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
+**نعم، واجهات لوحة التحكم مكتملة في الخادم: 251 مساراً تحت `/api/v1/admin`، ومغطّاة باختبارات آلية.**
 
-- **192 مساراً** تعمل الآن لكل أقسام D1.
+- **198 مساراً** تعمل الآن لكل أقسام D1.
 - **53 مساراً** مبنية ومختبرة لكنها **مغلقة افتراضياً** خلف بوابات المراحل اللاحقة، وتُرجع 404 حتى تُفتح البوابة في `.env`:
   - الاستثمار (D3): 28 مساراً.
   - توثيق قدرات المطوّر وشركة الاستثمار (D3): 7 مسارات.
@@ -17,7 +17,7 @@
   - إلغاء تخفيض الباقة المجدول (D2): مسار واحد.
 - **لم يبقَ في الخادم شيء غير مبني.** الظهور المروّج المدفوع (D3) مبني أيضاً، ومساراته في التطبيق لا في اللوحة. ما ينقص بيانات من جهات خارجية فقط: وثيقة بوابة الدفع، ووثيقة بوابة الرسائل النصية، وملف اعتماد Firebase (التفاصيل أدناه).
 
-**واجهة اللوحة (React) تغطي المسارات الـ 243 التي سبقت آخر إصلاحات.** فحص آلي في 2026-12-29 وجد لكل منها استدعاءً في `inside-dashboard/src`، وشاشة أو زراً يستخدمه. نجح تدقيق الأنواع، و550 اختباراً، والبناء الكامل. لم تُجرَّب الشاشات الجديدة بعد مع الخادم الحقيقي في المتصفح. المساران الجديدان (قراءة ربط الخصائص، وحذف مسودة حملة) لم تستخدمهما اللوحة بعد. ما تبقّى كله، مع خطوات التحقق، في `docs/ADMIN_REMAINING.md`.
+**واجهة اللوحة (React) تغطي المسارات الـ 243 التي سبقت آخر إصلاحات.** فحص آلي في 2026-12-29 وجد لكل منها استدعاءً في `inside-dashboard/src`، وشاشة أو زراً يستخدمه. نجح تدقيق الأنواع، و550 اختباراً، والبناء الكامل. لم تُجرَّب الشاشات الجديدة بعد مع الخادم الحقيقي في المتصفح. المساران (قراءة ربط الخصائص، وحذف مسودة حملة) ومسارات «إضافة عقار من الإدارة» الستة (2026-12-30، §21.10) لم تستخدمها اللوحة بعد. ما تبقّى كله، مع خطوات التحقق، في `docs/ADMIN_REMAINING.md`.
 
 ## الحالة حسب أقسام القائمة الجانبية
 
@@ -25,7 +25,7 @@
 | --- | --- | --- | --- | --- |
 | المصادقة والجلسة | 8 | ✅ جاهز (منها قبول دعوة الموظف) | FR-ADM-12، UC-48 | §6 |
 | المؤشرات والرئيسية | 4 | ✅ جاهز | FR-ADM-10 | §7، §27 |
-| المراجعة والعقارات | 27 | ✅ جاهز (منها حجز البلاغات ومرشّحي التكرار وتحريرها) | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
+| المراجعة والعقارات | 33 | ✅ جاهز (منها حجز البلاغات ومرشّحي التكرار وتحريرها، وإضافة عقار باسم مالك أو مكتب ونشره فوراً) | FR-ADM-01، FR-LST-04/06/10، FR-SRCH-09 | §20، §21 |
 | صندوق الطلبات | 13 | ✅ جاهز | FR-ADM-02، FR-REQ-01..06 | §22 |
 | الاستفسارات والصفقات | 22 | ✅ جاهز (منها تصحيح العمولة وعكس التحصيل) | FR-ADM-03، FR-ADM-11، FR-SRCH-06 | §17، §23 |
 | الخدمات المضافة | 12 | ✅ جاهز | FR-ADM-08، FR-SRV-01/02 | §24 |
@@ -36,7 +36,7 @@
 | الإعدادات والكتالوج | 11 | ✅ جاهز (منها قنوات المساعدة والدعم) | FR-ADM-04 | §12، §18 |
 | الفريق والعملاء | 22 | ✅ جاهز (منها إعادة إرسال دعوة الموظف) | FR-ADM-12، FR-ADM-15، UC-48 | §8–§10 |
 | سجل التدقيق | 4 | ✅ جاهز | FR-ADM-12 | §19 |
-| **المجموع** | **245** | | | |
+| **المجموع** | **251** | | | |
 
 سبعة عشر مساراً أُضيفت إلى التوثيق في 2026-12-29، وكلها مبنية في الخادم: 3 لمتطلبات مستندات المكتب، و2 لمراجعة تعديل صفحة المكتب، و2 لقنوات الدعم، و4 للأسئلة الشائعة، و6 للشروط والخصوصية. المرجع التفصيلي هو `DASHBOARD_API.md` §11.9 و§11.10 و§18.5 و§25.9 و§25.10.
 
@@ -179,19 +179,25 @@
 | `GET` | `/admin/metrics` | metrics.show | `analytics.view` | — |
 | `GET` | `/admin/metrics/export` | metrics.export | `analytics.export` | — |
 
-### المراجعة والعقارات — 27 endpoint
+### المراجعة والعقارات — 33 endpoint
 
 | الطريقة | المسار | الاسم | الصلاحية | البوابة |
 | --- | --- | --- | --- | --- |
 | `GET` | `/admin/listings` | listings.index | `listings.view` | — |
+| `POST` | `/admin/listings` | listings.store | `listings.create` | — |
 | `GET` | `/admin/listings/contact-tasks` | listings.contact-tasks.index | `listings.follow_up` | — |
 | `POST` | `/admin/listings/contact-tasks/{task}/resolve` | listings.contact-tasks.resolve | `listings.follow_up` | — |
 | `GET` | `/admin/listings/settings` | listings.settings.show | `listings.view` | — |
 | `PUT` | `/admin/listings/settings` | listings.settings.update | `listings.settings.manage` | — |
 | `POST` | `/admin/listings/transfer-to-office` | listings.transfer | `listings.manage` | — |
 | `GET` | `/admin/listings/{listing}` | listings.show | `listings.view` | — |
+| `PATCH` | `/admin/listings/{listing}/draft` | listings.draft.update | `listings.create` | — |
 | `POST` | `/admin/listings/{listing}/hide` | listings.hide | `listings.manage` | — |
+| `POST` | `/admin/listings/{listing}/images` | listings.images.store | `listings.create` | — |
+| `PUT` | `/admin/listings/{listing}/images/order` | listings.images.order | `listings.create` | — |
+| `DELETE` | `/admin/listings/{listing}/images/{image}` | listings.images.destroy | `listings.create` | — |
 | `GET` | `/admin/listings/{listing}/images/{image}/original` | listings.images.original | `listings.originals.view` | — |
+| `POST` | `/admin/listings/{listing}/publish` | listings.publish | `listings.create` | — |
 | `POST` | `/admin/listings/{listing}/unhide` | listings.unhide | `listings.manage` | — |
 | `GET` | `/admin/reviews` | reviews.index | `listings.review` | — |
 | `GET` | `/admin/reviews/duplicates` | reviews.duplicates.index | `listings.review` | — |
